@@ -8,6 +8,7 @@ import {
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
 export const MAX_OWNED_ORGANIZATIONS = 3;
+export const MAX_JOINED_ORGANIZATIONS = 10;
 
 const SUPPORTED_TIMEZONES = new Set<string>([...Intl.supportedValuesOf('timeZone'), 'UTC']);
 

@@ -64,6 +64,15 @@ export const countOwnedOrganizations = async (db: Database, userId: string): Pro
   return row?.owned ?? 0;
 };
 
+export const countJoinedOrganizations = async (db: Database, userId: string): Promise<number> => {
+  const [row] = await db
+    .select({ joined: count() })
+    .from(memberships)
+    .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
+    .where(and(eq(memberships.userId, userId), isNull(organizations.deletedAt)));
+  return row?.joined ?? 0;
+};
+
 export const updateOrganization = async (
   db: Database,
   organizationId: string,
