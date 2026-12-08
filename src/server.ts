@@ -3,6 +3,7 @@ import { EnvError, parseEnv, type Env } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createDatabase, createPool } from './database/client.js';
 import { runMigrations } from './database/migrate.js';
+import { HandlerRegistry, Worker } from './jobs/index.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
 
@@ -49,6 +50,35 @@ try {
 
 const app = createApp({ env, logger, db, llm });
 
-app.listen(env.PORT, () => {
+const worker = new Worker({ db, registry: new HandlerRegistry(), logger });
+
+const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'server listening');
+  worker.start();
 });
+
+let shuttingDown = false;
+
+const shutdown = async (signal: string): Promise<void> => {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
+  logger.info({ signal }, 'shutdown started');
+  await worker.stop();
+  await new Promise<void>((resolve) => {
+    server.close(() => {
+      resolve();
+    });
+    server.closeIdleConnections();
+  });
+  await pool.end();
+  logger.info('shutdown finished');
+  process.exit(0);
+};
+
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    void shutdown(signal);
+  });
+}
