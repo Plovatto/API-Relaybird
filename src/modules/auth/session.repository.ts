@@ -57,6 +57,17 @@ export const revokeOtherUserSessions = async (
     .where(and(eq(sessions.userId, userId), ne(sessions.id, keepId), isNull(sessions.revokedAt)));
 };
 
+export const revokeAllUserSessions = async (
+  db: Database,
+  userId: string,
+  now: Date,
+): Promise<void> => {
+  await db
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+};
+
 export const findSessionByTokenHash = async (db: Database, tokenHash: string) => {
   const [row] = await db
     .select({
