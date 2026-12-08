@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { can, PERMISSION_KEYS } from '../../src/config/permissions.js';
 import { ROLES, type Role } from '../../src/database/schema/index.js';
 import { errorHandler, notFoundHandler } from '../../src/middleware/error-handler.js';
-import { requirePermission } from '../../src/middleware/org-access.js';
+import { permissionGuardedBy, requirePermission } from '../../src/middleware/org-access.js';
 import type { OrganizationMembership } from '../../src/modules/organizations/organizations.model.js';
 
 const pathFor = (key: string): string => `/${key.replace(':', '--')}`;
@@ -44,6 +44,18 @@ describe('requirePermission', () => {
       }
     },
   );
+
+  it.each(PERMISSION_KEYS)('SEG-02 exposes the permission key %s it guards', (key) => {
+    expect(permissionGuardedBy(requirePermission(key))).toBe(key);
+  });
+
+  it('SEG-02 reports no permission for a handler that is not a permission guard', () => {
+    expect(
+      permissionGuardedBy((_req, _res, next) => {
+        next();
+      }),
+    ).toBeUndefined();
+  });
 
   it('SEG-01 answers NOT_FOUND when no membership was loaded, never grants access', async () => {
     const response = await request(buildApp(undefined)).get(pathFor('org:read'));

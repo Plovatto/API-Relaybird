@@ -1,0 +1,67 @@
+import type { PermissionKey } from '../../src/config/permissions.js';
+import { TEST_PASSWORD } from '../helpers/auth.js';
+import type { CallSpec } from '../helpers/org-routes.js';
+
+export interface ResourceIds {
+  memberId: string;
+  inviteId: string;
+}
+
+export interface OrgIsolationCase {
+  permission: PermissionKey | null;
+  withoutPermissionBecause?: string;
+  usesResourceId: boolean;
+  call: (ids: ResourceIds) => CallSpec;
+}
+
+const guarded = (
+  permission: PermissionKey,
+  call: OrgIsolationCase['call'] = () => ({ params: {} }),
+  usesResourceId = false,
+): OrgIsolationCase => ({ permission, usesResourceId, call });
+
+export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
+  'GET /api/orgs/{orgId}': guarded('org:read'),
+  'PATCH /api/orgs/{orgId}': guarded('org:write', () => ({
+    params: {},
+    body: { name: 'Renamed organization' },
+  })),
+  'DELETE /api/orgs/{orgId}': guarded('org:delete', () => ({
+    params: {},
+    body: { name: 'a name that does not match', password: TEST_PASSWORD },
+  })),
+  'POST /api/orgs/{orgId}/transfer-ownership': guarded(
+    'org:transfer',
+    ({ memberId }) => ({ params: {}, body: { memberId, password: TEST_PASSWORD } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/audit': guarded('audit:read'),
+  'GET /api/orgs/{orgId}/members': guarded('members:read'),
+  'PATCH /api/orgs/{orgId}/members/{memberId}': guarded(
+    'members:write',
+    ({ memberId }) => ({ params: { memberId }, body: { role: 'agent' } }),
+    true,
+  ),
+  'DELETE /api/orgs/{orgId}/members/{memberId}': guarded(
+    'members:write',
+    ({ memberId }) => ({ params: { memberId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/members/me/leave': {
+    permission: null,
+    withoutPermissionBecause:
+      'every member may leave an organization, so only the membership check guards it',
+    usesResourceId: false,
+    call: () => ({ params: {} }),
+  },
+  'GET /api/orgs/{orgId}/invites': guarded('members:write'),
+  'POST /api/orgs/{orgId}/invites': guarded('members:write', () => ({
+    params: {},
+    body: { role: 'agent' },
+  })),
+  'DELETE /api/orgs/{orgId}/invites/{id}': guarded(
+    'members:write',
+    ({ inviteId }) => ({ params: { id: inviteId } }),
+    true,
+  ),
+};
