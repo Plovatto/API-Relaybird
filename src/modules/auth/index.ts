@@ -7,6 +7,7 @@ import type { PasswordHasher } from '../../lib/password.js';
 import { shouldUseSecureCookie } from '../../lib/session-cookie.js';
 import { createRecoveryCodeHasher } from '../../lib/tokens.js';
 import { createAuthMiddleware, type AuthMiddleware } from '../../middleware/authenticate.js';
+import { createAccountDeletionService } from './account-deletion.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createLoginAttempts, type LoginAttempts } from './login-attempts.service.js';
 import { createAuthService } from './auth.service.js';
@@ -41,10 +42,12 @@ export const createAuthModule = ({
     sessions,
     loginAttempts,
   });
+  const accountDeletion = createAccountDeletionService({ db, clock, loginAttempts });
   const middleware = createAuthMiddleware(sessions, userRateLimit);
   const router = createAuthRouter({
     service,
     sessions,
+    accountDeletion,
     secureCookie: shouldUseSecureCookie(env),
     authenticate: middleware.authenticate,
     requireSession: middleware.requireSession,
