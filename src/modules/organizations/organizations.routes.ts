@@ -4,8 +4,13 @@ import {
   createOrganizationsController,
   type OrganizationsControllerDeps,
 } from './organizations.controller.js';
+import {
+  createOrganizationDeletionController,
+  type OrganizationDeletionControllerDeps,
+} from './organization-deletion.controller.js';
 
-export interface OrganizationsRouterDeps extends OrganizationsControllerDeps {
+export interface OrganizationsRouterDeps
+  extends OrganizationsControllerDeps, OrganizationDeletionControllerDeps {
   requireSession: RequestHandler[];
 }
 
@@ -14,12 +19,16 @@ export const createOrganizationsRouter = ({
   ...deps
 }: OrganizationsRouterDeps): Router => {
   const controller = createOrganizationsController(deps);
+  const deletionController = createOrganizationDeletionController(deps);
   const router = Router();
+  router.post('/api/orgs', ...requireSession, controller.create);
   router.use(
     '/api/orgs/:orgId',
     ...requireSession,
     createLoadMembership(deps.service.resolveMembership),
   );
   router.get('/api/orgs/:orgId', requirePermission('org:read'), controller.get);
+  router.patch('/api/orgs/:orgId', requirePermission('org:write'), controller.update);
+  router.delete('/api/orgs/:orgId', requirePermission('org:delete'), deletionController.remove);
   return router;
 };

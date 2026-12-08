@@ -4,6 +4,8 @@ import type { AccountDeletionService } from './account-deletion.service.js';
 import { createAuthController, type AuthControllerDeps } from './auth.controller.js';
 import { createProfileRouter } from './profile.routes.js';
 import type { ProfileService } from './profile.service.js';
+import { createRecoveryRouter } from './recovery.routes.js';
+import type { RecoveryService } from './recovery.service.js';
 import { createSessionRouter } from './session.routes.js';
 import type { SessionService } from './session.service.js';
 
@@ -13,6 +15,7 @@ export interface AuthRouterDeps extends AuthControllerDeps {
   sessions: SessionService;
   accountDeletion: AccountDeletionService;
   profile: ProfileService;
+  recovery: RecoveryService;
 }
 
 export const createAuthRouter = ({
@@ -21,6 +24,7 @@ export const createAuthRouter = ({
   sessions,
   accountDeletion,
   profile,
+  recovery,
   ...deps
 }: AuthRouterDeps): Router => {
   const controller = createAuthController(deps);
@@ -32,6 +36,7 @@ export const createAuthRouter = ({
   router.use(
     createProfileRouter({ service: profile, secureCookie: deps.secureCookie, requireSession }),
   );
+  router.use(createRecoveryRouter({ recovery, secureCookie: deps.secureCookie, requireSession }));
   router.use(createSessionRouter({ sessions, secureCookie: deps.secureCookie, requireSession }));
   router.use(
     createAccountDeletionRouter({

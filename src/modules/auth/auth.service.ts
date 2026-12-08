@@ -1,4 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
+import type { AuditService } from '../audit/index.js';
 import { permissionsFor } from '../../config/permissions.js';
 import type { Database } from '../../database/client.js';
 import type { Organization, User } from '../../database/schema/index.js';
@@ -6,7 +7,7 @@ import { AppError, type Locale } from '../../lib/app-error.js';
 import { isCommonPassword } from '../../lib/common-passwords.js';
 import { messages } from '../../lib/messages.js';
 import type { PasswordHasher } from '../../lib/password.js';
-import { slugify, SLUG_MAX_RETRIES, withRandomSuffix } from '../../lib/slug.js';
+import { insertWithUniqueSlug } from '../../lib/slug.js';
 import {
   formatRecoveryCode,
   generateRecoveryCodes,
@@ -26,14 +27,13 @@ import {
 } from './auth.model.js';
 import { authMessages } from './auth.messages.js';
 import {
-  insertMembership,
-  insertOrganization,
   insertRecoveryCodes,
   findUserById,
   insertUser,
   findActiveUserByEmail,
   listMembershipsWithOrganizations,
 } from './auth.repository.js';
+import { insertMembership, insertOrganization } from '../organizations/organizations.repository.js';
 import type { LoginAttempts } from './login-attempts.service.js';
 import type { SessionService } from './session.service.js';
 
@@ -43,6 +43,7 @@ export interface AuthServiceDeps {
   recoveryCodeHasher: RecoveryCodeHasher;
   sessions: SessionService;
   loginAttempts: LoginAttempts;
+  audit: AuditService;
 }
 
 export interface SignupContext extends ClientContext {
@@ -76,30 +77,13 @@ export const toOrganizationSummary = (organization: Organization): OrganizationS
   plan: organization.plan,
 });
 
-const createOrganizationWithUniqueSlug = async (
-  db: Database,
-  name: string,
-  locale: Locale,
-): Promise<Organization> => {
-  const base = slugify(name);
-  for (let attempt = 0; attempt <= SLUG_MAX_RETRIES; attempt += 1) {
-    const organization = await insertOrganization(db, {
-      id: uuidv7(),
-      name,
-      slug: attempt === 0 ? base : withRandomSuffix(base),
-      defaultLocale: locale,
-    });
-    if (organization) return organization;
-  }
-  throw new Error('could not find a free organization slug');
-};
-
 export const createAuthService = ({
   db,
   passwordHasher,
   recoveryCodeHasher,
   sessions,
   loginAttempts,
+  audit,
 }: AuthServiceDeps) => {
   const signup = async (input: SignupBody, context: SignupContext): Promise<SignupResult> => {
     if (isCommonPassword(input.password)) {
@@ -119,10 +103,15 @@ export const createAuthService = ({
       if (!user) {
         throw new AppError(409, 'EMAIL_TAKEN', authMessages.EMAIL_TAKEN);
       }
-      const organization = await createOrganizationWithUniqueSlug(
-        tx,
-        input.organizationName ?? input.name.slice(0, ORGANIZATION_NAME_MAX_LENGTH),
-        context.locale,
+      const organizationName =
+        input.organizationName ?? input.name.slice(0, ORGANIZATION_NAME_MAX_LENGTH);
+      const organization = await insertWithUniqueSlug(organizationName, (slug) =>
+        insertOrganization(tx, {
+          id: uuidv7(),
+          name: organizationName,
+          slug,
+          defaultLocale: context.locale,
+        }),
       );
       await insertMembership(tx, {
         id: uuidv7(),
@@ -152,17 +141,36 @@ export const createAuthService = ({
 
   const login = async (input: LoginBody, context: ClientContext): Promise<LoginResult> => {
     const user = await findActiveUserByEmail(db, input.email);
-    await loginAttempts.attempt({
-      email: input.email,
-      ip: context.ip,
-      kind: 'login',
-      password: input.password,
-      passwordHash: user?.passwordHash,
-    });
+    try {
+      await loginAttempts.attempt({
+        email: input.email,
+        ip: context.ip,
+        kind: 'login',
+        password: input.password,
+        passwordHash: user?.passwordHash,
+      });
+    } catch (error) {
+      if (user && error instanceof AppError && error.code === 'INVALID_CREDENTIALS') {
+        await audit.recordForUser(db, user.id, {
+          type: 'auth.login_failed',
+          actorUserId: user.id,
+          ...(context.ip ? { ip: context.ip } : {}),
+        });
+      }
+      throw error;
+    }
     if (!user) {
       throw new AppError(401, 'INVALID_CREDENTIALS', authMessages.INVALID_CREDENTIALS);
     }
-    const sessionToken = await sessions.create(user.id, context);
+    const sessionToken = await db.transaction(async (tx) => {
+      const token = await sessions.create(user.id, context, tx);
+      await audit.recordForUser(tx, user.id, {
+        type: 'auth.login',
+        actorUserId: user.id,
+        ...(context.ip ? { ip: context.ip } : {}),
+      });
+      return token;
+    });
     return { sessionToken, body: { user: toUserProfile(user) } };
   };
 

@@ -7,11 +7,13 @@ import type { PasswordHasher } from '../../lib/password.js';
 import { shouldUseSecureCookie } from '../../lib/session-cookie.js';
 import { createRecoveryCodeHasher } from '../../lib/tokens.js';
 import { createAuthMiddleware, type AuthMiddleware } from '../../middleware/authenticate.js';
+import type { AuditService } from '../audit/index.js';
 import { createAccountDeletionService } from './account-deletion.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createLoginAttempts, type LoginAttempts } from './login-attempts.service.js';
 import { createAuthService } from './auth.service.js';
 import { createProfileService } from './profile.service.js';
+import { createRecoveryService } from './recovery.service.js';
 import { createSessionService } from './session.service.js';
 
 export interface AuthModuleDeps {
@@ -20,6 +22,7 @@ export interface AuthModuleDeps {
   clock: Clock;
   passwordHasher: PasswordHasher;
   userRateLimit: RateLimitConfig;
+  audit: AuditService;
 }
 
 export interface AuthModule extends AuthMiddleware {
@@ -33,13 +36,24 @@ export const createAuthModule = ({
   clock,
   passwordHasher,
   userRateLimit,
+  audit,
 }: AuthModuleDeps): AuthModule => {
   const sessions = createSessionService({ db, clock });
   const loginAttempts = createLoginAttempts({ db, clock, passwordHasher });
+  const recoveryCodeHasher = createRecoveryCodeHasher(env.ENCRYPTION_KEY);
   const service = createAuthService({
     db,
     passwordHasher,
-    recoveryCodeHasher: createRecoveryCodeHasher(env.ENCRYPTION_KEY),
+    recoveryCodeHasher,
+    sessions,
+    loginAttempts,
+    audit,
+  });
+  const recovery = createRecoveryService({
+    db,
+    clock,
+    passwordHasher,
+    recoveryCodeHasher,
     sessions,
     loginAttempts,
   });
@@ -48,6 +62,7 @@ export const createAuthModule = ({
   const middleware = createAuthMiddleware(sessions, userRateLimit);
   const router = createAuthRouter({
     service,
+    recovery,
     sessions,
     accountDeletion,
     profile,

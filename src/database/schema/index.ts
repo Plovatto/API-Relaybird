@@ -5,3 +5,5 @@ export * from './sessions.js';
 export * from './organizations.js';
 export * from './memberships.js';
 export * from './login-failures.js';
+export * from './audit-events.js';
+export * from './invites.js';

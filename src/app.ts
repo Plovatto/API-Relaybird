@@ -13,8 +13,11 @@ import type { LlmProvider } from './llm/types.js';
 import { systemClock, type Clock } from './lib/clock.js';
 import type { PasswordHasher } from './lib/password.js';
 import { createDocsRouter } from './openapi/index.js';
+import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createHealthRouter } from './modules/health/index.js';
+import { createInvitesModule } from './modules/invites/index.js';
+import { createMembersModule } from './modules/members/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
 import { corsPolicy } from './middleware/cors.js';
 import { globalRateLimit } from './middleware/rate-limit.js';
@@ -53,9 +56,20 @@ export const createApp = ({
   app.use(createDocsRouter());
   app.use(originCheck(env.WEB_ORIGIN));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
-  const auth = createAuthModule({ env, db, clock, passwordHasher, userRateLimit });
+  const audit = createAuditService({ clock });
+  const auth = createAuthModule({ env, db, clock, passwordHasher, userRateLimit, audit });
   app.use(auth.router);
-  app.use(createOrganizationsModule({ db, requireSession: auth.requireSession }).router);
+  app.use(
+    createOrganizationsModule({
+      db,
+      clock,
+      loginAttempts: auth.loginAttempts,
+      requireSession: auth.requireSession,
+    }).router,
+  );
+  app.use(createAuditModule({ db, service: audit }).router);
+  app.use(createMembersModule({ db, clock, audit }).router);
+  app.use(createInvitesModule({ db, clock, audit, webOrigin: env.WEB_ORIGIN }).router);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

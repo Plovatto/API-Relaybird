@@ -17,6 +17,7 @@ import {
   findSessionByTokenHash,
   insertSession,
   listActiveSessionsByRecency,
+  revokeAllUserSessions,
   revokeOtherUserSessions,
   revokeSessions,
   revokeUserSession,
@@ -105,7 +106,11 @@ export const createSessionService = ({ db, clock }: SessionServiceDeps) => {
     await revokeOtherUserSessions(db, userId, currentSessionId, clock());
   };
 
-  return { create, resolve, listActive, revoke, revokeOthers };
+  const revokeAll = async (userId: string, executor: Database = db): Promise<void> => {
+    await revokeAllUserSessions(executor, userId, clock());
+  };
+
+  return { create, resolve, listActive, revoke, revokeOthers, revokeAll };
 };
 
 export type SessionService = ReturnType<typeof createSessionService>;
