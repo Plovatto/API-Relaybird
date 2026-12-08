@@ -19,16 +19,19 @@ afterAll(async () => {
   shared = undefined;
 });
 
-const sharedDb = () => {
+export const sharedDb = () => {
   if (!shared) {
     throw new Error('the shared test database is not ready');
   }
   return shared.db;
 };
 
-export const buildTestApp = (overrides: Partial<Omit<AppDeps, 'env'>> = {}): Express =>
+export const buildTestApp = (
+  overrides: Partial<Omit<AppDeps, 'env'>> = {},
+  envOverrides: Record<string, string> = {},
+): Express =>
   createApp({
-    env: parseEnv(validEnvSource()),
+    env: parseEnv({ ...validEnvSource(), ...envOverrides }),
     logger: createLogger({ level: 'silent' }),
     db: sharedDb(),
     llm: new FakeLlmProvider(),

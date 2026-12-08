@@ -31,3 +31,5 @@ export const JOB_QUEUE: JobQueueConfig = {
   pollMaxMs: 300_000,
   stopTimeoutMs: 25_000,
 };
+
+export const USER_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, limit: 300 };

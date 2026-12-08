@@ -1,5 +1,6 @@
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from '../lib/zod.js';
+import { registerAuthOpenApi } from '../modules/auth/index.js';
 import { HealthResponseSchema } from '../modules/health/index.js';
 
 export const ErrorBodySchema = z.object({
@@ -29,6 +30,8 @@ export const createRegistry = (): OpenAPIRegistry => {
       },
     },
   });
+
+  registerAuthOpenApi(registry);
 
   return registry;
 };
