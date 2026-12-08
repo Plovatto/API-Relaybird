@@ -4,3 +4,4 @@ export * from './recovery-codes.js';
 export * from './sessions.js';
 export * from './organizations.js';
 export * from './memberships.js';
+export * from './login-failures.js';

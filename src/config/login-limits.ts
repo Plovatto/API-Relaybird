@@ -1,0 +1,8 @@
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+export const LOGIN_FAILURE_WINDOW_MS = 15 * MINUTE_MS;
+export const ACCOUNT_LOCK_MS = 15 * MINUTE_MS;
+export const MAX_FAILURES_PER_EMAIL = 5;
+export const MAX_FAILURES_PER_IP = 20;
+export const LOGIN_FAILURE_RETENTION_MS = 24 * HOUR_MS;
