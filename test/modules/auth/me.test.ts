@@ -1,10 +1,12 @@
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { organizations, sessions } from '../../../src/database/schema/index.js';
+import { permissionsFor } from '../../../src/config/permissions.js';
+import { memberships, organizations, sessions } from '../../../src/database/schema/index.js';
 import { hashToken } from '../../../src/lib/tokens.js';
 import { buildTestApp, sharedDb } from '../../fixtures/app.js';
 import { signUp } from '../../helpers/auth.js';
+import { buildMembership } from '../../helpers/identity-rows.js';
 
 const DAY_MS = 86_400_000;
 const START = new Date('2026-03-01T00:00:00.000Z');
@@ -24,9 +26,41 @@ describe('GET /api/me', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       user: body.user,
-      memberships: [{ organization: body.organization, role: 'owner' }],
+      memberships: [
+        {
+          organization: body.organization,
+          role: 'owner',
+          permissions: permissionsFor('owner'),
+        },
+      ],
     });
   });
+
+  it.each(['admin', 'agent'] as const)(
+    'SEG-02 returns permissions equal to permissionsFor(%s) for each membership',
+    async (role) => {
+      const app = buildTestApp();
+      const owner = await signUp(app);
+      const member = await signUp(app);
+      await sharedDb()
+        .insert(memberships)
+        .values(buildMembership(owner.body.organization.id, member.body.user.id, role));
+
+      const response = await getMe(app, member.cookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        memberships: [
+          { organization: owner.body.organization, role, permissions: permissionsFor(role) },
+          {
+            organization: member.body.organization,
+            role: 'owner',
+            permissions: permissionsFor('owner'),
+          },
+        ],
+      });
+    },
+  );
 
   it('RN-01 leaves deleted organizations out of the memberships', async () => {
     const app = buildTestApp();

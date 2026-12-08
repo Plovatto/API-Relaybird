@@ -1,4 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
+import { permissionsFor } from '../../config/permissions.js';
 import type { Database } from '../../database/client.js';
 import type { Organization, User } from '../../database/schema/index.js';
 import { AppError, type Locale } from '../../lib/app-error.js';
@@ -180,6 +181,7 @@ export const createAuthService = ({
       memberships: rows.map(({ organization, role }) => ({
         organization: toOrganizationSummary(organization),
         role,
+        permissions: permissionsFor(role),
       })),
     };
   };

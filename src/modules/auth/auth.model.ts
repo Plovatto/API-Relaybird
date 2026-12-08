@@ -1,3 +1,4 @@
+import { PERMISSION_KEYS } from '../../config/permissions.js';
 import { LOCALES, PLANS, ROLES, THEMES } from '../../database/schema/index.js';
 import { z } from '../../lib/zod.js';
 
@@ -43,6 +44,7 @@ export const OrganizationSummarySchema = z.object({
 export const MembershipSchema = z.object({
   organization: OrganizationSummarySchema,
   role: z.enum(ROLES),
+  permissions: z.array(z.enum(PERMISSION_KEYS)),
 });
 
 export const SignupResponseSchema = z.object({
