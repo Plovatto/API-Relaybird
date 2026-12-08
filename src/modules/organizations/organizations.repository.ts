@@ -67,7 +67,7 @@ export const countOwnedOrganizations = async (db: Database, userId: string): Pro
 export const updateOrganization = async (
   db: Database,
   organizationId: string,
-  changes: Partial<Pick<NewOrganization, 'name' | 'timezone' | 'defaultLocale'>>,
+  changes: { [Key in 'name' | 'timezone' | 'defaultLocale']?: NewOrganization[Key] | undefined },
 ): Promise<Organization | undefined> => {
   const [updated] = await db
     .update(organizations)

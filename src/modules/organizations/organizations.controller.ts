@@ -1,7 +1,12 @@
 import type { Request, RequestHandler } from 'express';
 import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
-import type { OrganizationMembership } from './organizations.model.js';
+import { getAuth } from '../../middleware/authenticate.js';
+import {
+  CreateOrganizationBodySchema,
+  UpdateOrganizationBodySchema,
+  type OrganizationMembership,
+} from './organizations.model.js';
 import type { OrganizationsService } from './organizations.service.js';
 
 export interface OrganizationsControllerDeps {
@@ -20,5 +25,15 @@ export const createOrganizationsController = ({ service }: OrganizationsControll
     res.json(service.getOrganization(currentMembership(req)));
   };
 
-  return { get };
+  const create: RequestHandler = async (req, res) => {
+    const body = CreateOrganizationBodySchema.parse(req.body);
+    res.status(201).json(await service.createOrganization(getAuth(req).userId, body));
+  };
+
+  const update: RequestHandler = async (req, res) => {
+    const body = UpdateOrganizationBodySchema.parse(req.body);
+    res.json(await service.updateSettings(currentMembership(req), body));
+  };
+
+  return { get, create, update };
 };
