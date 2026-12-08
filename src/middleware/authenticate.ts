@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import type { RateLimitConfig } from '../config/limits.js';
 import { AppError } from '../lib/app-error.js';
 import { messages } from '../lib/messages.js';
@@ -12,6 +12,13 @@ declare module 'express-serve-static-core' {
     auth?: AuthContext;
   }
 }
+
+const unauthenticated = () => new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
+
+export const getAuth = (req: Request): AuthContext => {
+  if (!req.auth) throw unauthenticated();
+  return req.auth;
+};
 
 export interface AuthMiddleware {
   authenticate: RequestHandler;
@@ -32,7 +39,7 @@ export const createAuthMiddleware = (
   };
 
   const requireAuthenticated: RequestHandler = (req, _res, next) => {
-    next(req.auth ? undefined : new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED));
+    next(req.auth ? undefined : unauthenticated());
   };
 
   return {
