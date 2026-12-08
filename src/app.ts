@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 import { createHttpLogger } from './config/logger.js';
 import {
   GLOBAL_RATE_LIMIT,
+  INVITE_PREVIEW_RATE_LIMIT,
   JSON_BODY_LIMIT,
   USER_RATE_LIMIT,
   type RateLimitConfig,
@@ -34,6 +35,7 @@ export interface AppDeps {
   clock?: Clock;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
+  invitePreviewRateLimit?: RateLimitConfig;
 }
 
 export const createApp = ({
@@ -44,6 +46,7 @@ export const createApp = ({
   clock = systemClock,
   rateLimit = GLOBAL_RATE_LIMIT,
   userRateLimit = USER_RATE_LIMIT,
+  invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
 }: AppDeps): Express => {
   const app = express();
   app.disable('x-powered-by');
@@ -70,7 +73,16 @@ export const createApp = ({
   );
   app.use(createAuditModule({ db, service: audit }).router);
   app.use(createMembersModule({ db, clock, audit }).router);
-  app.use(createInvitesModule({ db, clock, audit, webOrigin: env.WEB_ORIGIN }).router);
+  app.use(
+    createInvitesModule({
+      db,
+      clock,
+      audit,
+      webOrigin: env.WEB_ORIGIN,
+      requireSession: auth.requireSession,
+      previewRateLimit: invitePreviewRateLimit,
+    }).router,
+  );
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

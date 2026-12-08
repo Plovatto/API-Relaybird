@@ -1,10 +1,13 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import {
+  AcceptInviteResponseSchema,
   CreateInviteBodySchema,
   CreateInviteResponseSchema,
   InviteListResponseSchema,
   InviteOrganizationParamsSchema,
   InviteParamsSchema,
+  InvitePreviewResponseSchema,
+  InviteTokenParamsSchema,
 } from './invites.model.js';
 
 const errorResponse = (description: string) => ({
@@ -78,6 +81,52 @@ export const registerInvitesOpenApi = (registry: OpenAPIRegistry): void => {
       404: errorResponse(
         'NOT_FOUND: malformed or unknown invite, invite of another organization, or the invite is no longer pending.',
       ),
+      429: errorResponse('RATE_LIMITED: more than 300 requests per minute for this user.'),
+    },
+  });
+
+  const previewResponse = registry.register('InvitePreviewResponse', InvitePreviewResponseSchema);
+  const acceptResponse = registry.register('AcceptInviteResponse', AcceptInviteResponseSchema);
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/invites/{token}',
+    summary: 'Preview an invite by its token',
+    tags: ['invites'],
+    request: { params: InviteTokenParamsSchema },
+    responses: {
+      200: {
+        description:
+          'Public. The organization name, the role, the label and the expiry of a pending invite, and nothing else.',
+        content: { 'application/json': { schema: previewResponse } },
+      },
+      410: errorResponse(
+        'INVITE_INVALID: unknown, expired, revoked or used token, or deleted organization, always the same answer.',
+      ),
+      429: errorResponse('RATE_LIMITED: more than 30 requests per minute for this IP.'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/invites/{token}/accept',
+    summary: 'Accept an invite and join the organization',
+    tags: ['invites'],
+    request: { params: InviteTokenParamsSchema },
+    responses: {
+      200: {
+        description:
+          'The user joined the organization with the invited role. A token works only once.',
+        content: { 'application/json': { schema: acceptResponse } },
+      },
+      401: errorResponse('UNAUTHENTICATED: no valid session cookie.'),
+      409: errorResponse(
+        'ALREADY_MEMBER: the user already belongs to the organization; the invite stays pending.',
+      ),
+      410: errorResponse(
+        'INVITE_INVALID: unknown, expired, revoked or used token, or deleted organization.',
+      ),
+      422: errorResponse('LIMIT_ORGANIZATIONS: the user already belongs to 10 organizations.'),
       429: errorResponse('RATE_LIMITED: more than 300 requests per minute for this user.'),
     },
   });
