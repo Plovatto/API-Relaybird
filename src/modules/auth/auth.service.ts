@@ -13,7 +13,10 @@ import {
 } from '../../lib/tokens.js';
 import {
   ORGANIZATION_NAME_MAX_LENGTH,
+  type AuthContext,
   type ClientContext,
+  type LoginBody,
+  type LoginResponse,
   type MeResponse,
   type OrganizationSummary,
   type SignupBody,
@@ -27,8 +30,10 @@ import {
   insertRecoveryCodes,
   findUserById,
   insertUser,
+  findActiveUserByEmail,
   listMembershipsWithOrganizations,
 } from './auth.repository.js';
+import type { LoginAttempts } from './login-attempts.service.js';
 import type { SessionService } from './session.service.js';
 
 export interface AuthServiceDeps {
@@ -36,10 +41,16 @@ export interface AuthServiceDeps {
   passwordHasher: PasswordHasher;
   recoveryCodeHasher: RecoveryCodeHasher;
   sessions: SessionService;
+  loginAttempts: LoginAttempts;
 }
 
 export interface SignupContext extends ClientContext {
   locale: Locale;
+}
+
+export interface LoginResult {
+  body: LoginResponse;
+  sessionToken: string;
 }
 
 export interface SignupResult {
@@ -87,6 +98,7 @@ export const createAuthService = ({
   passwordHasher,
   recoveryCodeHasher,
   sessions,
+  loginAttempts,
 }: AuthServiceDeps) => {
   const signup = async (input: SignupBody, context: SignupContext): Promise<SignupResult> => {
     if (isCommonPassword(input.password)) {
@@ -137,6 +149,26 @@ export const createAuthService = ({
     });
   };
 
+  const login = async (input: LoginBody, context: ClientContext): Promise<LoginResult> => {
+    const user = await findActiveUserByEmail(db, input.email);
+    await loginAttempts.attempt({
+      email: input.email,
+      ip: context.ip,
+      kind: 'login',
+      password: input.password,
+      passwordHash: user?.passwordHash,
+    });
+    if (!user) {
+      throw new AppError(401, 'INVALID_CREDENTIALS', authMessages.INVALID_CREDENTIALS);
+    }
+    const sessionToken = await sessions.create(user.id, context);
+    return { sessionToken, body: { user: toUserProfile(user) } };
+  };
+
+  const logout = async (auth: AuthContext | undefined): Promise<void> => {
+    if (auth) await sessions.revoke(auth.userId, auth.sessionId);
+  };
+
   const getMe = async (userId: string): Promise<MeResponse> => {
     const user = await findUserById(db, userId);
     if (!user) {
@@ -152,7 +184,7 @@ export const createAuthService = ({
     };
   };
 
-  return { signup, getMe };
+  return { signup, login, logout, getMe };
 };
 
 export type AuthService = ReturnType<typeof createAuthService>;
