@@ -12,6 +12,10 @@ const sendError = (
   message: LocalizedMessage,
   details?: Record<string, unknown>,
 ): void => {
+  const retryAfter = details?.retryAfterSeconds;
+  if (typeof retryAfter === 'number') {
+    res.setHeader('Retry-After', String(retryAfter));
+  }
   const locale = resolveLocale(req.get('accept-language'));
   res.status(status).json({ code, message: message[locale], details: details ?? {} });
 };

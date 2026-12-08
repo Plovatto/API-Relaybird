@@ -18,6 +18,11 @@ export const SignupBodySchema = z.object({
     .optional(),
 });
 
+export const LoginBodySchema = z.object({
+  email: z.string().trim().toLowerCase().min(1).max(254),
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+});
+
 export const UserSchema = z.object({
   id: z.uuid(),
   email: z.string(),
@@ -46,12 +51,18 @@ export const SignupResponseSchema = z.object({
   recoveryCodes: z.array(z.string()),
 });
 
+export const LoginResponseSchema = z.object({
+  user: UserSchema,
+});
+
 export const MeResponseSchema = z.object({
   user: UserSchema,
   memberships: z.array(MembershipSchema),
 });
 
 export type SignupBody = z.infer<typeof SignupBodySchema>;
+export type LoginBody = z.infer<typeof LoginBodySchema>;
+export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 export type UserProfile = z.infer<typeof UserSchema>;
 export type OrganizationSummary = z.infer<typeof OrganizationSummarySchema>;
 export type SignupResponse = z.infer<typeof SignupResponseSchema>;
