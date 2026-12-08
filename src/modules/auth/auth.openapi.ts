@@ -6,10 +6,12 @@ import {
   SignupBodySchema,
   SignupResponseSchema,
 } from './auth.model.js';
+import { registerAccountDeletionOpenApi } from './account-deletion.openapi.js';
 import { registerSessionOpenApi } from './session.openapi.js';
 
 export const registerAuthOpenApi = (registry: OpenAPIRegistry): void => {
   registerSessionOpenApi(registry);
+  registerAccountDeletionOpenApi(registry);
   const signupBody = registry.register('SignupBody', SignupBodySchema);
   const loginBody = registry.register('LoginBody', LoginBodySchema);
   const loginResponse = registry.register('LoginResponse', LoginResponseSchema);
