@@ -31,3 +31,15 @@ export const withRandomSuffix = (slug: string): string => {
   const head = slug.slice(0, SLUG_HEAD_MAX_LENGTH).replace(TRAILING_HYPHENS, '');
   return `${head}-${randomSuffix()}`;
 };
+
+export const insertWithUniqueSlug = async <T>(
+  name: string,
+  insert: (slug: string) => Promise<T | undefined>,
+): Promise<T> => {
+  const base = slugify(name);
+  for (let attempt = 0; attempt <= SLUG_MAX_RETRIES; attempt += 1) {
+    const created = await insert(attempt === 0 ? base : withRandomSuffix(base));
+    if (created !== undefined) return created;
+  }
+  throw new Error('could not find a free slug');
+};
