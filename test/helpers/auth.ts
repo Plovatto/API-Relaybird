@@ -1,8 +1,10 @@
+import { eq } from 'drizzle-orm';
 import type { Express } from 'express';
 import request from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
+import { organizations } from '../../src/database/schema/index.js';
 import { SignupResponseSchema, type SignupResponse } from '../../src/modules/auth/auth.model.js';
-import { webOrigin } from '../fixtures/app.js';
+import { sharedDb, webOrigin } from '../fixtures/app.js';
 
 export const TEST_PASSWORD = 'S3cure-Passphrase-42';
 
@@ -42,4 +44,11 @@ export const signUp = async (app: Express, overrides: Record<string, unknown> = 
   const response = await postSignup(app, body);
   const [pair = ''] = sessionCookie(response).split(';');
   return { response, body: parseSignup(response), cookie: pair, token: cookieToken(pair) };
+};
+
+export const releaseOwnedOrganization = async (account: { body: SignupResponse }) => {
+  await sharedDb()
+    .update(organizations)
+    .set({ deletedAt: new Date() })
+    .where(eq(organizations.id, account.body.organization.id));
 };
