@@ -64,6 +64,7 @@ export const createApp = ({
       db,
       clock,
       loginAttempts: auth.loginAttempts,
+      audit,
       requireSession: auth.requireSession,
     }).router,
   );

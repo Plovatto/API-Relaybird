@@ -1,5 +1,6 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { registerOrganizationDeletionOpenApi } from './organization-deletion.openapi.js';
+import { registerOwnershipTransferOpenApi } from './ownership-transfer.openapi.js';
 import {
   CreateOrganizationBodySchema,
   OrganizationParamsSchema,
@@ -83,4 +84,5 @@ export const registerOrganizationsOpenApi = (registry: OpenAPIRegistry): void =>
   });
 
   registerOrganizationDeletionOpenApi(registry);
+  registerOwnershipTransferOpenApi(registry);
 };
