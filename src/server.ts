@@ -7,6 +7,10 @@ import { HandlerRegistry, Worker } from './jobs/index.js';
 import { createPasswordHasher } from './lib/password.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
+import {
+  createOrganizationPurgeHandler,
+  ORGANIZATION_PURGE_JOB,
+} from './modules/organizations/index.js';
 
 const loadEnv = (): Env => {
   try {
@@ -51,7 +55,12 @@ try {
 
 const app = createApp({ env, logger, db, llm, passwordHasher: createPasswordHasher() });
 
-const worker = new Worker({ db, registry: new HandlerRegistry(), logger });
+const registry = new HandlerRegistry().register(
+  ORGANIZATION_PURGE_JOB,
+  createOrganizationPurgeHandler(db),
+);
+
+const worker = new Worker({ db, registry, logger });
 
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'server listening');
