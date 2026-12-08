@@ -16,6 +16,7 @@ export const createPgTestDb = async () => {
   const url = requireDatabaseUrl();
 
   const admin = createPool(url, { max: 1 });
+  await admin.query('CREATE EXTENSION IF NOT EXISTS vector SCHEMA public');
   await admin.query(`CREATE SCHEMA "${schemaName}"`);
 
   const connectionOptions = { max: 1, options: `-c search_path=${schemaName},public` };

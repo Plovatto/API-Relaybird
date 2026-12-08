@@ -26,7 +26,15 @@ export default tseslint.config(
           patterns: [
             {
               regex: '(^|/)database/schema(/[^/]+)?$',
-              importNames: ['memberships', 'invites', 'auditEvents'],
+              importNames: [
+                'memberships',
+                'invites',
+                'auditEvents',
+                'documents',
+                'faqEntries',
+                'chunks',
+                'kbVersions',
+              ],
               message:
                 'Business tables are queried only inside src/database and *.repository.ts, through scoped(db, organizationId).',
             },

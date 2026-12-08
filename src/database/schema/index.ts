@@ -7,3 +7,8 @@ export * from './memberships.js';
 export * from './login-failures.js';
 export * from './audit-events.js';
 export * from './invites.js';
+export * from './documents.js';
+export * from './faq-entries.js';
+export * from './chunks.js';
+export * from './kb-versions.js';
+export * from './platform-usage.js';

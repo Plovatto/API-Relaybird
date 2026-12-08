@@ -43,6 +43,13 @@
       "when": 1796761393271,
       "tag": "0005_add_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796769309551,
+      "tag": "0006_knowledge_base_schema",
+      "breakpoints": true
     }
   ]
 }
