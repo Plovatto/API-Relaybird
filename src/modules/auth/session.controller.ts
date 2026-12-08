@@ -1,7 +1,8 @@
-import type { Request, RequestHandler } from 'express';
+import type { RequestHandler } from 'express';
 import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
 import { clearSessionCookie } from '../../lib/session-cookie.js';
+import { getAuth } from '../../middleware/authenticate.js';
 import { SessionIdParamSchema, type SessionListResponse } from './session.model.js';
 import type { SessionService } from './session.service.js';
 
@@ -10,16 +11,9 @@ export interface SessionControllerDeps {
   secureCookie: boolean;
 }
 
-const currentAuth = (req: Request) => {
-  if (!req.auth) {
-    throw new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
-  }
-  return req.auth;
-};
-
 export const createSessionController = ({ sessions, secureCookie }: SessionControllerDeps) => {
   const list: RequestHandler = async (req, res) => {
-    const { userId, sessionId } = currentAuth(req);
+    const { userId, sessionId } = getAuth(req);
     const active = await sessions.listActive(userId, sessionId);
     const body: SessionListResponse = {
       items: active.map((session) => ({
@@ -33,7 +27,7 @@ export const createSessionController = ({ sessions, secureCookie }: SessionContr
   };
 
   const revoke: RequestHandler = async (req, res) => {
-    const { userId, sessionId } = currentAuth(req);
+    const { userId, sessionId } = getAuth(req);
     const parsed = SessionIdParamSchema.safeParse(req.params);
     if (!parsed.success) throw new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
     await sessions.revoke(userId, parsed.data.id);
@@ -42,7 +36,7 @@ export const createSessionController = ({ sessions, secureCookie }: SessionContr
   };
 
   const revokeOthers: RequestHandler = async (req, res) => {
-    const { userId, sessionId } = currentAuth(req);
+    const { userId, sessionId } = getAuth(req);
     await sessions.revokeOthers(userId, sessionId);
     res.status(204).end();
   };

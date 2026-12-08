@@ -1,7 +1,6 @@
-import type { Request, RequestHandler } from 'express';
-import { AppError } from '../../lib/app-error.js';
-import { messages } from '../../lib/messages.js';
+import type { RequestHandler } from 'express';
 import { resolveLocale } from '../../lib/locale.js';
+import { getAuth } from '../../middleware/authenticate.js';
 import { setSessionCookie } from '../../lib/session-cookie.js';
 import { SignupBodySchema } from './auth.model.js';
 import type { AuthService } from './auth.service.js';
@@ -10,13 +9,6 @@ export interface AuthControllerDeps {
   service: AuthService;
   secureCookie: boolean;
 }
-
-const currentUserId = (req: Request): string => {
-  if (!req.auth) {
-    throw new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
-  }
-  return req.auth.userId;
-};
 
 export const createAuthController = ({ service, secureCookie }: AuthControllerDeps) => {
   const signup: RequestHandler = async (req, res) => {
@@ -31,7 +23,7 @@ export const createAuthController = ({ service, secureCookie }: AuthControllerDe
   };
 
   const me: RequestHandler = async (req, res) => {
-    res.json(await service.getMe(currentUserId(req)));
+    res.json(await service.getMe(getAuth(req).userId));
   };
 
   return { signup, me };
