@@ -17,6 +17,7 @@ import type { PasswordHasher } from './lib/password.js';
 import { createDocsRouter } from './openapi/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import { createDocumentsModule } from './modules/documents/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
 import { createMembersModule } from './modules/members/index.js';
@@ -76,6 +77,7 @@ export const createApp = ({
   );
   app.use(createAuditModule({ db, service: audit }).router);
   app.use(createMembersModule({ db, clock, audit }).router);
+  app.use(createDocumentsModule({ db, clock }).router);
   app.use(
     createInvitesModule({
       db,
