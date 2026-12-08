@@ -27,6 +27,21 @@ describe('database migrations on real Postgres', () => {
     expect(extensions.rows).toEqual([{ extname: 'vector' }]);
   });
 
+  it('RNF-10 creates the jobs table with its index and rejects an invalid status', async () => {
+    const { db, migrate } = await openDb();
+    await migrate();
+
+    const indexes = await db.execute(
+      sql`SELECT indexname FROM pg_indexes WHERE tablename = 'jobs' AND schemaname = current_schema()`,
+    );
+    expect(indexes.rows.map((row) => row['indexname'])).toContain('jobs_status_run_at_idx');
+    await expect(
+      db.execute(
+        sql`INSERT INTO jobs (id, type, payload, status) VALUES (gen_random_uuid(), 't', '{}', 'bogus')`,
+      ),
+    ).rejects.toThrow();
+  });
+
   it('RNF-10 supports the vector type with cosine distance ordering', async () => {
     const { db } = await openDb();
 

@@ -9,3 +9,25 @@ export interface RateLimitConfig {
 export const GLOBAL_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, limit: 300 };
 
 export const HEALTH_DATABASE_TIMEOUT_MS = 3000;
+
+export interface JobQueueConfig {
+  defaultMaxAttempts: number;
+  backoffBaseMs: number;
+  backoffCapMs: number;
+  backoffJitter: number;
+  leaseMs: number;
+  pollActiveMs: number;
+  pollMaxMs: number;
+  stopTimeoutMs: number;
+}
+
+export const JOB_QUEUE: JobQueueConfig = {
+  defaultMaxAttempts: 5,
+  backoffBaseMs: 30_000,
+  backoffCapMs: 3_600_000,
+  backoffJitter: 0.1,
+  leaseMs: 600_000,
+  pollActiveMs: 1_000,
+  pollMaxMs: 300_000,
+  stopTimeoutMs: 25_000,
+};
