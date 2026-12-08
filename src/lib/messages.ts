@@ -1,6 +1,14 @@
 import type { LocalizedMessage } from './app-error.js';
 
 export const messages = {
+  DOCUMENT_TOO_LARGE: {
+    pt: 'O arquivo excede o tamanho máximo permitido para o tipo.',
+    en: 'The file exceeds the maximum size allowed for its type.',
+  },
+  FILE_TYPE_NOT_ALLOWED: {
+    pt: 'Tipo de arquivo não permitido. Envie PDF, DOCX, TXT ou MD.',
+    en: 'File type not allowed. Upload a PDF, DOCX, TXT or MD file.',
+  },
   FORBIDDEN: {
     pt: 'Você não tem permissão para fazer isso.',
     en: 'You do not have permission to do this.',
