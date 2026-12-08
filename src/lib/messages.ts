@@ -17,6 +17,10 @@ export const messages = {
     pt: 'Origem da requisição não permitida.',
     en: 'Request origin is not allowed.',
   },
+  OWNER_REQUIRED: {
+    pt: 'Transfira a propriedade ou exclua a organização antes de excluir a conta.',
+    en: 'Transfer ownership or delete the organization before deleting the account.',
+  },
   PAYLOAD_TOO_LARGE: {
     pt: 'O corpo da requisição excede o tamanho máximo permitido.',
     en: 'The request body exceeds the maximum allowed size.',
