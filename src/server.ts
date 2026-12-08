@@ -7,6 +7,7 @@ import { HandlerRegistry, Worker } from './jobs/index.js';
 import { createPasswordHasher } from './lib/password.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
+import { createStorage, createStorageDeleteHandler, STORAGE_DELETE_JOB } from './storage/index.js';
 import {
   createOrganizationPurgeHandler,
   ORGANIZATION_PURGE_JOB,
@@ -53,12 +54,13 @@ try {
   process.exit(1);
 }
 
+const storage = createStorage(env);
+
 const app = createApp({ env, logger, db, llm, passwordHasher: createPasswordHasher() });
 
-const registry = new HandlerRegistry().register(
-  ORGANIZATION_PURGE_JOB,
-  createOrganizationPurgeHandler(db),
-);
+const registry = new HandlerRegistry()
+  .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
+  .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage));
 
 const worker = new Worker({ db, registry, logger });
 
