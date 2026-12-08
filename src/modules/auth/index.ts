@@ -11,6 +11,7 @@ import { createAccountDeletionService } from './account-deletion.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createLoginAttempts, type LoginAttempts } from './login-attempts.service.js';
 import { createAuthService } from './auth.service.js';
+import { createProfileService } from './profile.service.js';
 import { createSessionService } from './session.service.js';
 
 export interface AuthModuleDeps {
@@ -43,11 +44,13 @@ export const createAuthModule = ({
     loginAttempts,
   });
   const accountDeletion = createAccountDeletionService({ db, clock, loginAttempts });
+  const profile = createProfileService({ db, clock, passwordHasher, sessions, loginAttempts });
   const middleware = createAuthMiddleware(sessions, userRateLimit);
   const router = createAuthRouter({
     service,
     sessions,
     accountDeletion,
+    profile,
     secureCookie: shouldUseSecureCookie(env),
     authenticate: middleware.authenticate,
     requireSession: middleware.requireSession,

@@ -2,6 +2,8 @@ import { Router, type RequestHandler } from 'express';
 import { createAccountDeletionRouter } from './account-deletion.routes.js';
 import type { AccountDeletionService } from './account-deletion.service.js';
 import { createAuthController, type AuthControllerDeps } from './auth.controller.js';
+import { createProfileRouter } from './profile.routes.js';
+import type { ProfileService } from './profile.service.js';
 import { createSessionRouter } from './session.routes.js';
 import type { SessionService } from './session.service.js';
 
@@ -10,6 +12,7 @@ export interface AuthRouterDeps extends AuthControllerDeps {
   requireSession: RequestHandler[];
   sessions: SessionService;
   accountDeletion: AccountDeletionService;
+  profile: ProfileService;
 }
 
 export const createAuthRouter = ({
@@ -17,6 +20,7 @@ export const createAuthRouter = ({
   requireSession,
   sessions,
   accountDeletion,
+  profile,
   ...deps
 }: AuthRouterDeps): Router => {
   const controller = createAuthController(deps);
@@ -25,6 +29,9 @@ export const createAuthRouter = ({
   router.post('/api/auth/login', controller.login);
   router.post('/api/auth/logout', authenticate, controller.logout);
   router.get('/api/me', ...requireSession, controller.me);
+  router.use(
+    createProfileRouter({ service: profile, secureCookie: deps.secureCookie, requireSession }),
+  );
   router.use(createSessionRouter({ sessions, secureCookie: deps.secureCookie, requireSession }));
   router.use(
     createAccountDeletionRouter({
