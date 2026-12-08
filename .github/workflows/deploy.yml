@@ -1,0 +1,35 @@
+name: Deploy files
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'deploy/**'
+      - '.github/workflows/deploy.yml'
+
+permissions: {}
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: Validate compose file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Create placeholder env file
+        run: |
+          sudo mkdir -p /etc/relaybird
+          sudo touch /etc/relaybird/api.env
+
+      - name: Validate compose file
+        run: docker compose -f deploy/compose.yaml config --quiet
