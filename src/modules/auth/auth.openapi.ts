@@ -1,8 +1,9 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
-import { SignupBodySchema, SignupResponseSchema } from './auth.model.js';
+import { MeResponseSchema, SignupBodySchema, SignupResponseSchema } from './auth.model.js';
 
 export const registerAuthOpenApi = (registry: OpenAPIRegistry): void => {
   const signupBody = registry.register('SignupBody', SignupBodySchema);
+  const meResponse = registry.register('MeResponse', MeResponseSchema);
   const signupResponse = registry.register('SignupResponse', SignupResponseSchema);
 
   registry.registerPath({
@@ -23,6 +24,27 @@ export const registerAuthOpenApi = (registry: OpenAPIRegistry): void => {
       },
       409: {
         description: 'EMAIL_TAKEN.',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
+      },
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/me',
+    summary: 'Profile and organization memberships of the signed-in user',
+    tags: ['auth'],
+    responses: {
+      200: {
+        description: 'The profile and the memberships with their roles.',
+        content: { 'application/json': { schema: meResponse } },
+      },
+      401: {
+        description: 'UNAUTHENTICATED: no valid session cookie.',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
+      },
+      429: {
+        description: 'RATE_LIMITED: more than 300 requests per minute for this user.',
         content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
       },
     },

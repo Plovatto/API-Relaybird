@@ -21,6 +21,10 @@ export const messages = {
     pt: 'Muitas requisições. Tente novamente em instantes.',
     en: 'Too many requests. Please try again shortly.',
   },
+  UNAUTHENTICATED: {
+    pt: 'Você precisa entrar para continuar.',
+    en: 'You need to sign in to continue.',
+  },
   VALIDATION_FAILED: {
     pt: 'Os dados enviados são inválidos.',
     en: 'The submitted data is invalid.',

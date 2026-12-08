@@ -1,15 +1,19 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import type { RateLimitConfig } from '../config/limits.js';
 import { AppError } from '../lib/app-error.js';
 import { messages } from '../lib/messages.js';
 
-export const globalRateLimit = ({ windowMs, limit }: RateLimitConfig): RequestHandler =>
+const buildRateLimit = (
+  { windowMs, limit }: RateLimitConfig,
+  keyGenerator?: (req: Request) => string,
+): RequestHandler =>
   rateLimit({
     windowMs,
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    ...(keyGenerator ? { keyGenerator } : {}),
     handler: (_req, res, next, options) => {
       if (!res.hasHeader('Retry-After')) {
         res.setHeader('Retry-After', String(Math.ceil(options.windowMs / 1000)));
@@ -17,3 +21,8 @@ export const globalRateLimit = ({ windowMs, limit }: RateLimitConfig): RequestHa
       next(new AppError(429, 'RATE_LIMITED', messages.RATE_LIMITED));
     },
   });
+
+export const globalRateLimit = (config: RateLimitConfig): RequestHandler => buildRateLimit(config);
+
+export const userRateLimit = (config: RateLimitConfig): RequestHandler =>
+  buildRateLimit(config, (req) => req.auth?.userId ?? 'anonymous');

@@ -3,6 +3,7 @@ import type { Database } from '../../database/client.js';
 import type { Organization, User } from '../../database/schema/index.js';
 import { AppError, type Locale } from '../../lib/app-error.js';
 import { isCommonPassword } from '../../lib/common-passwords.js';
+import { messages } from '../../lib/messages.js';
 import type { PasswordHasher } from '../../lib/password.js';
 import { slugify, SLUG_MAX_RETRIES, withRandomSuffix } from '../../lib/slug.js';
 import {
@@ -13,6 +14,7 @@ import {
 import {
   ORGANIZATION_NAME_MAX_LENGTH,
   type ClientContext,
+  type MeResponse,
   type OrganizationSummary,
   type SignupBody,
   type SignupResponse,
@@ -23,7 +25,9 @@ import {
   insertMembership,
   insertOrganization,
   insertRecoveryCodes,
+  findUserById,
   insertUser,
+  listMembershipsWithOrganizations,
 } from './auth.repository.js';
 import type { SessionService } from './session.service.js';
 
@@ -133,7 +137,22 @@ export const createAuthService = ({
     });
   };
 
-  return { signup };
+  const getMe = async (userId: string): Promise<MeResponse> => {
+    const user = await findUserById(db, userId);
+    if (!user) {
+      throw new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
+    }
+    const rows = await listMembershipsWithOrganizations(db, userId);
+    return {
+      user: toUserProfile(user),
+      memberships: rows.map(({ organization, role }) => ({
+        organization: toOrganizationSummary(organization),
+        role,
+      })),
+    };
+  };
+
+  return { signup, getMe };
 };
 
 export type AuthService = ReturnType<typeof createAuthService>;

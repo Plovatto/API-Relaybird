@@ -1,7 +1,12 @@
 import express, { type Express } from 'express';
 import type { Logger } from 'pino';
 import { createHttpLogger } from './config/logger.js';
-import { GLOBAL_RATE_LIMIT, JSON_BODY_LIMIT, type RateLimitConfig } from './config/limits.js';
+import {
+  GLOBAL_RATE_LIMIT,
+  JSON_BODY_LIMIT,
+  USER_RATE_LIMIT,
+  type RateLimitConfig,
+} from './config/limits.js';
 import type { Env } from './config/env.js';
 import type { Database } from './database/client.js';
 import type { LlmProvider } from './llm/types.js';
@@ -24,6 +29,7 @@ export interface AppDeps {
   passwordHasher: PasswordHasher;
   clock?: Clock;
   rateLimit?: RateLimitConfig;
+  userRateLimit?: RateLimitConfig;
 }
 
 export const createApp = ({
@@ -33,6 +39,7 @@ export const createApp = ({
   passwordHasher,
   clock = systemClock,
   rateLimit = GLOBAL_RATE_LIMIT,
+  userRateLimit = USER_RATE_LIMIT,
 }: AppDeps): Express => {
   const app = express();
   app.disable('x-powered-by');
@@ -45,7 +52,7 @@ export const createApp = ({
   app.use(createDocsRouter());
   app.use(originCheck(env.WEB_ORIGIN));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
-  app.use(createAuthModule({ env, db, clock, passwordHasher }).router);
+  app.use(createAuthModule({ env, db, clock, passwordHasher, userRateLimit }).router);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
