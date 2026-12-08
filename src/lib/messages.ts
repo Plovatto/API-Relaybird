@@ -13,6 +13,10 @@ export const messages = {
     pt: 'Origem da requisição não permitida.',
     en: 'Request origin is not allowed.',
   },
+  PAYLOAD_TOO_LARGE: {
+    pt: 'O corpo da requisição excede o tamanho máximo permitido.',
+    en: 'The request body exceeds the maximum allowed size.',
+  },
   VALIDATION_FAILED: {
     pt: 'Os dados enviados são inválidos.',
     en: 'The submitted data is invalid.',
