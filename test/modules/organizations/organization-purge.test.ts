@@ -19,6 +19,9 @@ const purgeContext = (organizationId: string) => ({
   type: ORGANIZATION_PURGE_JOB,
   payload: { organizationId },
   attempt: 0,
+  maxAttempts: 4,
+  isFinalAttempt: false,
+  extendLease: () => Promise.resolve(true),
 });
 
 const deletedOrganizationWithMember = async () => {
