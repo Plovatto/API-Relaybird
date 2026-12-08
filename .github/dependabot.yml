@@ -25,3 +25,15 @@ updates:
     groups:
       github-actions:
         patterns: ['*']
+  - package-ecosystem: docker
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+    labels: ['chore', 'api']
+    commit-message:
+      prefix: ':arrow_up: docker'
+      include: scope
+    groups:
+      docker:
+        patterns: ['*']
