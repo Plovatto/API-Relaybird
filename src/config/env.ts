@@ -35,6 +35,8 @@ const envSchema = z
     R2_ACCESS_KEY_ID: nonEmpty,
     R2_SECRET_ACCESS_KEY: nonEmpty,
     R2_BUCKET_NAME: nonEmpty,
+    R2_ENDPOINT: z.url().optional(),
+    STORAGE_DRIVER: z.enum(['r2', 'memory']).default('r2'),
     LLM_PROVIDER: z.enum(['gemini', 'groq', 'fake']),
     GEMINI_API_KEY: nonEmpty.optional(),
     GEMINI_CHAT_MODEL: nonEmpty.optional(),
@@ -64,6 +66,13 @@ const envSchema = z
           message: `required when LLM_PROVIDER is ${env.LLM_PROVIDER}`,
         });
       }
+    }
+    if (env.STORAGE_DRIVER === 'memory' && env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_DRIVER'],
+        message: 'memory is not allowed when NODE_ENV is production',
+      });
     }
     if (env.LLM_PROVIDER === 'fake' && env.NODE_ENV === 'production') {
       ctx.addIssue({
