@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { EnvError, parseEnv } from '../../src/config/env.js';
+import { validEnvSource } from '../fixtures/env.js';
+
+const messageOf = (source: Record<string, string | undefined>): string => {
+  try {
+    parseEnv(source);
+  } catch (error) {
+    if (error instanceof EnvError) return error.message;
+    throw error;
+  }
+  throw new Error('expected parseEnv to throw');
+};
+
+describe('env', () => {
+  it('RNF-14 refuses to start with a live Stripe key', () => {
+    const message = messageOf({ ...validEnvSource(), STRIPE_SECRET_KEY: 'sk_live_abc' });
+
+    expect(message).toContain('STRIPE_SECRET_KEY');
+  });
+
+  it('reports a missing required variable by name', () => {
+    const source = { ...validEnvSource(), DATABASE_URL: undefined };
+
+    expect(messageOf(source)).toContain('DATABASE_URL');
+  });
+
+  it('reports a malformed WEB_ORIGIN as an env error', () => {
+    expect(messageOf({ ...validEnvSource(), WEB_ORIGIN: 'not a url' })).toContain('WEB_ORIGIN');
+  });
+
+  it('rejects a WEB_ORIGIN with a path', () => {
+    const message = messageOf({ ...validEnvSource(), WEB_ORIGIN: 'https://relaybird.example/app' });
+
+    expect(message).toContain('WEB_ORIGIN');
+  });
+
+  it('SEG-17 no secret value appears in env error messages', () => {
+    const leakedStripe = 'sk_live_DO_NOT_LEAK_123';
+    const leakedKey = 'not-a-valid-key-DO_NOT_LEAK_456';
+    const message = messageOf({
+      ...validEnvSource(),
+      STRIPE_SECRET_KEY: leakedStripe,
+      ENCRYPTION_KEY: leakedKey,
+      DATABASE_URL: 'not a url DO_NOT_LEAK_789',
+      PORT: 'DO_NOT_LEAK_PORT',
+    });
+
+    expect(message).toContain('ENCRYPTION_KEY');
+    expect(message).not.toContain(leakedStripe);
+    expect(message).not.toContain(leakedKey);
+    expect(message).not.toContain('DO_NOT_LEAK');
+  });
+
+  it('rejects LLM_PROVIDER=fake in production', () => {
+    const message = messageOf({ ...validEnvSource(), NODE_ENV: 'production' });
+
+    expect(message).toContain('LLM_PROVIDER');
+  });
+
+  it('requires gemini keys when the provider is gemini', () => {
+    const message = messageOf({ ...validEnvSource(), LLM_PROVIDER: 'gemini' });
+
+    expect(message).toContain('GEMINI_API_KEY');
+    expect(message).toContain('GEMINI_CHAT_MODEL');
+    expect(message).toContain('GEMINI_EMBED_MODEL');
+  });
+
+  it('requires groq and gemini embedding keys when the provider is groq', () => {
+    const message = messageOf({ ...validEnvSource(), LLM_PROVIDER: 'groq' });
+
+    expect(message).toContain('GROQ_API_KEY');
+    expect(message).toContain('GROQ_MODEL');
+    expect(message).toContain('GEMINI_EMBED_MODEL');
+  });
+
+  it('accepts a complete gemini configuration', () => {
+    const env = parseEnv({
+      ...validEnvSource(),
+      LLM_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'fake-gemini-key',
+      GEMINI_CHAT_MODEL: 'fake-chat',
+      GEMINI_EMBED_MODEL: 'fake-embed',
+    });
+
+    expect(env.LLM_PROVIDER).toBe('gemini');
+  });
+
+  it('applies defaults to optional variables', () => {
+    const env = parseEnv({ ...validEnvSource(), NODE_ENV: undefined });
+
+    expect(env).toMatchObject({
+      PORT: 3001,
+      LOG_LEVEL: 'info',
+      NODE_ENV: 'development',
+      TRUST_PROXY_HOPS: 0,
+      DEMO_ENABLED: false,
+    });
+  });
+});
