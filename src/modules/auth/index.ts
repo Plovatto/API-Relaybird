@@ -12,6 +12,7 @@ import { createAccountDeletionService } from './account-deletion.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createLoginAttempts, type LoginAttempts } from './login-attempts.service.js';
 import { createAuthService } from './auth.service.js';
+import { createRecoveryService } from './recovery.service.js';
 import { createSessionService } from './session.service.js';
 
 export interface AuthModuleDeps {
@@ -38,18 +39,28 @@ export const createAuthModule = ({
 }: AuthModuleDeps): AuthModule => {
   const sessions = createSessionService({ db, clock });
   const loginAttempts = createLoginAttempts({ db, clock, passwordHasher });
+  const recoveryCodeHasher = createRecoveryCodeHasher(env.ENCRYPTION_KEY);
   const service = createAuthService({
     db,
     passwordHasher,
-    recoveryCodeHasher: createRecoveryCodeHasher(env.ENCRYPTION_KEY),
+    recoveryCodeHasher,
     sessions,
     loginAttempts,
     audit,
+  });
+  const recovery = createRecoveryService({
+    db,
+    clock,
+    passwordHasher,
+    recoveryCodeHasher,
+    sessions,
+    loginAttempts,
   });
   const accountDeletion = createAccountDeletionService({ db, clock, loginAttempts });
   const middleware = createAuthMiddleware(sessions, userRateLimit);
   const router = createAuthRouter({
     service,
+    recovery,
     sessions,
     accountDeletion,
     secureCookie: shouldUseSecureCookie(env),
