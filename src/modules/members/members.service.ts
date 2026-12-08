@@ -1,0 +1,109 @@
+import { canManageMember } from '../../config/permissions.js';
+import type { Database } from '../../database/client.js';
+import { AppError } from '../../lib/app-error.js';
+import type { Clock } from '../../lib/clock.js';
+import { messages } from '../../lib/messages.js';
+import type { AuditService } from '../audit/index.js';
+import type {
+  AssignableRole,
+  MemberActor,
+  MemberListResponse,
+  MemberRecord,
+  MemberResponse,
+} from './members.model.js';
+import { membersMessages } from './members.messages.js';
+import { deleteMember, findMember, listMembers, updateMemberRole } from './members.repository.js';
+
+export interface MembersServiceDeps {
+  db: Database;
+  clock: Clock;
+  audit: AuditService;
+}
+
+const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
+
+const ownerRequired = () => new AppError(403, 'OWNER_REQUIRED', membersMessages.OWNER_REQUIRED);
+
+const toResponse = (member: MemberRecord): MemberResponse => ({
+  id: member.id,
+  userId: member.userId,
+  name: member.name,
+  email: member.email,
+  role: member.role,
+  joinedAt: member.createdAt.toISOString(),
+});
+
+const assertCanManage = (actor: MemberActor, target: MemberRecord): void => {
+  if (target.role === 'owner') throw ownerRequired();
+  if (target.id === actor.membershipId || !canManageMember(actor.role, target.role)) {
+    throw new AppError(403, 'FORBIDDEN', messages.FORBIDDEN);
+  }
+};
+
+export const createMembersService = ({ db, clock, audit }: MembersServiceDeps) => {
+  const list = async (organizationId: string): Promise<MemberListResponse> => ({
+    items: (await listMembers(db, organizationId)).map(toResponse),
+  });
+
+  const changeRole = async (
+    actor: MemberActor,
+    memberId: string,
+    role: AssignableRole,
+  ): Promise<MemberResponse> =>
+    db.transaction(async (tx) => {
+      const target = await findMember(tx, actor.organizationId, memberId);
+      if (!target) throw notFound();
+      assertCanManage(actor, target);
+      if (target.role === role) return toResponse(target);
+      if (!(await updateMemberRole(tx, actor.organizationId, memberId, role, clock()))) {
+        throw notFound();
+      }
+      await audit.record(tx, {
+        organizationId: actor.organizationId,
+        type: 'member.role_changed',
+        actorUserId: actor.userId,
+        targetType: 'member',
+        targetId: memberId,
+        metadata: { userId: target.userId, from: target.role, to: role },
+        ...(actor.ip ? { ip: actor.ip } : {}),
+      });
+      return toResponse({ ...target, role });
+    });
+
+  const remove = async (actor: MemberActor, memberId: string): Promise<void> =>
+    db.transaction(async (tx) => {
+      const target = await findMember(tx, actor.organizationId, memberId);
+      if (!target) throw notFound();
+      assertCanManage(actor, target);
+      if (!(await deleteMember(tx, actor.organizationId, memberId))) throw notFound();
+      await audit.record(tx, {
+        organizationId: actor.organizationId,
+        type: 'member.removed',
+        actorUserId: actor.userId,
+        targetType: 'member',
+        targetId: memberId,
+        metadata: { userId: target.userId, role: target.role },
+        ...(actor.ip ? { ip: actor.ip } : {}),
+      });
+    });
+
+  const leave = async (actor: MemberActor): Promise<void> => {
+    if (actor.role === 'owner') throw ownerRequired();
+    await db.transaction(async (tx) => {
+      if (!(await deleteMember(tx, actor.organizationId, actor.membershipId))) throw notFound();
+      await audit.record(tx, {
+        organizationId: actor.organizationId,
+        type: 'member.left',
+        actorUserId: actor.userId,
+        targetType: 'member',
+        targetId: actor.membershipId,
+        metadata: { role: actor.role },
+        ...(actor.ip ? { ip: actor.ip } : {}),
+      });
+    });
+  };
+
+  return { list, changeRole, remove, leave };
+};
+
+export type MembersService = ReturnType<typeof createMembersService>;
