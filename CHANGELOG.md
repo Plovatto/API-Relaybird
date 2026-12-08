@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Repository setup: license, bilingual README, contribution guide, security policy, code of conduct, issue and pull request templates, Dependabot configuration.
+- TypeScript ESM project scaffold: strict TypeScript 6, ESLint, Prettier, Vitest with coverage thresholds for domain modules, and separate Postgres test config (#1).

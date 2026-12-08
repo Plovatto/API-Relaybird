@@ -1,0 +1,36 @@
+{
+  "name": "relaybird-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "REST and Socket.IO API for Relaybird, a multi-tenant AI customer-support SaaS.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --no-error-on-unmatched-pattern src test test-pg \"*.config.{ts,js}\"",
+    "format": "prettier --write --no-error-on-unmatched-pattern src test test-pg .github \"*.{ts,js,json}\"",
+    "format:check": "prettier --check --no-error-on-unmatched-pattern src test test-pg .github \"*.{ts,js,json}\"",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:pg": "vitest run --config vitest.pg.config.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
