@@ -33,3 +33,5 @@ export const JOB_QUEUE: JobQueueConfig = {
 };
 
 export const USER_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, limit: 300 };
+
+export const INVITE_PREVIEW_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, limit: 30 };

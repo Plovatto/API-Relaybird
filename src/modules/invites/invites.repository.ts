@@ -6,6 +6,7 @@ import {
   organizations,
   type Invite,
   type NewInvite,
+  type Organization,
 } from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
 
@@ -75,5 +76,49 @@ export const revokePendingInvite = async (
     { revokedAt: now },
     and(eq(invites.id, inviteId), pendingAt(now)),
   );
+  return row;
+};
+
+export interface InviteWithOrganization {
+  invite: Invite;
+  organization: Organization;
+}
+
+const pendingInviteByTokenHash = (db: Database, tokenHash: string, now: Date) =>
+  db
+    .select({ invite: invites, organization: organizations })
+    .from(invites)
+    .innerJoin(organizations, eq(organizations.id, invites.organizationId))
+    .where(and(eq(invites.tokenHash, tokenHash), pendingAt(now), isNull(organizations.deletedAt)));
+
+export const findPendingInviteByTokenHash = async (
+  db: Database,
+  tokenHash: string,
+  now: Date,
+): Promise<InviteWithOrganization | undefined> => {
+  const [row] = await pendingInviteByTokenHash(db, tokenHash, now).limit(1);
+  return row;
+};
+
+export const lockPendingInviteByTokenHash = async (
+  db: Database,
+  tokenHash: string,
+  now: Date,
+): Promise<InviteWithOrganization | undefined> => {
+  const [row] = await pendingInviteByTokenHash(db, tokenHash, now).for('update', { of: invites });
+  return row;
+};
+
+export const consumePendingInvite = async (
+  db: Database,
+  inviteId: string,
+  userId: string,
+  now: Date,
+): Promise<Invite | undefined> => {
+  const [row] = await db
+    .update(invites)
+    .set({ acceptedAt: now, acceptedBy: userId })
+    .where(and(eq(invites.id, inviteId), pendingAt(now)))
+    .returning();
   return row;
 };
