@@ -52,7 +52,7 @@ export const scoped = (db: Database, organizationId: string) => {
     return removed as ScopedRow<T>[];
   };
 
-  return { organizationId, select, insert, update, remove };
+  return { organizationId, within: inOrganization, select, insert, update, remove };
 };
 
 export type ScopedDatabase = ReturnType<typeof scoped>;
