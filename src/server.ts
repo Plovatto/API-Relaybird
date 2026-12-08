@@ -1,3 +1,23 @@
-const port = Number(process.env.PORT ?? 3001);
+import { createApp } from './app.js';
+import { EnvError, parseEnv, type Env } from './config/env.js';
+import { createLogger } from './config/logger.js';
 
-process.stdout.write(`relaybird-api scaffold ready on port ${String(port)}\n`);
+const loadEnv = (): Env => {
+  try {
+    return parseEnv(process.env);
+  } catch (error) {
+    if (error instanceof EnvError) {
+      process.stderr.write(`Invalid environment configuration:\n${error.message}\n`);
+      process.exit(1);
+    }
+    throw error;
+  }
+};
+
+const env = loadEnv();
+const logger = createLogger({ level: env.LOG_LEVEL });
+const app = createApp({ env, logger });
+
+app.listen(env.PORT, () => {
+  logger.info({ port: env.PORT }, 'server listening');
+});
