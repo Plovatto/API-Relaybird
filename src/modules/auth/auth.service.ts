@@ -7,7 +7,7 @@ import { AppError, type Locale } from '../../lib/app-error.js';
 import { isCommonPassword } from '../../lib/common-passwords.js';
 import { messages } from '../../lib/messages.js';
 import type { PasswordHasher } from '../../lib/password.js';
-import { slugify, SLUG_MAX_RETRIES, withRandomSuffix } from '../../lib/slug.js';
+import { insertWithUniqueSlug } from '../../lib/slug.js';
 import {
   formatRecoveryCode,
   generateRecoveryCodes,
@@ -27,14 +27,13 @@ import {
 } from './auth.model.js';
 import { authMessages } from './auth.messages.js';
 import {
-  insertMembership,
-  insertOrganization,
   insertRecoveryCodes,
   findUserById,
   insertUser,
   findActiveUserByEmail,
   listMembershipsWithOrganizations,
 } from './auth.repository.js';
+import { insertMembership, insertOrganization } from '../organizations/organizations.repository.js';
 import type { LoginAttempts } from './login-attempts.service.js';
 import type { SessionService } from './session.service.js';
 
@@ -78,24 +77,6 @@ export const toOrganizationSummary = (organization: Organization): OrganizationS
   plan: organization.plan,
 });
 
-const createOrganizationWithUniqueSlug = async (
-  db: Database,
-  name: string,
-  locale: Locale,
-): Promise<Organization> => {
-  const base = slugify(name);
-  for (let attempt = 0; attempt <= SLUG_MAX_RETRIES; attempt += 1) {
-    const organization = await insertOrganization(db, {
-      id: uuidv7(),
-      name,
-      slug: attempt === 0 ? base : withRandomSuffix(base),
-      defaultLocale: locale,
-    });
-    if (organization) return organization;
-  }
-  throw new Error('could not find a free organization slug');
-};
-
 export const createAuthService = ({
   db,
   passwordHasher,
@@ -122,10 +103,15 @@ export const createAuthService = ({
       if (!user) {
         throw new AppError(409, 'EMAIL_TAKEN', authMessages.EMAIL_TAKEN);
       }
-      const organization = await createOrganizationWithUniqueSlug(
-        tx,
-        input.organizationName ?? input.name.slice(0, ORGANIZATION_NAME_MAX_LENGTH),
-        context.locale,
+      const organizationName =
+        input.organizationName ?? input.name.slice(0, ORGANIZATION_NAME_MAX_LENGTH);
+      const organization = await insertWithUniqueSlug(organizationName, (slug) =>
+        insertOrganization(tx, {
+          id: uuidv7(),
+          name: organizationName,
+          slug,
+          defaultLocale: context.locale,
+        }),
       );
       await insertMembership(tx, {
         id: uuidv7(),

@@ -5,11 +5,8 @@ import {
   organizations,
   recoveryCodes,
   users,
-  type NewMembership,
-  type NewOrganization,
   type NewRecoveryCode,
   type NewUser,
-  type Organization,
   type User,
 } from '../../database/schema/index.js';
 
@@ -20,22 +17,6 @@ export const insertUser = async (db: Database, user: NewUser): Promise<User | un
     .onConflictDoNothing({ target: users.email })
     .returning();
   return created;
-};
-
-export const insertOrganization = async (
-  db: Database,
-  organization: NewOrganization,
-): Promise<Organization | undefined> => {
-  const [created] = await db
-    .insert(organizations)
-    .values(organization)
-    .onConflictDoNothing({ target: organizations.slug })
-    .returning();
-  return created;
-};
-
-export const insertMembership = async (db: Database, membership: NewMembership): Promise<void> => {
-  await db.insert(memberships).values(membership);
 };
 
 export const insertRecoveryCodes = async (db: Database, rows: NewRecoveryCode[]): Promise<void> => {
