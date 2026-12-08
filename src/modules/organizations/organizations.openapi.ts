@@ -1,4 +1,5 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import { registerOrganizationDeletionOpenApi } from './organization-deletion.openapi.js';
 import {
   CreateOrganizationBodySchema,
   OrganizationParamsSchema,
@@ -80,4 +81,6 @@ export const registerOrganizationsOpenApi = (registry: OpenAPIRegistry): void =>
       429: errorResponse('RATE_LIMITED: more than 300 requests per minute for this user.'),
     },
   });
+
+  registerOrganizationDeletionOpenApi(registry);
 };

@@ -57,7 +57,14 @@ export const createApp = ({
   const audit = createAuditService({ clock });
   const auth = createAuthModule({ env, db, clock, passwordHasher, userRateLimit, audit });
   app.use(auth.router);
-  app.use(createOrganizationsModule({ db, requireSession: auth.requireSession }).router);
+  app.use(
+    createOrganizationsModule({
+      db,
+      clock,
+      loginAttempts: auth.loginAttempts,
+      requireSession: auth.requireSession,
+    }).router,
+  );
   app.use(createAuditModule({ db, service: audit }).router);
   app.use(notFoundHandler);
   app.use(errorHandler);
