@@ -1,7 +1,7 @@
 name: Feature
 description: New behavior or a change to a requirement
-title: ":sparkles: feat: "
-labels: ["feature", "api"]
+title: ':sparkles: feat: '
+labels: ['feature', 'api']
 body:
   - type: textarea
     id: summary
