@@ -23,6 +23,9 @@ const buildApp = () => {
   app.get('/plain-error', () => {
     throw new Error('database password leaked here');
   });
+  app.post('/limited', express.json({ limit: '1kb' }), (_req, res) => {
+    res.status(204).end();
+  });
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
@@ -75,6 +78,26 @@ describe('error handler', () => {
     expect(response.text).not.toContain('leaked');
     expect(response.text).not.toContain('stack');
     expect(response.text).not.toContain('error-handler');
+  });
+
+  it('maps an oversized body to PAYLOAD_TOO_LARGE in the requested locale', async () => {
+    const app = buildApp();
+    const body = { filler: 'x'.repeat(2048) };
+
+    const en = await request(app).post('/limited').send(body);
+    const pt = await request(app).post('/limited').set('Accept-Language', 'pt-BR').send(body);
+
+    expect(en.status).toBe(413);
+    expect(en.body).toEqual({
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'The request body exceeds the maximum allowed size.',
+      details: {},
+    });
+    expect(pt.status).toBe(413);
+    expect(pt.body).toMatchObject({
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'O corpo da requisição excede o tamanho máximo permitido.',
+    });
   });
 
   it('answers unknown routes with NOT_FOUND', async () => {

@@ -16,11 +16,12 @@ const sendError = (
   res.status(status).json({ code, message: message[locale], details: details ?? {} });
 };
 
-const isBodyParseError = (error: unknown): boolean =>
-  typeof error === 'object' &&
-  error !== null &&
-  'type' in error &&
-  error.type === 'entity.parse.failed';
+const hasErrorType = (error: unknown, type: string): boolean =>
+  typeof error === 'object' && error !== null && 'type' in error && error.type === type;
+
+const isBodyParseError = (error: unknown): boolean => hasErrorType(error, 'entity.parse.failed');
+
+const isBodyTooLargeError = (error: unknown): boolean => hasErrorType(error, 'entity.too.large');
 
 const zodFields = (error: ZodError): Record<string, string[]> => {
   const fields: Record<string, string[]> = {};
@@ -52,6 +53,10 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next
   }
   if (isBodyParseError(error)) {
     sendError(req, res, 400, 'VALIDATION_FAILED', messages.VALIDATION_FAILED);
+    return;
+  }
+  if (isBodyTooLargeError(error)) {
+    sendError(req, res, 413, 'PAYLOAD_TOO_LARGE', messages.PAYLOAD_TOO_LARGE);
     return;
   }
   req.log.error({ err: error }, 'unhandled error');

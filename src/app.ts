@@ -1,19 +1,30 @@
 import express, { type Express } from 'express';
 import type { Logger } from 'pino';
 import { createHttpLogger } from './config/logger.js';
+import { GLOBAL_RATE_LIMIT, JSON_BODY_LIMIT, type RateLimitConfig } from './config/limits.js';
 import type { Env } from './config/env.js';
+import { corsPolicy } from './middleware/cors.js';
+import { globalRateLimit } from './middleware/rate-limit.js';
+import { originCheck } from './middleware/origin-check.js';
+import { securityHeaders } from './middleware/security-headers.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 
 export interface AppDeps {
   env: Env;
   logger: Logger;
+  rateLimit?: RateLimitConfig;
 }
 
-export const createApp = ({ logger }: AppDeps): Express => {
+export const createApp = ({ env, logger, rateLimit = GLOBAL_RATE_LIMIT }: AppDeps): Express => {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.use(createHttpLogger(logger));
-  app.use(express.json());
+  app.use(securityHeaders());
+  app.use(corsPolicy(env.WEB_ORIGIN));
+  app.use(globalRateLimit(rateLimit));
+  app.use(originCheck(env.WEB_ORIGIN));
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
