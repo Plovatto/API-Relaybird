@@ -1,14 +1,35 @@
 import type { Express } from 'express';
+import { afterAll, beforeAll } from 'vitest';
 import { createApp, type AppDeps } from '../../src/app.js';
 import { parseEnv } from '../../src/config/env.js';
 import { createLogger } from '../../src/config/logger.js';
 import { FakeLlmProvider } from '../../src/llm/fake-provider.js';
+import { createTestDb, PGLITE_TIMEOUT_MS } from '../helpers/test-db.js';
 import { validEnvSource } from './env.js';
+
+let shared: Awaited<ReturnType<typeof createTestDb>> | undefined;
+
+beforeAll(async () => {
+  shared = await createTestDb();
+}, PGLITE_TIMEOUT_MS);
+
+afterAll(async () => {
+  await shared?.close();
+  shared = undefined;
+});
+
+const sharedDb = () => {
+  if (!shared) {
+    throw new Error('the shared test database is not ready');
+  }
+  return shared.db;
+};
 
 export const buildTestApp = (overrides: Partial<Omit<AppDeps, 'env'>> = {}): Express =>
   createApp({
     env: parseEnv(validEnvSource()),
     logger: createLogger({ level: 'silent' }),
+    db: sharedDb(),
     llm: new FakeLlmProvider(),
     ...overrides,
   });

@@ -1,23 +1,12 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
-import { parseEnv } from '../src/config/env.js';
-import { createLogger } from '../src/config/logger.js';
-import { FakeLlmProvider } from '../src/llm/fake-provider.js';
-import { validEnvSource } from './fixtures/env.js';
+import { buildTestApp, webOrigin } from './fixtures/app.js';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-const buildApp = () =>
-  createApp({
-    env: parseEnv(validEnvSource()),
-    logger: createLogger({ level: 'silent' }),
-    llm: new FakeLlmProvider(),
-  });
-
 describe('app', () => {
   it('answers an unknown route with NOT_FOUND in en by default', async () => {
-    const response = await request(buildApp()).get('/nope');
+    const response = await request(buildTestApp()).get('/nope');
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({
@@ -28,7 +17,7 @@ describe('app', () => {
   });
 
   it('answers an unknown route in pt when Accept-Language asks for it', async () => {
-    const response = await request(buildApp()).get('/nope').set('Accept-Language', 'pt-BR');
+    const response = await request(buildTestApp()).get('/nope').set('Accept-Language', 'pt-BR');
 
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({
@@ -38,9 +27,9 @@ describe('app', () => {
   });
 
   it('answers malformed JSON with VALIDATION_FAILED', async () => {
-    const response = await request(buildApp())
+    const response = await request(buildTestApp())
       .post('/nope')
-      .set('Origin', validEnvSource().WEB_ORIGIN as string)
+      .set('Origin', webOrigin)
       .set('Content-Type', 'application/json')
       .send('{"broken":');
 
@@ -49,7 +38,7 @@ describe('app', () => {
   });
 
   it('sets a generated X-Request-Id and ignores an incoming one', async () => {
-    const app = buildApp();
+    const app = buildTestApp();
 
     const generated = await request(app).get('/nope');
     const incoming = await request(app).get('/nope').set('X-Request-Id', 'client-supplied-id');
@@ -60,7 +49,7 @@ describe('app', () => {
   });
 
   it('does not expose X-Powered-By', async () => {
-    const response = await request(buildApp()).get('/nope');
+    const response = await request(buildTestApp()).get('/nope');
 
     expect(response.headers['x-powered-by']).toBeUndefined();
   });

@@ -1,6 +1,8 @@
 import { createApp } from './app.js';
 import { EnvError, parseEnv, type Env } from './config/env.js';
 import { createLogger } from './config/logger.js';
+import { createDatabase, createPool } from './database/client.js';
+import { runMigrations } from './database/migrate.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
 
@@ -30,7 +32,22 @@ const loadLlm = (env: Env): LlmProvider => {
 
 const env = loadEnv();
 const logger = createLogger({ level: env.LOG_LEVEL });
-const app = createApp({ env, logger, llm: loadLlm(env) });
+const llm = loadLlm(env);
+const pool = createPool(env.DATABASE_URL);
+const db = createDatabase(pool);
+
+try {
+  await runMigrations(db);
+} catch (error) {
+  logger.fatal(
+    { errorName: error instanceof Error ? error.name : 'UnknownError' },
+    'database migration failed',
+  );
+  await pool.end();
+  process.exit(1);
+}
+
+const app = createApp({ env, logger, db, llm });
 
 app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'server listening');
