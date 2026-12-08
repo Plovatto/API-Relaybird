@@ -1,0 +1,68 @@
+import { LOCALES, PLANS, ROLES, THEMES } from '../../database/schema/index.js';
+import { z } from '../../lib/zod.js';
+
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MAX_LENGTH = 128;
+export const ORGANIZATION_NAME_MIN_LENGTH = 2;
+export const ORGANIZATION_NAME_MAX_LENGTH = 60;
+
+export const SignupBodySchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  email: z.string().trim().toLowerCase().check(z.email()).max(254),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
+  organizationName: z
+    .string()
+    .trim()
+    .min(ORGANIZATION_NAME_MIN_LENGTH)
+    .max(ORGANIZATION_NAME_MAX_LENGTH)
+    .optional(),
+});
+
+export const UserSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  name: z.string(),
+  locale: z.enum(LOCALES),
+  theme: z.enum(THEMES),
+});
+
+export const OrganizationSummarySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  slug: z.string(),
+  timezone: z.string(),
+  defaultLocale: z.enum(LOCALES),
+  plan: z.enum(PLANS),
+});
+
+export const MembershipSchema = z.object({
+  organization: OrganizationSummarySchema,
+  role: z.enum(ROLES),
+});
+
+export const SignupResponseSchema = z.object({
+  user: UserSchema,
+  organization: OrganizationSummarySchema,
+  recoveryCodes: z.array(z.string()),
+});
+
+export const MeResponseSchema = z.object({
+  user: UserSchema,
+  memberships: z.array(MembershipSchema),
+});
+
+export type SignupBody = z.infer<typeof SignupBodySchema>;
+export type UserProfile = z.infer<typeof UserSchema>;
+export type OrganizationSummary = z.infer<typeof OrganizationSummarySchema>;
+export type SignupResponse = z.infer<typeof SignupResponseSchema>;
+export type MeResponse = z.infer<typeof MeResponseSchema>;
+
+export interface ClientContext {
+  userAgent?: string | undefined;
+  ip?: string | undefined;
+}
+
+export interface AuthContext {
+  userId: string;
+  sessionId: string;
+}
