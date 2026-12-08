@@ -1,5 +1,11 @@
-import { INVITE_LABEL_MAX_LENGTH, INVITE_ROLES, type Invite } from '../../database/schema/index.js';
+import {
+  INVITE_LABEL_MAX_LENGTH,
+  INVITE_ROLES,
+  type Invite,
+  type Organization,
+} from '../../database/schema/index.js';
 import { z } from '../../lib/zod.js';
+import { MembershipSchema } from '../auth/auth.model.js';
 
 export const InviteOrganizationParamsSchema = z.object({ orgId: z.uuid() });
 
@@ -38,5 +44,29 @@ export const toInviteResponse = (invite: Invite): InviteResponse => ({
   label: invite.label,
   createdBy: invite.createdBy,
   createdAt: invite.createdAt.toISOString(),
+  expiresAt: invite.expiresAt.toISOString(),
+});
+
+export const InviteTokenParamsSchema = z.object({ token: z.string().min(1).max(200) });
+
+export const InvitePreviewResponseSchema = z.object({
+  organizationName: z.string(),
+  role: z.enum(INVITE_ROLES),
+  label: z.string().nullable(),
+  expiresAt: z.iso.datetime(),
+});
+
+export const AcceptInviteResponseSchema = MembershipSchema;
+
+export type InvitePreviewResponse = z.infer<typeof InvitePreviewResponseSchema>;
+export type AcceptInviteResponse = z.infer<typeof AcceptInviteResponseSchema>;
+
+export const toInvitePreview = (
+  invite: Invite,
+  organization: Organization,
+): InvitePreviewResponse => ({
+  organizationName: organization.name,
+  role: invite.role,
+  label: invite.label,
   expiresAt: invite.expiresAt.toISOString(),
 });
