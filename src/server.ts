@@ -56,7 +56,14 @@ try {
 
 const storage = createStorage(env);
 
-const app = createApp({ env, logger, db, llm, passwordHasher: createPasswordHasher() });
+const app = createApp({
+  env,
+  logger,
+  db,
+  llm,
+  storage,
+  passwordHasher: createPasswordHasher(),
+});
 
 const registry = new HandlerRegistry()
   .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))

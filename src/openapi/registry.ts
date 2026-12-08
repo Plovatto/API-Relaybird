@@ -21,11 +21,11 @@ export const createRegistry = (): OpenAPIRegistry => {
   registry.registerPath({
     method: 'get',
     path: '/health',
-    summary: 'Service and database health',
+    summary: 'Service, database and storage health',
     tags: ['health'],
     responses: {
       200: {
-        description: 'The service and the database are up.',
+        description: 'The database is up. The status is degraded when the storage is down.',
         content: { 'application/json': { schema: healthResponse } },
       },
       503: {

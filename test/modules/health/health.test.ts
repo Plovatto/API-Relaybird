@@ -2,6 +2,8 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEALTH_DATABASE_TIMEOUT_MS } from '../../../src/config/limits.js';
 import { checkHealth } from '../../../src/modules/health/health.service.js';
+import { MemoryStorage } from '../../../src/storage/index.js';
+import type { ObjectStorage } from '../../../src/storage/index.js';
 import { buildTestApp } from '../../fixtures/app.js';
 import { createTestDb, PGLITE_TIMEOUT_MS } from '../../helpers/test-db.js';
 
@@ -15,7 +17,7 @@ describe('health', () => {
     const response = await request(buildTestApp()).get('/health');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: 'ok', checks: { database: 'up' } });
+    expect(response.body).toEqual({ status: 'ok', checks: { database: 'up', storage: 'up' } });
   });
 
   it(
@@ -27,7 +29,10 @@ describe('health', () => {
       const response = await request(buildTestApp({ db: closed.db })).get('/health');
 
       expect(response.status).toBe(503);
-      expect(response.body).toEqual({ status: 'degraded', checks: { database: 'down' } });
+      expect(response.body).toEqual({
+        status: 'degraded',
+        checks: { database: 'down', storage: 'up' },
+      });
     },
     PGLITE_TIMEOUT_MS,
   );
@@ -39,15 +44,43 @@ describe('health', () => {
       vi.spyOn(db, 'execute').mockReturnValue(new Promise(() => undefined) as never);
       vi.useFakeTimers();
 
-      const pending = checkHealth(db);
+      const pending = checkHealth(db, new MemoryStorage());
       await vi.advanceTimersByTimeAsync(HEALTH_DATABASE_TIMEOUT_MS);
 
-      await expect(pending).resolves.toEqual({ status: 'degraded', checks: { database: 'down' } });
+      await expect(pending).resolves.toEqual({
+        status: 'degraded',
+        checks: { database: 'down', storage: 'up' },
+      });
       vi.useRealTimers();
       await close();
     },
     PGLITE_TIMEOUT_MS,
   );
+
+  it('RNF-12 health reports storage down with 200 degraded', async () => {
+    const storage: ObjectStorage = Object.assign(new MemoryStorage(), {
+      check: () => Promise.resolve(false),
+    });
+
+    const response = await request(buildTestApp({ storage })).get('/health');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      status: 'degraded',
+      checks: { database: 'up', storage: 'down' },
+    });
+  });
+
+  it('RNF-12 health reports storage down when the check throws', async () => {
+    const storage: ObjectStorage = Object.assign(new MemoryStorage(), {
+      check: () => Promise.reject(new Error('unreachable')),
+    });
+
+    const response = await request(buildTestApp({ storage })).get('/health');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ checks: { storage: 'down' } });
+  });
 
   it('RNF-12 health is not counted by the global rate limit', async () => {
     const app = buildTestApp({ rateLimit: { windowMs: 60_000, limit: 1 } });
