@@ -3,22 +3,38 @@ export interface JobContext {
   type: string;
   payload: Record<string, unknown>;
   attempt: number;
+  maxAttempts: number;
+  isFinalAttempt: boolean;
+  extendLease: () => Promise<boolean>;
 }
 
 export type JobHandler = (job: JobContext) => Promise<void>;
 
-export class HandlerRegistry {
-  private readonly handlers = new Map<string, JobHandler>();
+export interface HandlerOptions {
+  retryDelaysMs?: readonly number[];
+}
 
-  register(type: string, handler: JobHandler): this {
-    if (this.handlers.has(type)) {
+interface Registration {
+  handler: JobHandler;
+  retryDelaysMs: readonly number[] | undefined;
+}
+
+export class HandlerRegistry {
+  private readonly registrations = new Map<string, Registration>();
+
+  register(type: string, handler: JobHandler, options: HandlerOptions = {}): this {
+    if (this.registrations.has(type)) {
       throw new Error(`a handler is already registered for job type "${type}"`);
     }
-    this.handlers.set(type, handler);
+    this.registrations.set(type, { handler, retryDelaysMs: options.retryDelaysMs });
     return this;
   }
 
   get(type: string): JobHandler | undefined {
-    return this.handlers.get(type);
+    return this.registrations.get(type)?.handler;
+  }
+
+  retryDelaysMs(type: string): readonly number[] | undefined {
+    return this.registrations.get(type)?.retryDelaysMs;
   }
 }
