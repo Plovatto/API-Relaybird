@@ -35,6 +35,7 @@ describe('app', () => {
   it('answers malformed JSON with VALIDATION_FAILED', async () => {
     const response = await request(buildApp())
       .post('/nope')
+      .set('Origin', validEnvSource().WEB_ORIGIN as string)
       .set('Content-Type', 'application/json')
       .send('{"broken":');
 

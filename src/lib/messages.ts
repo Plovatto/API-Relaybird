@@ -9,6 +9,10 @@ export const messages = {
     pt: 'Recurso não encontrado.',
     en: 'Resource not found.',
   },
+  ORIGIN_NOT_ALLOWED: {
+    pt: 'Origem da requisição não permitida.',
+    en: 'Request origin is not allowed.',
+  },
   VALIDATION_FAILED: {
     pt: 'Os dados enviados são inválidos.',
     en: 'The submitted data is invalid.',
