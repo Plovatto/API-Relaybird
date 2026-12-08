@@ -3,6 +3,7 @@ import { z } from '../lib/zod.js';
 import { registerAuditOpenApi } from '../modules/audit/index.js';
 import { registerAuthOpenApi } from '../modules/auth/index.js';
 import { HealthResponseSchema } from '../modules/health/index.js';
+import { registerMembersOpenApi } from '../modules/members/index.js';
 import { registerOrganizationsOpenApi } from '../modules/organizations/index.js';
 
 export const ErrorBodySchema = z.object({
@@ -36,6 +37,7 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerAuthOpenApi(registry);
   registerOrganizationsOpenApi(registry);
   registerAuditOpenApi(registry);
+  registerMembersOpenApi(registry);
 
   return registry;
 };

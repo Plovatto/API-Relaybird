@@ -16,6 +16,7 @@ import { createDocsRouter } from './openapi/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createHealthRouter } from './modules/health/index.js';
+import { createMembersModule } from './modules/members/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
 import { corsPolicy } from './middleware/cors.js';
 import { globalRateLimit } from './middleware/rate-limit.js';
@@ -66,6 +67,7 @@ export const createApp = ({
     }).router,
   );
   app.use(createAuditModule({ db, service: audit }).router);
+  app.use(createMembersModule({ db, clock, audit }).router);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
