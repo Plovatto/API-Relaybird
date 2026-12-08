@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 import { createHttpLogger } from './config/logger.js';
 import { GLOBAL_RATE_LIMIT, JSON_BODY_LIMIT, type RateLimitConfig } from './config/limits.js';
 import type { Env } from './config/env.js';
+import type { LlmProvider } from './llm/types.js';
 import { corsPolicy } from './middleware/cors.js';
 import { globalRateLimit } from './middleware/rate-limit.js';
 import { originCheck } from './middleware/origin-check.js';
@@ -12,6 +13,7 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 export interface AppDeps {
   env: Env;
   logger: Logger;
+  llm: LlmProvider;
   rateLimit?: RateLimitConfig;
 }
 
