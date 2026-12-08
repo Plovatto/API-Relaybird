@@ -1,17 +1,22 @@
+import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { EnvError, parseEnv, type Env } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createDatabase, createPool } from './database/client.js';
 import { runMigrations } from './database/migrate.js';
 import { HandlerRegistry, Worker } from './jobs/index.js';
+import { systemClock } from './lib/clock.js';
 import { createPasswordHasher } from './lib/password.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
-import { createStorage, createStorageDeleteHandler, STORAGE_DELETE_JOB } from './storage/index.js';
+import { createSessionService } from './modules/auth/session.service.js';
 import {
   createOrganizationPurgeHandler,
   ORGANIZATION_PURGE_JOB,
 } from './modules/organizations/index.js';
+import { createOrganizationsService } from './modules/organizations/organizations.service.js';
+import { createLateBoundRealtimeHub, createRealtimeServer } from './sockets/index.js';
+import { createStorage, createStorageDeleteHandler, STORAGE_DELETE_JOB } from './storage/index.js';
 
 const loadEnv = (): Env => {
   try {
@@ -55,6 +60,7 @@ try {
 }
 
 const storage = createStorage(env);
+const realtimeHub = createLateBoundRealtimeHub();
 
 const app = createApp({
   env,
@@ -63,7 +69,19 @@ const app = createApp({
   llm,
   storage,
   passwordHasher: createPasswordHasher(),
+  realtime: realtimeHub,
 });
+
+const httpServer = createServer(app);
+
+const realtime = createRealtimeServer(httpServer, {
+  env,
+  logger,
+  sessions: createSessionService({ db, clock: systemClock }),
+  resolveMembership: createOrganizationsService({ db }).resolveMembership,
+});
+
+realtimeHub.bind(realtime.hub);
 
 const registry = new HandlerRegistry()
   .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
@@ -71,7 +89,7 @@ const registry = new HandlerRegistry()
 
 const worker = new Worker({ db, registry, logger });
 
-const server = app.listen(env.PORT, () => {
+const server = httpServer.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'server listening');
   worker.start();
 });
@@ -85,12 +103,9 @@ const shutdown = async (signal: string): Promise<void> => {
   shuttingDown = true;
   logger.info({ signal }, 'shutdown started');
   await worker.stop();
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-    server.closeIdleConnections();
-  });
+  const closing = realtime.close();
+  server.closeIdleConnections();
+  await closing;
   await pool.end();
   logger.info('shutdown finished');
   process.exit(0);
