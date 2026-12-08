@@ -1,7 +1,9 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import { registerSessionOpenApi } from './session.openapi.js';
 import { MeResponseSchema, SignupBodySchema, SignupResponseSchema } from './auth.model.js';
 
 export const registerAuthOpenApi = (registry: OpenAPIRegistry): void => {
+  registerSessionOpenApi(registry);
   const signupBody = registry.register('SignupBody', SignupBodySchema);
   const meResponse = registry.register('MeResponse', MeResponseSchema);
   const signupResponse = registry.register('SignupResponse', SignupResponseSchema);

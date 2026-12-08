@@ -40,6 +40,7 @@ export const createAuthModule = ({
   const middleware = createAuthMiddleware(sessions, userRateLimit);
   const router = createAuthRouter({
     service,
+    sessions,
     secureCookie: shouldUseSecureCookie(env),
     requireSession: middleware.requireSession,
   });
