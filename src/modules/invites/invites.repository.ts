@@ -1,0 +1,79 @@
+import { and, count, desc, eq, gt, isNull } from 'drizzle-orm';
+import type { Database } from '../../database/client.js';
+import {
+  invites,
+  memberships,
+  organizations,
+  type Invite,
+  type NewInvite,
+} from '../../database/schema/index.js';
+import { scoped } from '../../database/scoped.js';
+
+const pendingAt = (now: Date) =>
+  and(isNull(invites.acceptedAt), isNull(invites.revokedAt), gt(invites.expiresAt, now));
+
+export const lockOrganization = async (db: Database, organizationId: string): Promise<void> => {
+  await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId))
+    .for('update');
+};
+
+export const countPendingInvites = async (
+  db: Database,
+  organizationId: string,
+  now: Date,
+): Promise<number> => {
+  const scope = scoped(db, organizationId);
+  const [row] = await db
+    .select({ total: count() })
+    .from(invites)
+    .where(scope.within(invites, pendingAt(now)));
+  return row?.total ?? 0;
+};
+
+export const countMembers = async (db: Database, organizationId: string): Promise<number> => {
+  const scope = scoped(db, organizationId);
+  const [row] = await db
+    .select({ total: count() })
+    .from(memberships)
+    .where(scope.within(memberships, undefined));
+  return row?.total ?? 0;
+};
+
+export const listPendingInvites = (
+  db: Database,
+  organizationId: string,
+  now: Date,
+): Promise<Invite[]> => {
+  const scope = scoped(db, organizationId);
+  return db
+    .select()
+    .from(invites)
+    .where(scope.within(invites, pendingAt(now)))
+    .orderBy(desc(invites.createdAt), desc(invites.id));
+};
+
+export const insertInvite = async (
+  db: Database,
+  organizationId: string,
+  invite: Omit<NewInvite, 'organizationId'>,
+): Promise<Invite | undefined> => {
+  const [row] = await scoped(db, organizationId).insert(invites, [invite]);
+  return row;
+};
+
+export const revokePendingInvite = async (
+  db: Database,
+  organizationId: string,
+  inviteId: string,
+  now: Date,
+): Promise<Invite | undefined> => {
+  const [row] = await scoped(db, organizationId).update(
+    invites,
+    { revokedAt: now },
+    and(eq(invites.id, inviteId), pendingAt(now)),
+  );
+  return row;
+};
