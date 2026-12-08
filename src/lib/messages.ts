@@ -17,6 +17,10 @@ export const messages = {
     pt: 'O corpo da requisição excede o tamanho máximo permitido.',
     en: 'The request body exceeds the maximum allowed size.',
   },
+  RATE_LIMITED: {
+    pt: 'Muitas requisições. Tente novamente em instantes.',
+    en: 'Too many requests. Please try again shortly.',
+  },
   VALIDATION_FAILED: {
     pt: 'Os dados enviados são inválidos.',
     en: 'The submitted data is invalid.',
