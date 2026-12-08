@@ -1,0 +1,124 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/plovatto/relaybird-api
+
+jobs:
+  build:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_USER: relaybird
+          POSTGRES_PASSWORD: relaybird
+          POSTGRES_DB: relaybird
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relaybird -d relaybird"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          load: true
+          tags: relaybird-api:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start container
+        run: |
+          docker run -d --name relaybird-api --network host \
+            -e NODE_ENV=development \
+            -e LLM_PROVIDER=fake \
+            -e DATABASE_URL=postgres://relaybird:relaybird@localhost:5432/relaybird \
+            -e WEB_ORIGIN=http://localhost:3000 \
+            -e ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e R2_ACCOUNT_ID=ci \
+            -e R2_ACCESS_KEY_ID=ci \
+            -e R2_SECRET_ACCESS_KEY=ci \
+            -e R2_BUCKET_NAME=ci \
+            -e PLATFORM_DAILY_LLM_LIMIT=1000 \
+            -e PLATFORM_DAILY_EMBED_LIMIT=5000 \
+            -e STRIPE_SECRET_KEY=sk_test_ci \
+            -e STRIPE_WEBHOOK_SECRET=whsec_ci \
+            -e STRIPE_PRICE_PRO=price_ci \
+            -e METRICS_TOKEN=ci_token_with_at_least_32_characters_x \
+            relaybird-api:smoke
+      - name: Wait for health check
+        run: |
+          for attempt in $(seq 1 30); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/health)" = "200" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs relaybird-api
+          exit 1
+      - name: Check OpenAPI document
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/docs/openapi.json)
+          test "$status" = "200"
+      - name: Show container logs
+        if: failure()
+        run: docker logs relaybird-api
+
+  publish:
+    name: Publish to GHCR
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compute short SHA
+        id: sha
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:sha-${{ steps.sha.outputs.short }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
