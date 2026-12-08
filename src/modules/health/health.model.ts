@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '../../lib/zod.js';
 
 export const HealthResponseSchema = z.object({
   status: z.enum(['ok', 'degraded']),

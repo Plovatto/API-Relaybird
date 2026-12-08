@@ -5,6 +5,7 @@ import { GLOBAL_RATE_LIMIT, JSON_BODY_LIMIT, type RateLimitConfig } from './conf
 import type { Env } from './config/env.js';
 import type { Database } from './database/client.js';
 import type { LlmProvider } from './llm/types.js';
+import { createDocsRouter } from './openapi/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import { corsPolicy } from './middleware/cors.js';
 import { globalRateLimit } from './middleware/rate-limit.js';
@@ -29,6 +30,7 @@ export const createApp = ({ env, logger, db, rateLimit = GLOBAL_RATE_LIMIT }: Ap
   app.use(corsPolicy(env.WEB_ORIGIN));
   app.use(createHealthRouter(db));
   app.use(globalRateLimit(rateLimit));
+  app.use(createDocsRouter());
   app.use(originCheck(env.WEB_ORIGIN));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(notFoundHandler);
