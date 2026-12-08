@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, ilike, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client.js';
-import { chunks, documents, users } from '../../database/schema/index.js';
+import { chunks, documents, users, type NewDocument } from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
 import type { DocumentRecord, DocumentTotals } from './documents.model.js';
 
@@ -131,4 +131,30 @@ export const sumDocumentTotals = async (
     .from(documents)
     .where(scoped(db, organizationId).within(documents, undefined));
   return row ?? { documents: 0, storageBytes: 0, chunks: 0 };
+};
+
+export const findDocumentIdByHash = async (
+  db: Database,
+  organizationId: string,
+  contentHash: string,
+): Promise<string | undefined> => {
+  const [row] = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(scoped(db, organizationId).within(documents, eq(documents.contentHash, contentHash)))
+    .limit(1);
+  return row?.id;
+};
+
+export const insertDocument = async (
+  db: Database,
+  organizationId: string,
+  values: Omit<NewDocument, 'organizationId'>,
+): Promise<boolean> => {
+  const inserted = await db
+    .insert(documents)
+    .values({ ...values, organizationId })
+    .onConflictDoNothing({ target: [documents.organizationId, documents.contentHash] })
+    .returning({ id: documents.id });
+  return inserted.length > 0;
 };

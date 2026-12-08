@@ -79,7 +79,7 @@ export const createApp = ({
   );
   app.use(createAuditModule({ db, service: audit }).router);
   app.use(createMembersModule({ db, clock, audit }).router);
-  app.use(createDocumentsModule({ db, clock }).router);
+  app.use(createDocumentsModule({ db, clock, storage, audit, logger }).router);
   app.use(
     createInvitesModule({
       db,

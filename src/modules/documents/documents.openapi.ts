@@ -9,6 +9,7 @@ import {
   DocumentUsageSchema,
   DocumentsOrganizationParamsSchema,
   UpdateDocumentBodySchema,
+  UploadDocumentBodySchema,
 } from './documents.model.js';
 
 const errorResponse = (description: string) => ({
@@ -28,6 +29,43 @@ export const registerDocumentsOpenApi = (registry: OpenAPIRegistry): void => {
   const usage = registry.register('DocumentUsage', DocumentUsageSchema);
   const chunkList = registry.register('DocumentChunkListResponse', DocumentChunkListResponseSchema);
   const body = registry.register('UpdateDocumentBody', UpdateDocumentBodySchema);
+  const uploadBody = registry.register('UploadDocumentBody', UploadDocumentBodySchema);
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/orgs/{orgId}/documents',
+    summary: 'Upload a PDF, DOCX, TXT or MD file to the knowledge base',
+    description:
+      'multipart/form-data with exactly one part named file and no other part. The type is decided by the bytes (extension and Content-Type are ignored); PDF and DOCX accept up to 10 MB, TXT and MD up to 2 MB. The document is created queued and processed in the background: follow status and progress through the document routes. At most 20 uploads per hour per organization across every upload route. Requires documents:write (owner and admin).',
+    tags: ['documents'],
+    request: {
+      params: DocumentsOrganizationParamsSchema,
+      body: { content: { 'multipart/form-data': { schema: uploadBody } } },
+    },
+    responses: {
+      202: {
+        description: 'The accepted document, queued for ingestion.',
+        content: { 'application/json': { schema: document } },
+      },
+      400: errorResponse(
+        'VALIDATION_FAILED: not multipart, no file part, a second file or any other part. FILE_TYPE_NOT_ALLOWED: the bytes are not a PDF, DOCX or UTF-8 text file (details.reason). DOCUMENT_TOO_LARGE: the file passes the limit of its type (details.limitBytes).',
+      ),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse(
+        'FORBIDDEN: the role of the member lacks documents:write. ORIGIN_NOT_ALLOWED: the Origin header is missing or not the web origin.',
+      ),
+      404: errorResponse(NOT_FOUND_ORG),
+      409: errorResponse(
+        'DOCUMENT_DUPLICATE: the organization already has a file with the same content (details.documentId).',
+      ),
+      422: errorResponse(
+        'PLAN_LIMIT_REACHED: the plan limit of documents, storage or chunks is reached (details.resource, limit, used).',
+      ),
+      429: errorResponse(
+        'RATE_LIMITED: more than 20 uploads in an hour for this organization, or more than 300 requests per minute for this user.',
+      ),
+    },
+  });
 
   registry.registerPath({
     method: 'get',

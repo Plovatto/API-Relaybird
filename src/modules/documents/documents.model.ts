@@ -33,6 +33,12 @@ export const UpdateDocumentBodySchema = z
     error: 'at least one of title and isActive is required',
   });
 
+export const UploadDocumentBodySchema = z.object({
+  file: z
+    .string()
+    .openapi({ format: 'binary', description: 'The only part: a PDF, DOCX, TXT or MD file.' }),
+});
+
 export const DocumentSchema = z.object({
   id: z.uuid(),
   title: z.string(),
