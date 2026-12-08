@@ -1,0 +1,34 @@
+import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import { z } from '../lib/zod.js';
+import { HealthResponseSchema } from '../modules/health/index.js';
+
+export const ErrorBodySchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  details: z.record(z.string(), z.unknown()),
+});
+
+export const createRegistry = (): OpenAPIRegistry => {
+  const registry = new OpenAPIRegistry();
+  registry.register('ErrorBody', ErrorBodySchema);
+  const healthResponse = registry.register('HealthResponse', HealthResponseSchema);
+
+  registry.registerPath({
+    method: 'get',
+    path: '/health',
+    summary: 'Service and database health',
+    tags: ['health'],
+    responses: {
+      200: {
+        description: 'The service and the database are up.',
+        content: { 'application/json': { schema: healthResponse } },
+      },
+      503: {
+        description: 'The database is down or did not answer in time.',
+        content: { 'application/json': { schema: healthResponse } },
+      },
+    },
+  });
+
+  return registry;
+};
