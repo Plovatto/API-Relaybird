@@ -17,6 +17,31 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**/*.ts'],
+    ignores: ['src/database/**', 'src/**/*.repository.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)database/schema(/[^/]+)?$',
+              importNames: ['memberships', 'invites', 'auditEvents'],
+              message:
+                'Business tables are queried only inside src/database and *.repository.ts, through scoped(db, organizationId).',
+            },
+            {
+              regex: '(^|/)database/client[.]js$',
+              importNames: ['schema'],
+              message:
+                'The schema namespace exposes the business tables: query them only inside src/database and *.repository.ts.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.js'],
     ...tseslint.configs.disableTypeChecked,
   },
