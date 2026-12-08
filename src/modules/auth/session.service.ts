@@ -11,6 +11,7 @@ import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { approximateIp } from '../../lib/ip.js';
 import { messages } from '../../lib/messages.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import { generateSessionToken, hashToken } from '../../lib/tokens.js';
 import type { AuthContext, ClientContext } from './auth.model.js';
 import {
@@ -36,9 +37,14 @@ export interface SessionSummary {
 export interface SessionServiceDeps {
   db: Database;
   clock: Clock;
+  realtime?: RealtimeHub;
 }
 
-export const createSessionService = ({ db, clock }: SessionServiceDeps) => {
+export const createSessionService = ({
+  db,
+  clock,
+  realtime = noopRealtimeHub,
+}: SessionServiceDeps) => {
   const create = async (
     userId: string,
     client: ClientContext,
@@ -100,15 +106,17 @@ export const createSessionService = ({ db, clock }: SessionServiceDeps) => {
   const revoke = async (userId: string, sessionId: string): Promise<void> => {
     const revoked = await revokeUserSession(db, userId, sessionId, clock());
     if (!revoked) throw new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
+    realtime.disconnectSessions([sessionId]);
   };
 
   const revokeOthers = async (userId: string, currentSessionId: string): Promise<void> => {
-    await revokeOtherUserSessions(db, userId, currentSessionId, clock());
+    realtime.disconnectSessions(
+      await revokeOtherUserSessions(db, userId, currentSessionId, clock()),
+    );
   };
 
-  const revokeAll = async (userId: string, executor: Database = db): Promise<void> => {
-    await revokeAllUserSessions(executor, userId, clock());
-  };
+  const revokeAll = async (userId: string, executor: Database = db): Promise<string[]> =>
+    revokeAllUserSessions(executor, userId, clock());
 
   return { create, resolve, listActive, revoke, revokeOthers, revokeAll };
 };
