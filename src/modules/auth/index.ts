@@ -7,6 +7,7 @@ import type { PasswordHasher } from '../../lib/password.js';
 import { shouldUseSecureCookie } from '../../lib/session-cookie.js';
 import { createRecoveryCodeHasher } from '../../lib/tokens.js';
 import { createAuthMiddleware, type AuthMiddleware } from '../../middleware/authenticate.js';
+import type { AuditService } from '../audit/index.js';
 import { createAccountDeletionService } from './account-deletion.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createLoginAttempts, type LoginAttempts } from './login-attempts.service.js';
@@ -19,6 +20,7 @@ export interface AuthModuleDeps {
   clock: Clock;
   passwordHasher: PasswordHasher;
   userRateLimit: RateLimitConfig;
+  audit: AuditService;
 }
 
 export interface AuthModule extends AuthMiddleware {
@@ -32,6 +34,7 @@ export const createAuthModule = ({
   clock,
   passwordHasher,
   userRateLimit,
+  audit,
 }: AuthModuleDeps): AuthModule => {
   const sessions = createSessionService({ db, clock });
   const loginAttempts = createLoginAttempts({ db, clock, passwordHasher });
@@ -41,6 +44,7 @@ export const createAuthModule = ({
     recoveryCodeHasher: createRecoveryCodeHasher(env.ENCRYPTION_KEY),
     sessions,
     loginAttempts,
+    audit,
   });
   const accountDeletion = createAccountDeletionService({ db, clock, loginAttempts });
   const middleware = createAuthMiddleware(sessions, userRateLimit);

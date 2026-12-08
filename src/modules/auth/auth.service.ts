@@ -1,4 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
+import type { AuditService } from '../audit/index.js';
 import { permissionsFor } from '../../config/permissions.js';
 import type { Database } from '../../database/client.js';
 import type { Organization, User } from '../../database/schema/index.js';
@@ -43,6 +44,7 @@ export interface AuthServiceDeps {
   recoveryCodeHasher: RecoveryCodeHasher;
   sessions: SessionService;
   loginAttempts: LoginAttempts;
+  audit: AuditService;
 }
 
 export interface SignupContext extends ClientContext {
@@ -100,6 +102,7 @@ export const createAuthService = ({
   recoveryCodeHasher,
   sessions,
   loginAttempts,
+  audit,
 }: AuthServiceDeps) => {
   const signup = async (input: SignupBody, context: SignupContext): Promise<SignupResult> => {
     if (isCommonPassword(input.password)) {
@@ -152,17 +155,36 @@ export const createAuthService = ({
 
   const login = async (input: LoginBody, context: ClientContext): Promise<LoginResult> => {
     const user = await findActiveUserByEmail(db, input.email);
-    await loginAttempts.attempt({
-      email: input.email,
-      ip: context.ip,
-      kind: 'login',
-      password: input.password,
-      passwordHash: user?.passwordHash,
-    });
+    try {
+      await loginAttempts.attempt({
+        email: input.email,
+        ip: context.ip,
+        kind: 'login',
+        password: input.password,
+        passwordHash: user?.passwordHash,
+      });
+    } catch (error) {
+      if (user && error instanceof AppError && error.code === 'INVALID_CREDENTIALS') {
+        await audit.recordForUser(db, user.id, {
+          type: 'auth.login_failed',
+          actorUserId: user.id,
+          ...(context.ip ? { ip: context.ip } : {}),
+        });
+      }
+      throw error;
+    }
     if (!user) {
       throw new AppError(401, 'INVALID_CREDENTIALS', authMessages.INVALID_CREDENTIALS);
     }
-    const sessionToken = await sessions.create(user.id, context);
+    const sessionToken = await db.transaction(async (tx) => {
+      const token = await sessions.create(user.id, context, tx);
+      await audit.recordForUser(tx, user.id, {
+        type: 'auth.login',
+        actorUserId: user.id,
+        ...(context.ip ? { ip: context.ip } : {}),
+      });
+      return token;
+    });
     return { sessionToken, body: { user: toUserProfile(user) } };
   };
 
