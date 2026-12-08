@@ -4,11 +4,12 @@ import request from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { can } from '../../src/config/permissions.js';
-import { memberships, ROLES, type Role } from '../../src/database/schema/index.js';
+import { documents, memberships, ROLES, type Role } from '../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../fixtures/app.js';
 import { ORG_ISOLATION_CASES, type ResourceIds } from '../fixtures/org-isolation-cases.js';
 import { signUp } from '../helpers/auth.js';
 import { buildMembership } from '../helpers/identity-rows.js';
+import { buildDocument } from '../helpers/knowledge-rows.js';
 import {
   callOperation,
   keysMissingFrom,
@@ -58,6 +59,12 @@ const createInviteId = async (app: Express, account: Account): Promise<string> =
   return (response.body as { invite: { id: string } }).invite.id;
 };
 
+const createDocumentId = async (organizationId: string): Promise<string> => {
+  const document = buildDocument(organizationId);
+  await sharedDb().insert(documents).values(document);
+  return document.id;
+};
+
 const createRolesOrganization = async (app: Express): Promise<Record<Role, Account>> => {
   const owner = await createAccount(app);
   const addMember = async (role: Role): Promise<Account> => {
@@ -91,6 +98,7 @@ beforeAll(async () => {
       ids: {
         memberId: await membershipIdOf(otherSignUp.body.user.id),
         inviteId: await createInviteId(app, other),
+        documentId: await createDocumentId(other.organizationId),
       },
     },
     rolesOrganization: await createRolesOrganization(app),
@@ -202,7 +210,7 @@ describe('organization permission matrix', () => {
     const guardedOperations = listOrgOperations().filter(
       (operation) => caseOf(operation).permission !== null,
     );
-    const ids: ResourceIds = { memberId: uuidv7(), inviteId: uuidv7() };
+    const ids: ResourceIds = { memberId: uuidv7(), inviteId: uuidv7(), documentId: uuidv7() };
 
     for (const role of ROLES) {
       const account = rolesOrganization[role];

@@ -5,6 +5,7 @@ import type { CallSpec } from '../helpers/org-routes.js';
 export interface ResourceIds {
   memberId: string;
   inviteId: string;
+  documentId: string;
 }
 
 export interface OrgIsolationCase {
@@ -62,6 +63,23 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
   'DELETE /api/orgs/{orgId}/invites/{id}': guarded(
     'members:write',
     ({ inviteId }) => ({ params: { id: inviteId } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/documents': guarded('documents:read'),
+  'GET /api/orgs/{orgId}/documents/usage': guarded('documents:read'),
+  'GET /api/orgs/{orgId}/documents/{id}': guarded(
+    'documents:read',
+    ({ documentId }) => ({ params: { id: documentId } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/documents/{id}/chunks': guarded(
+    'documents:read',
+    ({ documentId }) => ({ params: { id: documentId } }),
+    true,
+  ),
+  'PATCH /api/orgs/{orgId}/documents/{id}': guarded(
+    'documents:write',
+    ({ documentId }) => ({ params: { id: documentId }, body: { title: 'Renamed document' } }),
     true,
   ),
 };
