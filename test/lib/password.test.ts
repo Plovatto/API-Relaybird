@@ -5,9 +5,7 @@ import {
   SCRYPT_KEY_BYTES,
   SCRYPT_SALT_BYTES,
 } from '../../src/lib/password.js';
-
-const fast = () =>
-  createPasswordHasher({ params: { cost: 2 ** 10, blockSize: 8, parallelization: 1 } });
+import { createFastPasswordHasher as fast } from '../helpers/fast-password-hasher.js';
 
 describe('password hasher', () => {
   it('SEG-03 production hasher uses scrypt N=65536 r=8 p=1 with a per-user salt', async () => {

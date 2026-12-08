@@ -4,6 +4,7 @@ import { createLogger } from './config/logger.js';
 import { createDatabase, createPool } from './database/client.js';
 import { runMigrations } from './database/migrate.js';
 import { HandlerRegistry, Worker } from './jobs/index.js';
+import { createPasswordHasher } from './lib/password.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
 
@@ -48,7 +49,7 @@ try {
   process.exit(1);
 }
 
-const app = createApp({ env, logger, db, llm });
+const app = createApp({ env, logger, db, llm, passwordHasher: createPasswordHasher() });
 
 const worker = new Worker({ db, registry: new HandlerRegistry(), logger });
 
