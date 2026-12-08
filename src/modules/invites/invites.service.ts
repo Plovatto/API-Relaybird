@@ -3,6 +3,7 @@ import { canInviteRole } from '../../config/permissions.js';
 import { INVITE_TTL_MS, MAX_PENDING_INVITES } from '../../config/invites.js';
 import { limitsFor } from '../../config/plans.js';
 import type { Database } from '../../database/client.js';
+import { lockOrganization } from '../../database/locks.js';
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
@@ -21,7 +22,6 @@ import {
   countPendingInvites,
   insertInvite,
   listPendingInvites,
-  lockOrganization,
   revokePendingInvite,
 } from './invites.repository.js';
 
@@ -64,7 +64,7 @@ export const createInvitesService = ({ db, clock, audit, webOrigin }: InvitesSer
       const used = (await countMembers(tx, organization.id)) + pending;
       const limit = limitsFor(organization.plan).members;
       if (used >= limit) {
-        throw new AppError(422, 'PLAN_LIMIT_REACHED', invitesMessages.PLAN_LIMIT_REACHED, {
+        throw new AppError(422, 'PLAN_LIMIT_REACHED', messages.PLAN_LIMIT_REACHED, {
           limit,
           used,
         });

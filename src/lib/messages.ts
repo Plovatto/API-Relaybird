@@ -37,6 +37,10 @@ export const messages = {
     pt: 'O corpo da requisição excede o tamanho máximo permitido.',
     en: 'The request body exceeds the maximum allowed size.',
   },
+  PLAN_LIMIT_REACHED: {
+    pt: 'O limite do seu plano foi atingido. Libere espaço ou mude de plano.',
+    en: 'Your plan limit has been reached. Free up room or change plan.',
+  },
   RATE_LIMITED: {
     pt: 'Muitas requisições. Tente novamente em instantes.',
     en: 'Too many requests. Please try again shortly.',
