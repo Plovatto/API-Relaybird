@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { decodeCursor, encodeCursor, PageQuerySchema, toPage } from '../../src/lib/pagination.js';
+import {
+  decodeCursor,
+  decodePositionCursor,
+  encodeCursor,
+  encodePositionCursor,
+  PageQuerySchema,
+  PositionPageQuerySchema,
+  toPage,
+} from '../../src/lib/pagination.js';
 
 const cursor = {
   createdAt: new Date('2026-01-02T03:04:05.678Z'),
@@ -29,5 +37,18 @@ describe('pagination', () => {
     const page = toPage(rows, 2, (row) => row);
     expect(page.items).toHaveLength(2);
     expect(page.nextCursor).toBe(encodeCursor(cursor));
+  });
+
+  it('round-trips a position cursor and rejects malformed ones', () => {
+    expect(decodePositionCursor(encodePositionCursor(0))).toBe(0);
+    expect(decodePositionCursor(encodePositionCursor(41))).toBe(41);
+    const forged = ['-1', '4.5', 'abc', '007'].map((text) =>
+      Buffer.from(text, 'utf8').toString('base64url'),
+    );
+    for (const value of ['###', ...forged]) {
+      expect(decodePositionCursor(value), value).toBeUndefined();
+    }
+    expect(PositionPageQuerySchema.safeParse({ cursor: 'abc' }).success).toBe(false);
+    expect(PositionPageQuerySchema.parse({ cursor: encodePositionCursor(3) }).limit).toBe(25);
   });
 });
