@@ -1,0 +1,17 @@
+export const validEnvSource = (): Record<string, string | undefined> => ({
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgres://user:pass@localhost:5432/relaybird_test',
+  WEB_ORIGIN: 'http://localhost:3000',
+  ENCRYPTION_KEY: Buffer.alloc(32).toString('base64'),
+  R2_ACCOUNT_ID: 'fake-account',
+  R2_ACCESS_KEY_ID: 'fake-access-key',
+  R2_SECRET_ACCESS_KEY: 'fake-secret-key',
+  R2_BUCKET_NAME: 'fake-bucket',
+  LLM_PROVIDER: 'fake',
+  PLATFORM_DAILY_LLM_LIMIT: '1000',
+  PLATFORM_DAILY_EMBED_LIMIT: '5000',
+  STRIPE_SECRET_KEY: 'sk_test_fake',
+  STRIPE_WEBHOOK_SECRET: 'whsec_fake',
+  STRIPE_PRICE_PRO: 'price_fake',
+  METRICS_TOKEN: 'fake-metrics-token-with-32-chars-min',
+});

@@ -1,0 +1,88 @@
+import { z } from 'zod';
+
+export class EnvError extends Error {
+  override readonly name = 'EnvError';
+}
+
+const nonEmpty = z.string().min(1, 'must not be empty');
+const positiveInt = z.coerce.number().int().positive();
+
+const isBase64Key = (value: string): boolean => {
+  const decoded = Buffer.from(value, 'base64');
+  return decoded.length === 32 && decoded.toString('base64') === value;
+};
+
+const isOrigin = (value: string): boolean => URL.canParse(value) && new URL(value).origin === value;
+
+const providerKeys = {
+  gemini: ['GEMINI_API_KEY', 'GEMINI_CHAT_MODEL', 'GEMINI_EMBED_MODEL'],
+  groq: ['GROQ_API_KEY', 'GROQ_MODEL', 'GEMINI_API_KEY', 'GEMINI_EMBED_MODEL'],
+  fake: [],
+} as const;
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    DATABASE_URL: z.url(),
+    WEB_ORIGIN: z.url().refine(isOrigin, 'must be an origin without path or trailing slash'),
+    ENCRYPTION_KEY: z.string().refine(isBase64Key, 'must be base64 encoding exactly 32 bytes'),
+    R2_ACCOUNT_ID: nonEmpty,
+    R2_ACCESS_KEY_ID: nonEmpty,
+    R2_SECRET_ACCESS_KEY: nonEmpty,
+    R2_BUCKET_NAME: nonEmpty,
+    LLM_PROVIDER: z.enum(['gemini', 'groq', 'fake']),
+    GEMINI_API_KEY: nonEmpty.optional(),
+    GEMINI_CHAT_MODEL: nonEmpty.optional(),
+    GEMINI_EMBED_MODEL: nonEmpty.optional(),
+    GROQ_API_KEY: nonEmpty.optional(),
+    GROQ_MODEL: nonEmpty.optional(),
+    PLATFORM_DAILY_LLM_LIMIT: positiveInt,
+    PLATFORM_DAILY_EMBED_LIMIT: positiveInt,
+    STRIPE_SECRET_KEY: z
+      .string()
+      .startsWith('sk_test_', 'must start with sk_test_ (test mode only)'),
+    STRIPE_WEBHOOK_SECRET: nonEmpty,
+    STRIPE_PRICE_PRO: nonEmpty,
+    METRICS_TOKEN: z.string().min(32, 'must be at least 32 characters'),
+    DEMO_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    DEMO_ORG_SLUG: nonEmpty.optional(),
+  })
+  .superRefine((env, ctx) => {
+    for (const key of providerKeys[env.LLM_PROVIDER]) {
+      if (env[key] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `required when LLM_PROVIDER is ${env.LLM_PROVIDER}`,
+        });
+      }
+    }
+    if (env.LLM_PROVIDER === 'fake' && env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['LLM_PROVIDER'],
+        message: 'fake is not allowed when NODE_ENV is production',
+      });
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+export const parseEnv = (source: Record<string, string | undefined>): Env => {
+  const filled = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
+  const result = envSchema.safeParse(filled);
+  if (result.success) return result.data;
+  const lines = result.error.issues.map(
+    (issue) =>
+      `- ${issue.path.map((segment) => String(segment)).join('.') || 'env'}: ${issue.message}`,
+  );
+  throw new EnvError(lines.join('\n'));
+};
