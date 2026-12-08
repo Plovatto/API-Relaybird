@@ -15,6 +15,17 @@ export const markOrganizationDeleted = async (
   return updated.length > 0;
 };
 
+export const isOrganizationActive = async (
+  db: Database,
+  organizationId: string,
+): Promise<boolean> => {
+  const rows = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(and(eq(organizations.id, organizationId), isNull(organizations.deletedAt)));
+  return rows.length > 0;
+};
+
 export const purgeDeletedOrganization = async (
   db: Database,
   organizationId: string,

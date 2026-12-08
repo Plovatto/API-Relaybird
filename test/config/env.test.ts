@@ -35,6 +35,27 @@ describe('env', () => {
     expect(message).toContain('WEB_ORIGIN');
   });
 
+  it('refuses STORAGE_DRIVER=memory with NODE_ENV=production', () => {
+    const message = messageOf({
+      ...validEnvSource(),
+      NODE_ENV: 'production',
+      LLM_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'key',
+      GEMINI_CHAT_MODEL: 'chat',
+      GEMINI_EMBED_MODEL: 'embed',
+      STORAGE_DRIVER: 'memory',
+    });
+
+    expect(message).toContain('STORAGE_DRIVER');
+  });
+
+  it('defaults STORAGE_DRIVER to r2 and accepts an R2_ENDPOINT override', () => {
+    const env = parseEnv({ ...validEnvSource(), R2_ENDPOINT: 'https://storage.example.com' });
+
+    expect(env.STORAGE_DRIVER).toBe('r2');
+    expect(env.R2_ENDPOINT).toBe('https://storage.example.com');
+  });
+
   it('SEG-17 no secret value appears in env error messages', () => {
     const leakedStripe = 'sk_live_DO_NOT_LEAK_123';
     const leakedKey = 'not-a-valid-key-DO_NOT_LEAK_456';

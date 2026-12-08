@@ -4,6 +4,7 @@ export const HealthResponseSchema = z.object({
   status: z.enum(['ok', 'degraded']),
   checks: z.object({
     database: z.enum(['up', 'down']),
+    storage: z.enum(['up', 'down']),
   }),
 });
 

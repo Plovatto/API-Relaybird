@@ -9,6 +9,7 @@ import {
   createOrganizationPurgeHandler,
   ORGANIZATION_PURGE_JOB,
 } from '../src/modules/organizations/index.js';
+import { MemoryStorage } from '../src/storage/index.js';
 import { buildMembership, buildOrganization, buildUser } from '../test/helpers/identity-rows.js';
 import { createPgTestDb } from './helpers/pg-test-db.js';
 
@@ -35,7 +36,7 @@ describe('organization purge on real Postgres', () => {
       db,
       registry: new HandlerRegistry().register(
         ORGANIZATION_PURGE_JOB,
-        createOrganizationPurgeHandler(db),
+        createOrganizationPurgeHandler(db, new MemoryStorage()),
       ),
       logger: createLogger({ level: 'silent' }),
     });
