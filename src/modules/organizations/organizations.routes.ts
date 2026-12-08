@@ -8,9 +8,16 @@ import {
   createOrganizationDeletionController,
   type OrganizationDeletionControllerDeps,
 } from './organization-deletion.controller.js';
+import {
+  createOwnershipTransferController,
+  type OwnershipTransferControllerDeps,
+} from './ownership-transfer.controller.js';
 
 export interface OrganizationsRouterDeps
-  extends OrganizationsControllerDeps, OrganizationDeletionControllerDeps {
+  extends
+    OrganizationsControllerDeps,
+    OrganizationDeletionControllerDeps,
+    OwnershipTransferControllerDeps {
   requireSession: RequestHandler[];
 }
 
@@ -20,6 +27,7 @@ export const createOrganizationsRouter = ({
 }: OrganizationsRouterDeps): Router => {
   const controller = createOrganizationsController(deps);
   const deletionController = createOrganizationDeletionController(deps);
+  const transferController = createOwnershipTransferController(deps);
   const router = Router();
   router.post('/api/orgs', ...requireSession, controller.create);
   router.use(
@@ -30,5 +38,10 @@ export const createOrganizationsRouter = ({
   router.get('/api/orgs/:orgId', requirePermission('org:read'), controller.get);
   router.patch('/api/orgs/:orgId', requirePermission('org:write'), controller.update);
   router.delete('/api/orgs/:orgId', requirePermission('org:delete'), deletionController.remove);
+  router.post(
+    '/api/orgs/:orgId/transfer-ownership',
+    requirePermission('org:transfer'),
+    transferController.transfer,
+  );
   return router;
 };
