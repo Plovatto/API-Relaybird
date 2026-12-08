@@ -21,6 +21,18 @@ docker run --rm -p 3001:3001 -e NODE_ENV=development --env-file .env relaybird-a
 
 Cada push na `main` publica a imagem em `ghcr.io/plovatto/relaybird-api` com as tags `latest` e `sha-<sha curto>`.
 
+## Deploy (VM)
+
+Os arquivos em [`deploy/`](deploy) executam a imagem publicada em uma única VM atrás do Caddy. O boot em produção precisa de um provedor de LLM real, que chega na Fase 3: o servidor recusa `LLM_PROVIDER=fake` em produção, e Gemini e Groq ainda não foram implementados.
+
+1. Copie `deploy/compose.yaml` para `/opt/relaybird/compose.yaml`.
+2. Crie `/etc/relaybird/api.env` a partir de `.env.example` com `NODE_ENV=production` e valores reais, depois rode `chmod 600 /etc/relaybird/api.env`.
+3. Suba a API com `docker compose -f /opt/relaybird/compose.yaml up -d`. Ela escuta somente em `127.0.0.1:3101`.
+4. Adicione `import /opt/relaybird/Caddyfile.relaybird` ao Caddyfile principal da VM (passo manual), copie `deploy/Caddyfile.relaybird` para esse caminho e recarregue o Caddy.
+5. Copie `deploy/systemd/relaybird-update.service` e `deploy/systemd/relaybird-update.timer` para `/etc/systemd/system/` e rode `systemctl daemon-reload && systemctl enable --now relaybird-update.timer`. A cada 15 minutos ele baixa a imagem mais recente, recria o contêiner se mudou e remove imagens com mais de uma semana.
+
+O workflow `deploy.yml`, nos pull requests, valida o arquivo compose com `docker compose config`.
+
 ## Como contribuir
 
 Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês). Vulnerabilidades devem ser reportadas como descrito no [SECURITY.md](SECURITY.md).
