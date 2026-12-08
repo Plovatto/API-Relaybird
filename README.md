@@ -21,6 +21,18 @@ docker run --rm -p 3001:3001 -e NODE_ENV=development --env-file .env relaybird-a
 
 Every push to `main` publishes the image to `ghcr.io/plovatto/relaybird-api` with the tags `latest` and `sha-<short sha>`.
 
+## Deploy (VM)
+
+The files in [`deploy/`](deploy) run the published image on a single VM behind Caddy. Production boot needs a real LLM provider, which arrives in Phase 3: the server refuses `LLM_PROVIDER=fake` in production, and Gemini and Groq are not implemented yet.
+
+1. Copy `deploy/compose.yaml` to `/opt/relaybird/compose.yaml`.
+2. Create `/etc/relaybird/api.env` from `.env.example` with `NODE_ENV=production` and real values, then run `chmod 600 /etc/relaybird/api.env`.
+3. Start the API with `docker compose -f /opt/relaybird/compose.yaml up -d`. It listens on `127.0.0.1:3101` only.
+4. Add `import /opt/relaybird/Caddyfile.relaybird` to the VM's main Caddyfile (manual step), copy `deploy/Caddyfile.relaybird` to that path and reload Caddy.
+5. Copy `deploy/systemd/relaybird-update.service` and `deploy/systemd/relaybird-update.timer` to `/etc/systemd/system/` and run `systemctl daemon-reload && systemctl enable --now relaybird-update.timer`. Every 15 minutes it pulls the latest image, recreates the container if it changed and prunes images older than a week.
+
+The pull request workflow `deploy.yml` validates the compose file with `docker compose config`.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
