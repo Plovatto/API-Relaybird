@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: ["chore", "api"]
+    commit-message:
+      prefix: ":arrow_up: chore"
+      include: scope
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    labels: ["chore", "api"]
+    commit-message:
+      prefix: ":arrow_up: ci"
+      include: scope
+    groups:
+      github-actions:
+        patterns: ["*"]

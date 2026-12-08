@@ -1,0 +1,46 @@
+name: Feature
+description: New behavior or a change to a requirement
+title: ":sparkles: feat: "
+labels: ["feature", "api"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What should exist when this is done, in product terms.
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirement IDs
+      description: IDs covered by this issue (RF-, RN-, SEG-, RNF-, PRIV-).
+      placeholder: RF-DOC-06, RN-20
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in and what is explicitly out of this issue.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done
+      description: Observable criteria that close the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Planned tests
+      description: Tests to write, with requirement IDs in their names.
+    validations:
+      required: true
+  - type: input
+    id: branch
+    attributes:
+      label: Branch
+      placeholder: feature/short-description-api
