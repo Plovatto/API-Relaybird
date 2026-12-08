@@ -1,0 +1,12 @@
+[Unit]
+Description=Update the Relaybird API image
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker compose -f /opt/relaybird/compose.yaml pull
+ExecStart=/usr/bin/docker compose -f /opt/relaybird/compose.yaml up -d
+ExecStart=/usr/bin/docker image prune -f --filter until=168h
+TimeoutStartSec=600
