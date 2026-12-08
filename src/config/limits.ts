@@ -9,6 +9,7 @@ export interface RateLimitConfig {
 export const GLOBAL_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, limit: 300 };
 
 export const HEALTH_DATABASE_TIMEOUT_MS = 3000;
+export const STORAGE_HEALTH_TIMEOUT_MS = 3000;
 
 export interface JobQueueConfig {
   defaultMaxAttempts: number;
