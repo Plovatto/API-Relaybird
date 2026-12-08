@@ -1,5 +1,5 @@
-import type { Namespace } from 'socket.io';
 import { organizationRoom } from './contracts.js';
+import type { StaffNamespace } from './realtime-server.js';
 
 export interface RealtimeHub {
   publishToOrganization(orgId: string, event: string, payload: unknown): void;
@@ -25,7 +25,7 @@ export const createLateBoundRealtimeHub = (): LateBoundRealtimeHub => {
   };
 };
 
-export const createNamespaceRealtimeHub = (namespace: Namespace): RealtimeHub => ({
+export const createNamespaceRealtimeHub = (namespace: StaffNamespace): RealtimeHub => ({
   publishToOrganization: (orgId, event, payload) => {
     namespace.to(organizationRoom(orgId)).emit(event, payload);
   },
