@@ -26,3 +26,6 @@ export const globalRateLimit = (config: RateLimitConfig): RequestHandler => buil
 
 export const userRateLimit = (config: RateLimitConfig): RequestHandler =>
   buildRateLimit(config, (req) => req.auth?.userId ?? 'anonymous');
+
+export const organizationRateLimit = (config: RateLimitConfig): RequestHandler =>
+  buildRateLimit(config, (req) => req.membership?.organization.id ?? 'unknown');
