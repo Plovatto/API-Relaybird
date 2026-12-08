@@ -12,6 +12,7 @@ import type { Env } from './config/env.js';
 import type { Database } from './database/client.js';
 import type { LlmProvider } from './llm/types.js';
 import { systemClock, type Clock } from './lib/clock.js';
+import type { ObjectStorage } from './storage/index.js';
 import type { PasswordHasher } from './lib/password.js';
 import { createDocsRouter } from './openapi/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
@@ -31,6 +32,7 @@ export interface AppDeps {
   logger: Logger;
   db: Database;
   llm: LlmProvider;
+  storage: ObjectStorage;
   passwordHasher: PasswordHasher;
   clock?: Clock;
   rateLimit?: RateLimitConfig;
@@ -42,6 +44,7 @@ export const createApp = ({
   env,
   logger,
   db,
+  storage,
   passwordHasher,
   clock = systemClock,
   rateLimit = GLOBAL_RATE_LIMIT,
@@ -54,7 +57,7 @@ export const createApp = ({
   app.use(createHttpLogger(logger));
   app.use(securityHeaders());
   app.use(corsPolicy(env.WEB_ORIGIN));
-  app.use(createHealthRouter(db));
+  app.use(createHealthRouter(db, storage));
   app.use(globalRateLimit(rateLimit));
   app.use(createDocsRouter());
   app.use(originCheck(env.WEB_ORIGIN));
