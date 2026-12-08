@@ -1,6 +1,10 @@
 import type { LocalizedMessage } from './app-error.js';
 
 export const messages = {
+  FORBIDDEN: {
+    pt: 'Você não tem permissão para fazer isso.',
+    en: 'You do not have permission to do this.',
+  },
   INTERNAL_ERROR: {
     pt: 'Ocorreu um erro interno. Tente novamente mais tarde.',
     en: 'An internal error occurred. Please try again later.',
