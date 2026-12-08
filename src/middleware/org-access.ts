@@ -31,9 +31,10 @@ export const createLoadMembership =
     next();
   };
 
-export const requirePermission =
-  (key: PermissionKey): RequestHandler =>
-  (req, _res, next) => {
+const guardedPermissions = new WeakMap<RequestHandler, PermissionKey>();
+
+export const requirePermission = (key: PermissionKey): RequestHandler => {
+  const guard: RequestHandler = (req, _res, next) => {
     if (!req.membership) {
       next(new AppError(404, 'NOT_FOUND', messages.NOT_FOUND));
       return;
@@ -44,3 +45,9 @@ export const requirePermission =
     }
     next();
   };
+  guardedPermissions.set(guard, key);
+  return guard;
+};
+
+export const permissionGuardedBy = (handler: RequestHandler): PermissionKey | undefined =>
+  guardedPermissions.get(handler);
