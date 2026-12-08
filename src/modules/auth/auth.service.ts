@@ -1,0 +1,139 @@
+import { v7 as uuidv7 } from 'uuid';
+import type { Database } from '../../database/client.js';
+import type { Organization, User } from '../../database/schema/index.js';
+import { AppError, type Locale } from '../../lib/app-error.js';
+import { isCommonPassword } from '../../lib/common-passwords.js';
+import type { PasswordHasher } from '../../lib/password.js';
+import { slugify, SLUG_MAX_RETRIES, withRandomSuffix } from '../../lib/slug.js';
+import {
+  formatRecoveryCode,
+  generateRecoveryCodes,
+  type RecoveryCodeHasher,
+} from '../../lib/tokens.js';
+import {
+  ORGANIZATION_NAME_MAX_LENGTH,
+  type ClientContext,
+  type OrganizationSummary,
+  type SignupBody,
+  type SignupResponse,
+  type UserProfile,
+} from './auth.model.js';
+import { authMessages } from './auth.messages.js';
+import {
+  insertMembership,
+  insertOrganization,
+  insertRecoveryCodes,
+  insertUser,
+} from './auth.repository.js';
+import type { SessionService } from './session.service.js';
+
+export interface AuthServiceDeps {
+  db: Database;
+  passwordHasher: PasswordHasher;
+  recoveryCodeHasher: RecoveryCodeHasher;
+  sessions: SessionService;
+}
+
+export interface SignupContext extends ClientContext {
+  locale: Locale;
+}
+
+export interface SignupResult {
+  body: SignupResponse;
+  sessionToken: string;
+}
+
+export const toUserProfile = (user: User): UserProfile => ({
+  id: user.id,
+  email: user.email,
+  name: user.name,
+  locale: user.locale,
+  theme: user.theme,
+});
+
+export const toOrganizationSummary = (organization: Organization): OrganizationSummary => ({
+  id: organization.id,
+  name: organization.name,
+  slug: organization.slug,
+  timezone: organization.timezone,
+  defaultLocale: organization.defaultLocale,
+  plan: organization.plan,
+});
+
+const createOrganizationWithUniqueSlug = async (
+  db: Database,
+  name: string,
+  locale: Locale,
+): Promise<Organization> => {
+  const base = slugify(name);
+  for (let attempt = 0; attempt <= SLUG_MAX_RETRIES; attempt += 1) {
+    const organization = await insertOrganization(db, {
+      id: uuidv7(),
+      name,
+      slug: attempt === 0 ? base : withRandomSuffix(base),
+      defaultLocale: locale,
+    });
+    if (organization) return organization;
+  }
+  throw new Error('could not find a free organization slug');
+};
+
+export const createAuthService = ({
+  db,
+  passwordHasher,
+  recoveryCodeHasher,
+  sessions,
+}: AuthServiceDeps) => {
+  const signup = async (input: SignupBody, context: SignupContext): Promise<SignupResult> => {
+    if (isCommonPassword(input.password)) {
+      throw new AppError(400, 'PASSWORD_TOO_COMMON', authMessages.PASSWORD_TOO_COMMON);
+    }
+    const passwordHash = await passwordHasher.hash(input.password);
+    const codes = generateRecoveryCodes();
+
+    return db.transaction(async (tx) => {
+      const user = await insertUser(tx, {
+        id: uuidv7(),
+        email: input.email,
+        name: input.name,
+        passwordHash,
+        locale: context.locale,
+      });
+      if (!user) {
+        throw new AppError(409, 'EMAIL_TAKEN', authMessages.EMAIL_TAKEN);
+      }
+      const organization = await createOrganizationWithUniqueSlug(
+        tx,
+        input.organizationName ?? input.name.slice(0, ORGANIZATION_NAME_MAX_LENGTH),
+        context.locale,
+      );
+      await insertMembership(tx, {
+        id: uuidv7(),
+        organizationId: organization.id,
+        userId: user.id,
+        role: 'owner',
+      });
+      await insertRecoveryCodes(
+        tx,
+        codes.map((code) => ({
+          id: uuidv7(),
+          userId: user.id,
+          codeHash: recoveryCodeHasher.hash(code),
+        })),
+      );
+      const sessionToken = await sessions.create(user.id, context, tx);
+      return {
+        sessionToken,
+        body: {
+          user: toUserProfile(user),
+          organization: toOrganizationSummary(organization),
+          recoveryCodes: codes.map(formatRecoveryCode),
+        },
+      };
+    });
+  };
+
+  return { signup };
+};
+
+export type AuthService = ReturnType<typeof createAuthService>;

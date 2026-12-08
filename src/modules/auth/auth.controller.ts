@@ -1,0 +1,25 @@
+import type { RequestHandler } from 'express';
+import { resolveLocale } from '../../lib/locale.js';
+import { setSessionCookie } from '../../lib/session-cookie.js';
+import { SignupBodySchema } from './auth.model.js';
+import type { AuthService } from './auth.service.js';
+
+export interface AuthControllerDeps {
+  service: AuthService;
+  secureCookie: boolean;
+}
+
+export const createAuthController = ({ service, secureCookie }: AuthControllerDeps) => {
+  const signup: RequestHandler = async (req, res) => {
+    const body = SignupBodySchema.parse(req.body);
+    const { body: response, sessionToken } = await service.signup(body, {
+      locale: resolveLocale(req.get('accept-language')),
+      userAgent: req.get('user-agent'),
+      ip: req.ip,
+    });
+    setSessionCookie(res, sessionToken, secureCookie);
+    res.status(201).json(response);
+  };
+
+  return { signup };
+};
