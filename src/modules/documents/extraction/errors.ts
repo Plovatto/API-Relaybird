@@ -9,3 +9,10 @@ export class ExtractionError extends Error {
     this.code = code;
   }
 }
+
+export class ExtractionCrashError extends Error {
+  constructor(reason: string) {
+    super(`Extraction worker crashed: ${reason}`);
+    this.name = 'ExtractionCrashError';
+  }
+}
