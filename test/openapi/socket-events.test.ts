@@ -4,7 +4,7 @@ import { SocketEventCatalogSchema } from '../../src/openapi/socket-events.js';
 import { buildTestApp } from '../fixtures/app.js';
 
 describe('socket events catalog', () => {
-  it('serves a catalog that matches its schema and lists org:join with its payload schema', async () => {
+  it('serves a catalog that matches its schema and lists org:join and member:removed with their payload schemas', async () => {
     const response = await request(buildTestApp()).get('/docs/socket-events.json');
 
     expect(response.status).toBe(200);
@@ -16,6 +16,14 @@ describe('socket events catalog', () => {
           events: {
             'org:join': {
               direction: 'client-to-server',
+              payload: {
+                type: 'object',
+                properties: { orgId: { type: 'string', format: 'uuid' } },
+                required: ['orgId'],
+              },
+            },
+            'member:removed': {
+              direction: 'server-to-client',
               payload: {
                 type: 'object',
                 properties: { orgId: { type: 'string', format: 'uuid' } },
