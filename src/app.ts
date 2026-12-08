@@ -15,6 +15,7 @@ import type { PasswordHasher } from './lib/password.js';
 import { createDocsRouter } from './openapi/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createHealthRouter } from './modules/health/index.js';
+import { createOrganizationsModule } from './modules/organizations/index.js';
 import { corsPolicy } from './middleware/cors.js';
 import { globalRateLimit } from './middleware/rate-limit.js';
 import { originCheck } from './middleware/origin-check.js';
@@ -52,7 +53,9 @@ export const createApp = ({
   app.use(createDocsRouter());
   app.use(originCheck(env.WEB_ORIGIN));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
-  app.use(createAuthModule({ env, db, clock, passwordHasher, userRateLimit }).router);
+  const auth = createAuthModule({ env, db, clock, passwordHasher, userRateLimit });
+  app.use(auth.router);
+  app.use(createOrganizationsModule({ db, requireSession: auth.requireSession }).router);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
