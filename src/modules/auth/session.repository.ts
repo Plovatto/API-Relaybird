@@ -1,4 +1,5 @@
-import { and, asc, eq, gt, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lte, ne } from 'drizzle-orm';
+import { SESSION_IDLE_TTL_MS } from '../../config/session.js';
 import type { Database } from '../../database/client.js';
 import { sessions, users, type NewSession } from '../../database/schema/index.js';
 
@@ -8,15 +9,52 @@ export const insertSession = async (db: Database, session: NewSession): Promise<
 
 export const listActiveSessionsByRecency = (db: Database, userId: string, now: Date) =>
   db
-    .select({ id: sessions.id })
+    .select({
+      id: sessions.id,
+      userAgent: sessions.userAgent,
+      ip: sessions.ip,
+      createdAt: sessions.createdAt,
+      lastUsedAt: sessions.lastUsedAt,
+    })
     .from(sessions)
     .where(
-      and(eq(sessions.userId, userId), isNull(sessions.revokedAt), gt(sessions.expiresAt, now)),
+      and(
+        eq(sessions.userId, userId),
+        isNull(sessions.revokedAt),
+        gt(sessions.expiresAt, now),
+        gt(sessions.lastUsedAt, new Date(now.getTime() - SESSION_IDLE_TTL_MS)),
+      ),
     )
     .orderBy(asc(sessions.lastUsedAt));
 
 export const revokeSessions = async (db: Database, ids: string[], now: Date): Promise<void> => {
   await db.update(sessions).set({ revokedAt: now }).where(inArray(sessions.id, ids));
+};
+
+export const revokeUserSession = async (
+  db: Database,
+  userId: string,
+  id: string,
+  now: Date,
+): Promise<boolean> => {
+  const revoked = await db
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.id, id), eq(sessions.userId, userId), isNull(sessions.revokedAt)))
+    .returning({ id: sessions.id });
+  return revoked.length > 0;
+};
+
+export const revokeOtherUserSessions = async (
+  db: Database,
+  userId: string,
+  keepId: string,
+  now: Date,
+): Promise<void> => {
+  await db
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.userId, userId), ne(sessions.id, keepId), isNull(sessions.revokedAt)));
 };
 
 export const findSessionByTokenHash = async (db: Database, tokenHash: string) => {

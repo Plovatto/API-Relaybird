@@ -7,17 +7,30 @@ import {
   USER_AGENT_MAX_LENGTH,
 } from '../../config/session.js';
 import type { Database } from '../../database/client.js';
+import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { approximateIp } from '../../lib/ip.js';
+import { messages } from '../../lib/messages.js';
 import { generateSessionToken, hashToken } from '../../lib/tokens.js';
 import type { AuthContext, ClientContext } from './auth.model.js';
 import {
   findSessionByTokenHash,
   insertSession,
   listActiveSessionsByRecency,
+  revokeOtherUserSessions,
   revokeSessions,
+  revokeUserSession,
   touchSession,
 } from './session.repository.js';
+
+export interface SessionSummary {
+  id: string;
+  userAgent: string | null;
+  ip: string | null;
+  createdAt: Date;
+  lastUsedAt: Date;
+  current: boolean;
+}
 
 export interface SessionServiceDeps {
   db: Database;
@@ -66,7 +79,33 @@ export const createSessionService = ({ db, clock }: SessionServiceDeps) => {
     return { userId: session.userId, sessionId: session.id };
   };
 
-  return { create, resolve };
+  const listActive = async (
+    userId: string,
+    currentSessionId: string,
+  ): Promise<SessionSummary[]> => {
+    const active = await listActiveSessionsByRecency(db, userId, clock());
+    return active
+      .map((session) => ({
+        id: session.id,
+        userAgent: session.userAgent,
+        ip: session.ip,
+        createdAt: session.createdAt,
+        lastUsedAt: session.lastUsedAt,
+        current: session.id === currentSessionId,
+      }))
+      .reverse();
+  };
+
+  const revoke = async (userId: string, sessionId: string): Promise<void> => {
+    const revoked = await revokeUserSession(db, userId, sessionId, clock());
+    if (!revoked) throw new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
+  };
+
+  const revokeOthers = async (userId: string, currentSessionId: string): Promise<void> => {
+    await revokeOtherUserSessions(db, userId, currentSessionId, clock());
+  };
+
+  return { create, resolve, listActive, revoke, revokeOthers };
 };
 
 export type SessionService = ReturnType<typeof createSessionService>;

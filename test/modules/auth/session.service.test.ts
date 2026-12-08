@@ -142,4 +142,14 @@ describe('session service', () => {
       expect((await rowFor(token)).revokedAt).toBeNull();
     }
   });
+
+  it('SEG-04 stores an IPv4 address as /24 and an IPv6 address as /48', async () => {
+    const { user, service } = await setup();
+
+    const v4 = await service.create(user.id, { ip: '198.51.100.200' });
+    const v6 = await service.create(user.id, { ip: '2001:db8:abcd:1234:5678::1' });
+
+    expect((await rowFor(v4)).ip).toBe('198.51.100.0');
+    expect((await rowFor(v6)).ip).toBe('2001:db8:abcd::');
+  });
 });
