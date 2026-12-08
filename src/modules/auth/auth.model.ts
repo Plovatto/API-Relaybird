@@ -7,10 +7,13 @@ export const PASSWORD_MAX_LENGTH = 128;
 export const ORGANIZATION_NAME_MIN_LENGTH = 2;
 export const ORGANIZATION_NAME_MAX_LENGTH = 60;
 
+export const NameSchema = z.string().trim().min(2).max(80);
+export const NewPasswordSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
+
 export const SignupBodySchema = z.object({
-  name: z.string().trim().min(2).max(80),
+  name: NameSchema,
   email: z.string().trim().toLowerCase().check(z.email()).max(254),
-  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
+  password: NewPasswordSchema,
   organizationName: z
     .string()
     .trim()
