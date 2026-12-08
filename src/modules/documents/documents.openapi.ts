@@ -1,0 +1,134 @@
+import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import {
+  ChunkListQuerySchema,
+  DocumentChunkListResponseSchema,
+  DocumentListQuerySchema,
+  DocumentListResponseSchema,
+  DocumentParamsSchema,
+  DocumentSchema,
+  DocumentUsageSchema,
+  DocumentsOrganizationParamsSchema,
+  UpdateDocumentBodySchema,
+} from './documents.model.js';
+
+const errorResponse = (description: string) => ({
+  description,
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
+});
+
+const NOT_FOUND_ORG =
+  'NOT_FOUND: malformed id, unknown or deleted organization, or the user is not a member.';
+const NOT_FOUND_DOCUMENT = `${NOT_FOUND_ORG} Also when the document id is malformed or does not belong to this organization.`;
+const UNAUTHENTICATED = 'UNAUTHENTICATED: no valid session cookie.';
+const RATE_LIMITED = 'RATE_LIMITED: more than 300 requests per minute for this user.';
+
+export const registerDocumentsOpenApi = (registry: OpenAPIRegistry): void => {
+  const document = registry.register('Document', DocumentSchema);
+  const list = registry.register('DocumentListResponse', DocumentListResponseSchema);
+  const usage = registry.register('DocumentUsage', DocumentUsageSchema);
+  const chunkList = registry.register('DocumentChunkListResponse', DocumentChunkListResponseSchema);
+  const body = registry.register('UpdateDocumentBody', UpdateDocumentBodySchema);
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/orgs/{orgId}/documents',
+    summary: 'Documents of the knowledge base, newest first',
+    tags: ['documents'],
+    request: { params: DocumentsOrganizationParamsSchema, query: DocumentListQuerySchema },
+    responses: {
+      200: {
+        description:
+          'A page of documents. q filters by title, case-insensitive and literal (up to 100 characters). Requires documents:read (owner, admin and agent). Pass nextCursor back as cursor for the next page.',
+        content: { 'application/json': { schema: list } },
+      },
+      400: errorResponse('VALIDATION_FAILED: invalid q, limit (1 to 100) or cursor.'),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse('FORBIDDEN: the role of the member lacks documents:read.'),
+      404: errorResponse(NOT_FOUND_ORG),
+      429: errorResponse(RATE_LIMITED),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/orgs/{orgId}/documents/usage',
+    summary: 'Used and allowed documents, storage and chunks of the plan',
+    description:
+      'Inactive documents count: they still use storage and chunks. Requires documents:read.',
+    tags: ['documents'],
+    request: { params: DocumentsOrganizationParamsSchema },
+    responses: {
+      200: {
+        description: 'The used amount and the plan limit of each resource.',
+        content: { 'application/json': { schema: usage } },
+      },
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse('FORBIDDEN: the role of the member lacks documents:read.'),
+      404: errorResponse(NOT_FOUND_ORG),
+      429: errorResponse(RATE_LIMITED),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/orgs/{orgId}/documents/{id}',
+    summary: 'One document',
+    tags: ['documents'],
+    request: { params: DocumentParamsSchema },
+    responses: {
+      200: {
+        description: 'The document. Requires documents:read.',
+        content: { 'application/json': { schema: document } },
+      },
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse('FORBIDDEN: the role of the member lacks documents:read.'),
+      404: errorResponse(NOT_FOUND_DOCUMENT),
+      429: errorResponse(RATE_LIMITED),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/orgs/{orgId}/documents/{id}/chunks',
+    summary: 'Extracted chunks of the live version of a document, in order',
+    description:
+      'Content and token estimate only, never embeddings. Pass nextCursor back as cursor for the next page. Requires documents:read.',
+    tags: ['documents'],
+    request: { params: DocumentParamsSchema, query: ChunkListQuerySchema },
+    responses: {
+      200: {
+        description: 'A page of chunks ordered by position.',
+        content: { 'application/json': { schema: chunkList } },
+      },
+      400: errorResponse('VALIDATION_FAILED: invalid limit (1 to 100) or cursor.'),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse('FORBIDDEN: the role of the member lacks documents:read.'),
+      404: errorResponse(NOT_FOUND_DOCUMENT),
+      429: errorResponse(RATE_LIMITED),
+    },
+  });
+
+  registry.registerPath({
+    method: 'patch',
+    path: '/api/orgs/{orgId}/documents/{id}',
+    summary: 'Rename, activate or deactivate a document',
+    description:
+      'At least one of title (1 to 200 characters) and isActive. Changing isActive bumps the knowledge base version; the document and its chunks are kept. Requires documents:write (owner and admin).',
+    tags: ['documents'],
+    request: {
+      params: DocumentParamsSchema,
+      body: { content: { 'application/json': { schema: body } } },
+    },
+    responses: {
+      200: {
+        description: 'The updated document.',
+        content: { 'application/json': { schema: document } },
+      },
+      400: errorResponse('VALIDATION_FAILED: empty or oversized title, or an empty body.'),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse('FORBIDDEN: the role of the member lacks documents:write.'),
+      404: errorResponse(NOT_FOUND_DOCUMENT),
+      429: errorResponse(RATE_LIMITED),
+    },
+  });
+};
