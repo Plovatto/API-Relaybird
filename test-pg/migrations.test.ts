@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
+import { memberships, organizations, users } from '../src/database/schema/index.js';
+import { buildMembership, buildOrganization, buildUser } from '../test/helpers/identity-rows.js';
 import { rankByCosineDistance } from '../test/helpers/vector-roundtrip.js';
 import { createPgTestDb } from './helpers/pg-test-db.js';
 
@@ -39,6 +41,19 @@ describe('database migrations on real Postgres', () => {
       db.execute(
         sql`INSERT INTO jobs (id, type, payload, status) VALUES (gen_random_uuid(), 't', '{}', 'bogus')`,
       ),
+    ).rejects.toThrow();
+  });
+
+  it('RN-02 the database rejects a second owner in the same organization', async () => {
+    const { db } = await openDb();
+    const [first, second] = [buildUser(), buildUser()];
+    const organization = buildOrganization();
+    await db.insert(users).values([first, second]);
+    await db.insert(organizations).values(organization);
+    await db.insert(memberships).values(buildMembership(organization.id, first.id, 'owner'));
+
+    await expect(
+      db.insert(memberships).values(buildMembership(organization.id, second.id, 'owner')),
     ).rejects.toThrow();
   });
 

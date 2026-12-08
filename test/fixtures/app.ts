@@ -4,6 +4,7 @@ import { createApp, type AppDeps } from '../../src/app.js';
 import { parseEnv } from '../../src/config/env.js';
 import { createLogger } from '../../src/config/logger.js';
 import { FakeLlmProvider } from '../../src/llm/fake-provider.js';
+import { createFastPasswordHasher } from '../helpers/fast-password-hasher.js';
 import { createTestDb, PGLITE_TIMEOUT_MS } from '../helpers/test-db.js';
 import { validEnvSource } from './env.js';
 
@@ -31,6 +32,7 @@ export const buildTestApp = (overrides: Partial<Omit<AppDeps, 'env'>> = {}): Exp
     logger: createLogger({ level: 'silent' }),
     db: sharedDb(),
     llm: new FakeLlmProvider(),
+    passwordHasher: createFastPasswordHasher(),
     ...overrides,
   });
 
