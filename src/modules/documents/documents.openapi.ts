@@ -169,4 +169,44 @@ export const registerDocumentsOpenApi = (registry: OpenAPIRegistry): void => {
       429: errorResponse(RATE_LIMITED),
     },
   });
+
+  registry.registerPath({
+    method: 'delete',
+    path: '/api/orgs/{orgId}/documents/{id}',
+    summary: 'Delete a document',
+    description:
+      'Removes the document, its chunks and FAQ entries at once, bumps the knowledge base version, writes a document.deleted audit event and queues the removal of the stored file. Requires documents:write (owner and admin).',
+    tags: ['documents'],
+    request: { params: DocumentParamsSchema },
+    responses: {
+      204: { description: 'The document was deleted.' },
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse('FORBIDDEN: the role of the member lacks documents:write.'),
+      404: errorResponse(NOT_FOUND_DOCUMENT),
+      429: errorResponse(RATE_LIMITED),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/orgs/{orgId}/documents/{id}/reprocess',
+    summary: 'Reprocess a document',
+    description:
+      'Allowed for failed documents of any type and for ready URL documents. Starts a new revision and queues it; the chunks of the live version stay searchable until the new version is ready. Requires documents:write (owner and admin).',
+    tags: ['documents'],
+    request: { params: DocumentParamsSchema },
+    responses: {
+      202: {
+        description: 'The document, now queued.',
+        content: { 'application/json': { schema: document } },
+      },
+      400: errorResponse(
+        'INVALID_TRANSITION: the document is not failed and is not a ready URL document.',
+      ),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse('FORBIDDEN: the role of the member lacks documents:write.'),
+      404: errorResponse(NOT_FOUND_DOCUMENT),
+      429: errorResponse(RATE_LIMITED),
+    },
+  });
 };

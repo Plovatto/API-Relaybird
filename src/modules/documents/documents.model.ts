@@ -83,6 +83,12 @@ export type DocumentListQuery = z.infer<typeof DocumentListQuerySchema>;
 export type ChunkListQuery = z.infer<typeof ChunkListQuerySchema>;
 export type UpdateDocumentBody = z.infer<typeof UpdateDocumentBodySchema>;
 
+export interface DocumentActor {
+  userId: string;
+  organizationId: string;
+  ip?: string | undefined;
+}
+
 export interface DocumentRecord {
   document: Document;
   creatorName: string | null;

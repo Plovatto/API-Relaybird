@@ -1,6 +1,13 @@
 import { and, asc, desc, eq, gt, ilike, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client.js';
-import { chunks, documents, users, type NewDocument } from '../../database/schema/index.js';
+import {
+  chunks,
+  documents,
+  users,
+  type Document,
+  type DocumentStatus,
+  type NewDocument,
+} from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
 import type { DocumentRecord, DocumentTotals } from './documents.model.js';
 
@@ -116,6 +123,44 @@ export const updateDocument = async (
     eq(documents.id, documentId),
   );
   return updated.length > 0;
+};
+
+export const deleteDocument = async (
+  db: Database,
+  organizationId: string,
+  documentId: string,
+): Promise<Document | undefined> => {
+  const [removed] = await scoped(db, organizationId).remove(
+    documents,
+    eq(documents.id, documentId),
+  );
+  return removed;
+};
+
+export const requeueDocument = async (
+  db: Database,
+  organizationId: string,
+  documentId: string,
+  currentStatus: DocumentStatus,
+  now: Date,
+): Promise<number | undefined> => {
+  const [updated] = await db
+    .update(documents)
+    .set({
+      revision: sql`${documents.revision} + 1`,
+      status: 'queued',
+      progress: 0,
+      errorCode: null,
+      updatedAt: now,
+    })
+    .where(
+      scoped(db, organizationId).within(
+        documents,
+        and(eq(documents.id, documentId), eq(documents.status, currentStatus)),
+      ),
+    )
+    .returning({ revision: documents.revision });
+  return updated?.revision;
 };
 
 export const sumDocumentTotals = async (
