@@ -16,63 +16,16 @@ import {
   UrlUnreachableError,
 } from '../../src/lib/url-errors.js';
 import { createFakeTimers } from '../helpers/fake-timers.js';
+import {
+  htmlReply,
+  PUBLIC_IP,
+  publicResolver,
+  redirectReply,
+  resolverFor,
+  scripted,
+} from '../helpers/stub-transport.js';
 
-const PUBLIC_IP = '93.184.216.34';
 const encoder = new TextEncoder();
-
-const resolverFor =
-  (answers: Record<string, string[]>): HostResolver =>
-  (hostname) => {
-    const answer = answers[hostname];
-    return answer ? Promise.resolve(answer) : Promise.reject(new Error(`ENOTFOUND ${hostname}`));
-  };
-
-const publicResolver: HostResolver = () => Promise.resolve([PUBLIC_IP]);
-
-interface Reply {
-  status?: number;
-  headers?: Record<string, string>;
-  chunks?: Uint8Array[];
-}
-
-const htmlReply = (text = '<html><body>hello</body></html>'): Reply => ({
-  headers: { 'content-type': 'text/html; charset=utf-8' },
-  chunks: [encoder.encode(text)],
-});
-
-const redirectReply = (location: string, status = 302): Reply => ({
-  status,
-  headers: { location },
-});
-
-const toResponse = (reply: Reply, destroy: () => void): TransportResponse => {
-  const chunks = reply.chunks ?? [];
-  return {
-    status: reply.status ?? 200,
-    headers: reply.headers ?? {},
-    body: (async function* () {
-      for (const chunk of chunks) yield await Promise.resolve(chunk);
-    })(),
-    destroy,
-  };
-};
-
-const scripted = (replies: Reply[]) => {
-  const requests: { href: string; host: string; address: string; family: number }[] = [];
-  const destroy = vi.fn();
-  const transport: Transport = (request) => {
-    requests.push({
-      href: request.url.href,
-      host: request.url.host,
-      address: request.address.address,
-      family: request.address.family,
-    });
-    const reply = replies[requests.length - 1];
-    if (!reply) return Promise.reject(new Error('unexpected request'));
-    return Promise.resolve(toResponse(reply, destroy));
-  };
-  return { transport, requests, destroy };
-};
 
 const neverAnswers: Transport = () => new Promise<TransportResponse>(() => undefined);
 
