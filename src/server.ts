@@ -8,6 +8,7 @@ import { runMigrations } from './database/migrate.js';
 import { HandlerRegistry, Worker } from './jobs/index.js';
 import { systemClock } from './lib/clock.js';
 import { createPasswordHasher } from './lib/password.js';
+import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
 import { createSessionService } from './modules/auth/session.service.js';
@@ -99,6 +100,7 @@ const registry = new HandlerRegistry()
       storage,
       llm,
       extractor: createWorkerExtractor(),
+      fetchPage: safeFetchPage,
       realtime: realtimeHub,
       clock: systemClock,
       logger,

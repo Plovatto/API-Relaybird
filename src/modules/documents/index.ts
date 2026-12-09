@@ -34,4 +34,5 @@ export {
   createDocumentIngestionHandler,
   DOCUMENT_INGEST_HANDLER_OPTIONS,
   type DocumentIngestionDeps,
+  type PageFetcher,
 } from './ingestion.job.js';

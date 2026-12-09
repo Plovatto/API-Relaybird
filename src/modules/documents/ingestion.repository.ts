@@ -19,6 +19,7 @@ export interface IngestionDocument {
   id: string;
   organizationId: string;
   sourceType: DocumentSourceType;
+  sourceUrl: string | null;
   storageKey: string | null;
   sizeBytes: number;
   revision: number;
@@ -58,6 +59,7 @@ export const findIngestionDocument = async (
       id: documents.id,
       organizationId: documents.organizationId,
       sourceType: documents.sourceType,
+      sourceUrl: documents.sourceUrl,
       storageKey: documents.storageKey,
       sizeBytes: documents.sizeBytes,
       revision: documents.revision,
@@ -84,6 +86,21 @@ export const setIngestionState = async (
     inRun(run),
   );
   return updated.length > 0;
+};
+
+export interface FetchedPageChanges {
+  sizeBytes?: number;
+  title?: string;
+}
+
+export const recordFetchedPage = async (
+  db: Database,
+  run: IngestionRun,
+  changes: FetchedPageChanges,
+  now: Date,
+): Promise<void> => {
+  const scope = scoped(db, run.organizationId);
+  await scope.update(documents, { ...changes, updatedAt: now }, inRun(run));
 };
 
 export const listFaqPairs = (

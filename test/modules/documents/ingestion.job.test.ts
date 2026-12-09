@@ -98,6 +98,7 @@ const setup = (overrides: Partial<Omit<DocumentIngestionDeps, 'storage'>> = {}) 
     storage,
     llm: new FakeLlmProvider(),
     extractor: createInlineExtractor(),
+    fetchPage: () => Promise.reject(new Error('unexpected page fetch')),
     realtime,
     clock: () => NOON,
     logger: createLogger({ level: 'silent' }),
