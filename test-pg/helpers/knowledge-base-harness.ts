@@ -75,6 +75,7 @@ export const openKnowledgeBase = async ({ fetchPage, urlResolver }: KnowledgeBas
     llm,
     server,
     app: server.app,
+    ingest,
     registryWith,
     drainJobs,
     connect: pg.connect,
