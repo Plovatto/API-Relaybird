@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { DOCUMENT_TITLE_MAX_LENGTH } from '../../config/documents.js';
 import { organizations } from './organizations.js';
+import { quoted } from './sql-lists.js';
 import { users } from './users.js';
 
 export const DOCUMENT_STATUSES = ['queued', 'processing', 'ready', 'failed'] as const;
@@ -34,9 +35,6 @@ export const DOCUMENT_ERROR_CODES = [
 ] as const;
 
 export type DocumentErrorCode = (typeof DOCUMENT_ERROR_CODES)[number];
-
-const quoted = (values: readonly string[]) =>
-  sql.raw(values.map((value) => `'${value}'`).join(', '));
 
 export const documents = pgTable(
   'documents',

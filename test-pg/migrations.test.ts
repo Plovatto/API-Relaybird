@@ -3,10 +3,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   answerCache,
   assistantSettings,
+  citations,
+  conversations,
   memberships,
+  messages,
   organizations,
+  unansweredQuestions,
   usageCounters,
   users,
+  visitors,
+  widgetSettings,
 } from '../src/database/schema/index.js';
 import {
   buildAnswerCacheRow,
@@ -15,6 +21,14 @@ import {
 } from '../test/helpers/assistant-rows.js';
 import { buildMembership, buildOrganization, buildUser } from '../test/helpers/identity-rows.js';
 import { rankByCosineDistance } from '../test/helpers/vector-roundtrip.js';
+import {
+  buildCitation,
+  buildConversation,
+  buildMessage,
+  buildUnansweredQuestion,
+  buildVisitor,
+  buildWidgetSettings,
+} from '../test/helpers/widget-rows.js';
 import { createPgTestDb } from './helpers/pg-test-db.js';
 
 const closers: (() => Promise<void>)[] = [];
@@ -133,5 +147,54 @@ describe('database migrations on real Postgres', () => {
     expect(await db.select().from(assistantSettings)).toEqual([]);
     expect(await db.select().from(answerCache)).toEqual([]);
     expect(await db.select().from(usageCounters)).toEqual([]);
+  });
+
+  it('RF-WID-01 the widget tables enforce their CHECKs, keys, open conversation index and cascade on real Postgres', async () => {
+    const { db } = await openDb();
+    const organization = buildOrganization();
+    await db.insert(organizations).values(organization);
+    await db.insert(widgetSettings).values(buildWidgetSettings(organization.id));
+    const visitor = buildVisitor(organization.id);
+    await db.insert(visitors).values(visitor);
+    const conversation = buildConversation(organization.id, visitor.id);
+    await db.insert(conversations).values(conversation);
+    const message = buildMessage(organization.id, conversation.id, { clientId: 'c-1' });
+    await db.insert(messages).values(message);
+    await db.insert(citations).values(buildCitation(organization.id, message.id));
+    await db
+      .insert(unansweredQuestions)
+      .values(buildUnansweredQuestion(organization.id, message.id));
+
+    await expect(
+      db.insert(widgetSettings).values(buildWidgetSettings(organization.id, { color: 'blue' })),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(visitors).values(buildVisitor(organization.id, { email: 'ana@example.com' })),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(conversations).values(buildConversation(organization.id, visitor.id)),
+    ).rejects.toThrow();
+    await expect(
+      db
+        .insert(messages)
+        .values(buildMessage(organization.id, conversation.id, { clientId: 'c-1' })),
+    ).rejects.toThrow();
+
+    await db
+      .update(conversations)
+      .set({ status: 'closed', closedBy: 'visitor' })
+      .where(eq(conversations.id, conversation.id));
+    await expect(
+      db.insert(conversations).values(buildConversation(organization.id, visitor.id)),
+    ).resolves.toBeDefined();
+
+    await db.delete(organizations).where(eq(organizations.id, organization.id));
+
+    expect(await db.select().from(widgetSettings)).toEqual([]);
+    expect(await db.select().from(visitors)).toEqual([]);
+    expect(await db.select().from(conversations)).toEqual([]);
+    expect(await db.select().from(messages)).toEqual([]);
+    expect(await db.select().from(citations)).toEqual([]);
+    expect(await db.select().from(unansweredQuestions)).toEqual([]);
   });
 });
