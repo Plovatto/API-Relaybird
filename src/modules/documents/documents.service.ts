@@ -53,6 +53,7 @@ import {
   sumDocumentTotals,
   updateDocument,
 } from './documents.repository.js';
+import { parseFaqCsv } from './extraction/faq-csv.js';
 
 export interface DocumentsServiceDeps {
   db: Database;
@@ -232,6 +233,21 @@ export const createDocumentsService = ({
     return createQueuedDocument(actor, file, detection.kind);
   };
 
+  const importFaqCsv = (actor: UploadActor, file: UploadedFile): Promise<DocumentResponse> => {
+    const detection = detectFileKind(file.content, file.fileName);
+    if (!detection.ok || (detection.kind !== 'txt' && detection.kind !== 'md')) {
+      throw fileTypeNotAllowedError(detection.ok ? 'unknown_signature' : detection.reason);
+    }
+    const parsed = parseFaqCsv(file.content);
+    if ('errors' in parsed) {
+      throw new AppError(400, 'VALIDATION_FAILED', messages.VALIDATION_FAILED, {
+        rows: parsed.errors,
+        errorCount: parsed.errorCount,
+      });
+    }
+    return createQueuedDocument(actor, file, 'csv');
+  };
+
   const remove = async (actor: DocumentActor, documentId: string): Promise<void> =>
     db.transaction(async (tx) => {
       const removed = await deleteDocument(tx, actor.organizationId, documentId);
@@ -339,7 +355,18 @@ export const createDocumentsService = ({
     });
   };
 
-  return { list, usage, get, listChunks, update, upload, remove, reprocess, replaceFile };
+  return {
+    list,
+    usage,
+    get,
+    listChunks,
+    update,
+    upload,
+    importFaqCsv,
+    remove,
+    reprocess,
+    replaceFile,
+  };
 };
 
 export type DocumentsService = ReturnType<typeof createDocumentsService>;

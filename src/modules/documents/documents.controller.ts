@@ -1,5 +1,5 @@
 import type { Request, RequestHandler } from 'express';
-import { MAX_UPLOAD_BYTES } from '../../config/documents.js';
+import { FAQ_CSV_LIMITS, MAX_UPLOAD_BYTES } from '../../config/documents.js';
 import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
 import type { UploadReader } from '../../lib/multipart-upload.js';
@@ -95,5 +95,22 @@ export const createDocumentsController = ({ service, readUpload }: DocumentsCont
     res.status(202).json(await service.replaceFile(uploader, documentId, file));
   };
 
-  return { list, usage, get, listChunks, update, upload, remove, reprocess, replaceFile };
+  const importFaqCsv: RequestHandler = async (req, res) => {
+    const uploader = uploaderOf(req);
+    const file = await readUpload(req, FAQ_CSV_LIMITS.maxBytes);
+    res.status(202).json(await service.importFaqCsv(uploader, file));
+  };
+
+  return {
+    list,
+    usage,
+    get,
+    listChunks,
+    update,
+    upload,
+    importFaqCsv,
+    remove,
+    reprocess,
+    replaceFile,
+  };
 };
