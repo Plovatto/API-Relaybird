@@ -34,6 +34,11 @@ export interface SessionSummary {
   current: boolean;
 }
 
+export interface CreatedSession {
+  token: string;
+  evictedSessionIds: string[];
+}
+
 export interface SessionServiceDeps {
   db: Database;
   clock: Clock;
@@ -49,16 +54,13 @@ export const createSessionService = ({
     userId: string,
     client: ClientContext,
     executor: Database = db,
-  ): Promise<string> => {
+  ): Promise<CreatedSession> => {
     const now = clock();
     const active = await listActiveSessionsByRecency(executor, userId, now);
     const excess = active.length - (MAX_ACTIVE_SESSIONS - 1);
-    if (excess > 0) {
-      await revokeSessions(
-        executor,
-        active.slice(0, excess).map((session) => session.id),
-        now,
-      );
+    const evictedSessionIds = active.slice(0, Math.max(excess, 0)).map((session) => session.id);
+    if (evictedSessionIds.length > 0) {
+      await revokeSessions(executor, evictedSessionIds, now);
     }
     const token = generateSessionToken();
     await insertSession(executor, {
@@ -71,7 +73,7 @@ export const createSessionService = ({
       lastUsedAt: now,
       expiresAt: new Date(now.getTime() + SESSION_ABSOLUTE_TTL_MS),
     });
-    return token;
+    return { token, evictedSessionIds };
   };
 
   const resolve = async (token: string): Promise<AuthContext | undefined> => {

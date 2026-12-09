@@ -50,6 +50,7 @@ export const createAuthModule = ({
     sessions,
     loginAttempts,
     audit,
+    ...(realtime ? { realtime } : {}),
   });
   const recovery = createRecoveryService({
     db,

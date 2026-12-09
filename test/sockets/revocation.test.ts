@@ -1,6 +1,7 @@
 import request from 'supertest';
 import type { Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MAX_ACTIVE_SESSIONS } from '../../src/config/session.js';
 import { memberships, type Role } from '../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../fixtures/app.js';
 import { releaseOwnedOrganization, sessionCookie, signUp, TEST_PASSWORD } from '../helpers/auth.js';
@@ -132,6 +133,21 @@ describe('session revocation drops sockets', () => {
 
     expect(response.status).toBe(200);
     await waitUntil(() => !client.connected);
+  });
+
+  it('SEG-04 sockets of sessions evicted by the session limit are disconnected', async () => {
+    const user = await signUp(server.app);
+    const oldest = await connected(user.cookie);
+    for (let session = 0; session < MAX_ACTIVE_SESSIONS - 2; session += 1) {
+      await login(user);
+    }
+    const newest = await connected(await login(user));
+    expect(oldest.connected).toBe(true);
+
+    await login(user);
+
+    await waitUntil(() => !oldest.connected);
+    expect(await staysConnected(newest)).toBe(true);
   });
 
   it('SEG-04 a failed recovery leaves the socket connected', async () => {

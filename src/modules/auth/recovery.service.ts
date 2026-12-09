@@ -83,7 +83,7 @@ export const createRecoveryService = ({
       if (!consumed) return undefined;
       await updatePasswordHash(tx, user.id, passwordHash, clock());
       const revokedSessionIds = await sessions.revokeAll(user.id, tx);
-      const sessionToken = await sessions.create(user.id, context, tx);
+      const { token: sessionToken } = await sessions.create(user.id, context, tx);
       const remainingCodes = await countUnusedRecoveryCodes(tx, user.id);
       return { sessionToken, remainingCodes, revokedSessionIds };
     });

@@ -8,6 +8,7 @@ import { isCommonPassword } from '../../lib/common-passwords.js';
 import { messages } from '../../lib/messages.js';
 import type { PasswordHasher } from '../../lib/password.js';
 import { insertWithUniqueSlug } from '../../lib/slug.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import {
   formatRecoveryCode,
   generateRecoveryCodes,
@@ -44,6 +45,7 @@ export interface AuthServiceDeps {
   sessions: SessionService;
   loginAttempts: LoginAttempts;
   audit: AuditService;
+  realtime?: RealtimeHub;
 }
 
 export interface SignupContext extends ClientContext {
@@ -84,6 +86,7 @@ export const createAuthService = ({
   sessions,
   loginAttempts,
   audit,
+  realtime = noopRealtimeHub,
 }: AuthServiceDeps) => {
   const signup = async (input: SignupBody, context: SignupContext): Promise<SignupResult> => {
     if (isCommonPassword(input.password)) {
@@ -127,7 +130,7 @@ export const createAuthService = ({
           codeHash: recoveryCodeHasher.hash(code),
         })),
       );
-      const sessionToken = await sessions.create(user.id, context, tx);
+      const { token: sessionToken } = await sessions.create(user.id, context, tx);
       return {
         sessionToken,
         body: {
@@ -162,15 +165,16 @@ export const createAuthService = ({
     if (!user) {
       throw new AppError(401, 'INVALID_CREDENTIALS', authMessages.INVALID_CREDENTIALS);
     }
-    const sessionToken = await db.transaction(async (tx) => {
-      const token = await sessions.create(user.id, context, tx);
+    const { token: sessionToken, evictedSessionIds } = await db.transaction(async (tx) => {
+      const created = await sessions.create(user.id, context, tx);
       await audit.recordForUser(tx, user.id, {
         type: 'auth.login',
         actorUserId: user.id,
         ...(context.ip ? { ip: context.ip } : {}),
       });
-      return token;
+      return created;
     });
+    realtime.disconnectSessions(evictedSessionIds);
     return { sessionToken, body: { user: toUserProfile(user) } };
   };
 
