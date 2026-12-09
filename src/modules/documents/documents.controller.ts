@@ -87,5 +87,13 @@ export const createDocumentsController = ({ service, readUpload }: DocumentsCont
     res.status(202).json(await service.reprocess(actorOf(req), documentIdOf(req)));
   };
 
-  return { list, usage, get, listChunks, update, upload, remove, reprocess };
+  const replaceFile: RequestHandler = async (req, res) => {
+    const uploader = uploaderOf(req);
+    const documentId = documentIdOf(req);
+    await service.get(uploader.organization.id, documentId);
+    const file = await readUpload(req, MAX_UPLOAD_BYTES);
+    res.status(202).json(await service.replaceFile(uploader, documentId, file));
+  };
+
+  return { list, usage, get, listChunks, update, upload, remove, reprocess, replaceFile };
 };

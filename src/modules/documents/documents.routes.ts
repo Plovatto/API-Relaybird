@@ -45,5 +45,11 @@ export const createDocumentsRouter = ({
     requirePermission('documents:write'),
     controller.reprocess,
   );
+  router.put(
+    '/api/orgs/:orgId/documents/:id/file',
+    requirePermission('documents:write'),
+    uploadRateLimit,
+    controller.replaceFile,
+  );
   return router;
 };
