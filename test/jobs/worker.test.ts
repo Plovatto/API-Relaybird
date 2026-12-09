@@ -86,7 +86,7 @@ describe('job worker on PGlite', { timeout: PGLITE_TIMEOUT_MS }, () => {
     const processed = await buildWorker({ id: 'w1' }).runOnce();
 
     expect(processed).toBe(true);
-    expect(received).toEqual([{ id, type: 'noop', payload: { a: 1 }, attempt: 1 }]);
+    expect(received).toMatchObject([{ id, type: 'noop', payload: { a: 1 }, attempt: 1 }]);
     expect(await getJob(id)).toMatchObject({ status: 'done', lockedAt: null, lockedBy: null });
   });
 
@@ -364,5 +364,145 @@ describe('job worker on PGlite', { timeout: PGLITE_TIMEOUT_MS }, () => {
     await stopping;
 
     expect(await getJob(id)).toMatchObject({ status: 'running', lockedBy: 'w-stuck' });
+  });
+
+  describe('retry schedules and lease renewal', () => {
+    const schedule = [30_000, 120_000, 600_000];
+
+    const enqueueFailing = (type: string) =>
+      enqueue(testDb.db, { type, payload: {}, runAt: startOfTime, maxAttempts: 4 });
+
+    it('RF-DOC-08 a job type with a schedule retries after 30 s, 2 min and 10 min', async () => {
+      registry.register('scheduled', () => Promise.reject(new Error('down')), {
+        retryDelaysMs: schedule,
+      });
+      const id = await enqueueFailing('scheduled');
+      const worker = buildWorker();
+
+      for (const delayMs of schedule) {
+        const before = clock.getTime();
+        await worker.runOnce();
+        const job = await getJob(id);
+        expect(job.status).toBe('queued');
+        expect(job.runAt.getTime()).toBe(before + delayMs);
+        advance(delayMs);
+      }
+      await worker.runOnce();
+
+      expect(await getJob(id)).toMatchObject({ status: 'failed', attempts: 4 });
+    });
+
+    it('RF-DOC-08 a scheduled job fails after the 4th attempt and is not claimed again', async () => {
+      const handler = vi.fn(() => Promise.reject(new Error('down')));
+      registry.register('scheduled', handler, { retryDelaysMs: schedule });
+      await enqueueFailing('scheduled');
+      const worker = buildWorker();
+
+      for (const delayMs of [...schedule, 0]) {
+        await worker.runOnce();
+        advance(delayMs);
+      }
+      advance(3_600_000);
+
+      expect(await worker.runOnce()).toBe(false);
+      expect(handler).toHaveBeenCalledTimes(4);
+    });
+
+    it('RF-DOC-08 isFinalAttempt is true only on the last attempt', async () => {
+      const seen: { attempt: number; maxAttempts: number; isFinalAttempt: boolean }[] = [];
+      registry.register(
+        'scheduled',
+        (job) => {
+          seen.push({
+            attempt: job.attempt,
+            maxAttempts: job.maxAttempts,
+            isFinalAttempt: job.isFinalAttempt,
+          });
+          return Promise.reject(new Error('down'));
+        },
+        { retryDelaysMs: schedule },
+      );
+      await enqueueFailing('scheduled');
+      const worker = buildWorker();
+
+      for (const delayMs of [...schedule, 0]) {
+        await worker.runOnce();
+        advance(delayMs);
+      }
+
+      expect(seen).toEqual([
+        { attempt: 1, maxAttempts: 4, isFinalAttempt: false },
+        { attempt: 2, maxAttempts: 4, isFinalAttempt: false },
+        { attempt: 3, maxAttempts: 4, isFinalAttempt: false },
+        { attempt: 4, maxAttempts: 4, isFinalAttempt: true },
+      ]);
+    });
+
+    it('RF-DOC-08 RetryLaterError still spends no attempt with a schedule', async () => {
+      registry.register('scheduled', () => Promise.reject(new RetryLaterError(90_000)), {
+        retryDelaysMs: schedule,
+      });
+      const id = await enqueueFailing('scheduled');
+
+      await buildWorker().runOnce();
+
+      const job = await getJob(id);
+      expect(job.attempts).toBe(0);
+      expect(job.status).toBe('queued');
+      expect(job.runAt.getTime()).toBe(startOfTime.getTime() + 90_000);
+    });
+
+    it('RF-DOC-08 a type without a schedule keeps the 30 s times 2^(n-1) backoff', async () => {
+      registry.register('plain', () => Promise.reject(new Error('down')));
+      const id = await enqueueFailing('plain');
+      const worker = buildWorker();
+
+      await worker.runOnce();
+      expect((await getJob(id)).runAt.getTime()).toBe(startOfTime.getTime() + 30_000);
+      advance(30_000);
+      const before = clock.getTime();
+      await worker.runOnce();
+
+      expect((await getJob(id)).runAt.getTime()).toBe(before + 60_000);
+    });
+
+    it('RF-DOC-08 registering the same type twice still throws', () => {
+      registry.register('scheduled', () => Promise.resolve(), { retryDelaysMs: schedule });
+
+      expect(() => registry.register('scheduled', () => Promise.resolve())).toThrow(
+        'a handler is already registered for job type "scheduled"',
+      );
+    });
+
+    it('RNF-10 extendLease keeps another worker from recovering a long job', async () => {
+      let renewed: boolean | undefined;
+      let rival: boolean | undefined;
+      registry.register('long', async (job) => {
+        advance(JOB_QUEUE.leaseMs - 1_000);
+        renewed = await job.extendLease();
+        advance(2_000);
+        rival = await buildWorker({ id: 'w2' }).runOnce();
+      });
+      const id = await enqueue(testDb.db, { type: 'long', payload: {}, runAt: startOfTime });
+
+      await buildWorker({ id: 'w1' }).runOnce();
+
+      expect(renewed).toBe(true);
+      expect(rival).toBe(false);
+      expect(await getJob(id)).toMatchObject({ status: 'done', attempts: 0 });
+    });
+
+    it('RNF-10 extendLease returns false after the lease was taken over', async () => {
+      let renewed: boolean | undefined;
+      registry.register('long', async (job) => {
+        await testDb.db.update(jobs).set({ lockedBy: 'w2' }).where(eq(jobs.id, job.id));
+        renewed = await job.extendLease();
+      });
+      await enqueue(testDb.db, { type: 'long', payload: {}, runAt: startOfTime });
+
+      await buildWorker({ id: 'w1' }).runOnce();
+
+      expect(renewed).toBe(false);
+    });
   });
 });

@@ -209,7 +209,15 @@ export class Worker {
       if (handler === undefined) {
         throw new UnknownJobTypeError(job.type);
       }
-      await handler({ id: job.id, type: job.type, payload: job.payload, attempt });
+      await handler({
+        id: job.id,
+        type: job.type,
+        payload: job.payload,
+        attempt,
+        maxAttempts: job.maxAttempts,
+        isFinalAttempt: attempt >= job.maxAttempts,
+        extendLease: () => this.extendLease(job.id),
+      });
       return { kind: 'done' };
     } catch (error) {
       if (error instanceof RetryLaterError) {
@@ -220,6 +228,20 @@ export class Worker {
       }
       return { kind: 'error', message: errorMessage(error) };
     }
+  }
+
+  private async extendLease(jobId: string): Promise<boolean> {
+    const renewed = await this.db
+      .update(jobs)
+      .set({ lockedAt: this.now() })
+      .where(and(eq(jobs.id, jobId), eq(jobs.status, 'running'), eq(jobs.lockedBy, this.id)))
+      .returning({ id: jobs.id });
+    return renewed.length > 0;
+  }
+
+  private retryDelayMs(job: Job, attempts: number): number {
+    const scheduled = this.registry.retryDelaysMs(job.type)?.[attempts - 1];
+    return scheduled ?? computeBackoffMs(attempts, this.random, this.config);
   }
 
   private async settle(job: Job, outcome: Outcome): Promise<void> {
@@ -250,7 +272,7 @@ export class Worker {
     }
     const attempts = job.attempts + 1;
     const exhausted = outcome.kind === 'fatal' || attempts >= job.maxAttempts;
-    const backoffMs = computeBackoffMs(attempts, this.random, this.config);
+    const backoffMs = this.retryDelayMs(job, attempts);
     await this.db
       .update(jobs)
       .set({

@@ -3,6 +3,7 @@ import type { Database } from '../../database/client.js';
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { AuditService } from '../audit/index.js';
 import type {
   AssignableRole,
@@ -18,6 +19,7 @@ export interface MembersServiceDeps {
   db: Database;
   clock: Clock;
   audit: AuditService;
+  realtime?: RealtimeHub;
 }
 
 const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
@@ -40,7 +42,12 @@ const assertCanManage = (actor: MemberActor, target: MemberRecord): void => {
   }
 };
 
-export const createMembersService = ({ db, clock, audit }: MembersServiceDeps) => {
+export const createMembersService = ({
+  db,
+  clock,
+  audit,
+  realtime = noopRealtimeHub,
+}: MembersServiceDeps) => {
   const list = async (organizationId: string): Promise<MemberListResponse> => ({
     items: (await listMembers(db, organizationId)).map(toResponse),
   });
@@ -70,8 +77,8 @@ export const createMembersService = ({ db, clock, audit }: MembersServiceDeps) =
       return toResponse({ ...target, role });
     });
 
-  const remove = async (actor: MemberActor, memberId: string): Promise<void> =>
-    db.transaction(async (tx) => {
+  const remove = async (actor: MemberActor, memberId: string): Promise<void> => {
+    const removedUserId = await db.transaction(async (tx) => {
       const target = await findMember(tx, actor.organizationId, memberId);
       if (!target) throw notFound();
       assertCanManage(actor, target);
@@ -85,7 +92,10 @@ export const createMembersService = ({ db, clock, audit }: MembersServiceDeps) =
         metadata: { userId: target.userId, role: target.role },
         ...(actor.ip ? { ip: actor.ip } : {}),
       });
+      return target.userId;
     });
+    realtime.detachMember(removedUserId, actor.organizationId);
+  };
 
   const leave = async (actor: MemberActor): Promise<void> => {
     if (actor.role === 'owner') throw ownerRequired();
@@ -101,6 +111,7 @@ export const createMembersService = ({ db, clock, audit }: MembersServiceDeps) =
         ...(actor.ip ? { ip: actor.ip } : {}),
       });
     });
+    realtime.detachMember(actor.userId, actor.organizationId);
   };
 
   return { list, changeRole, remove, leave };

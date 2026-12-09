@@ -2,6 +2,8 @@ import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from '../lib/zod.js';
 import { registerAuditOpenApi } from '../modules/audit/index.js';
 import { registerAuthOpenApi } from '../modules/auth/index.js';
+import { registerDocumentsOpenApi } from '../modules/documents/index.js';
+import { registerFaqOpenApi } from '../modules/faq/index.js';
 import { HealthResponseSchema } from '../modules/health/index.js';
 import { registerInvitesOpenApi } from '../modules/invites/index.js';
 import { registerMembersOpenApi } from '../modules/members/index.js';
@@ -21,11 +23,11 @@ export const createRegistry = (): OpenAPIRegistry => {
   registry.registerPath({
     method: 'get',
     path: '/health',
-    summary: 'Service and database health',
+    summary: 'Service, database and storage health',
     tags: ['health'],
     responses: {
       200: {
-        description: 'The service and the database are up.',
+        description: 'The database is up. The status is degraded when the storage is down.',
         content: { 'application/json': { schema: healthResponse } },
       },
       503: {
@@ -40,6 +42,8 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerAuditOpenApi(registry);
   registerMembersOpenApi(registry);
   registerInvitesOpenApi(registry);
+  registerDocumentsOpenApi(registry);
+  registerFaqOpenApi(registry);
 
   return registry;
 };

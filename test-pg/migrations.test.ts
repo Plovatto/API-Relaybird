@@ -78,4 +78,21 @@ describe('database migrations on real Postgres', () => {
     expect(tables.rows).toEqual([{ found: null }]);
     expect(first.schemaName).not.toBe(second.schemaName);
   });
+
+  it('RF-DOC-06 creates the HNSW and GIN indexes on chunks', async () => {
+    const { db, migrate } = await openDb();
+    await migrate();
+
+    const indexes = await db.execute(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'chunks' AND schemaname = current_schema()`,
+    );
+
+    const definitions = indexes.rows.map((row) => String(row['indexdef']));
+    expect(
+      definitions.some((definition) => /USING hnsw .*vector_cosine_ops/.test(definition)),
+    ).toBe(true);
+    expect(definitions.some((definition) => /USING gin \(search_tsv\)/.test(definition))).toBe(
+      true,
+    );
+  });
 });

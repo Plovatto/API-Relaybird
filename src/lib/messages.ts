@@ -1,6 +1,18 @@
 import type { LocalizedMessage } from './app-error.js';
 
 export const messages = {
+  AI_UNAVAILABLE: {
+    pt: 'O recurso de IA não está disponível no momento.',
+    en: 'The AI feature is not available right now.',
+  },
+  DOCUMENT_TOO_LARGE: {
+    pt: 'O arquivo excede o tamanho máximo permitido para o tipo.',
+    en: 'The file exceeds the maximum size allowed for its type.',
+  },
+  FILE_TYPE_NOT_ALLOWED: {
+    pt: 'Tipo de arquivo não permitido. Envie PDF, DOCX, TXT ou MD.',
+    en: 'File type not allowed. Upload a PDF, DOCX, TXT or MD file.',
+  },
   FORBIDDEN: {
     pt: 'Você não tem permissão para fazer isso.',
     en: 'You do not have permission to do this.',
@@ -24,6 +36,10 @@ export const messages = {
   PAYLOAD_TOO_LARGE: {
     pt: 'O corpo da requisição excede o tamanho máximo permitido.',
     en: 'The request body exceeds the maximum allowed size.',
+  },
+  PLAN_LIMIT_REACHED: {
+    pt: 'O limite do seu plano foi atingido. Libere espaço ou mude de plano.',
+    en: 'Your plan limit has been reached. Free up room or change plan.',
   },
   RATE_LIMITED: {
     pt: 'Muitas requisições. Tente novamente em instantes.',

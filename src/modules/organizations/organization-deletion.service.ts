@@ -3,6 +3,7 @@ import { enqueue } from '../../jobs/index.js';
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import { findUserById } from '../auth/auth.repository.js';
 import type { LoginAttempts } from '../auth/login-attempts.service.js';
 import { ORGANIZATION_PURGE_JOB } from './organization-deletion.job.js';
@@ -13,12 +14,14 @@ export interface OrganizationDeletionServiceDeps {
   db: Database;
   clock: Clock;
   loginAttempts: LoginAttempts;
+  realtime?: RealtimeHub;
 }
 
 export const createOrganizationDeletionService = ({
   db,
   clock,
   loginAttempts,
+  realtime = noopRealtimeHub,
 }: OrganizationDeletionServiceDeps) => {
   const deleteOrganization = async (
     membership: OrganizationMembership,
@@ -46,6 +49,7 @@ export const createOrganizationDeletionService = ({
         payload: { organizationId: organization.id },
       });
     });
+    realtime.closeOrganization(organization.id);
   };
 
   return { deleteOrganization };

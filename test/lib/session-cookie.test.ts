@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   clearSessionCookie,
   readSessionToken,
+  readSessionTokenFromHeader,
   setSessionCookie,
   shouldUseSecureCookie,
 } from '../../src/lib/session-cookie.js';
@@ -21,6 +22,12 @@ describe('session cookie', () => {
     expect(readSessionToken(requestWithCookie(undefined))).toBeUndefined();
     expect(readSessionToken(requestWithCookie('rb_session='))).toBeUndefined();
     expect(readSessionToken(requestWithCookie('rb_session_other=abc'))).toBeUndefined();
+  });
+
+  it('SEG-04 reads the token from a raw Cookie header', () => {
+    expect(readSessionTokenFromHeader('a=1; rb_session=tok')).toBe('tok');
+    expect(readSessionTokenFromHeader(undefined)).toBeUndefined();
+    expect(readSessionTokenFromHeader('')).toBeUndefined();
   });
 
   it('SEG-04 sets HttpOnly SameSite=Strict Path=/ for 30 days without a Domain', () => {

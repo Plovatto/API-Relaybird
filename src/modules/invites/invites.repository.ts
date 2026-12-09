@@ -13,14 +13,6 @@ import { scoped } from '../../database/scoped.js';
 const pendingAt = (now: Date) =>
   and(isNull(invites.acceptedAt), isNull(invites.revokedAt), gt(invites.expiresAt, now));
 
-export const lockOrganization = async (db: Database, organizationId: string): Promise<void> => {
-  await db
-    .select({ id: organizations.id })
-    .from(organizations)
-    .where(eq(organizations.id, organizationId))
-    .for('update');
-};
-
 export const countPendingInvites = async (
   db: Database,
   organizationId: string,

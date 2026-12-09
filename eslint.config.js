@@ -11,7 +11,9 @@ export default tseslint.config(
     languageOptions: {
       globals: globals.node,
       parserOptions: {
-        projectService: { allowDefaultProject: ['eslint.config.js'] },
+        projectService: {
+          allowDefaultProject: ['eslint.config.js', 'test/fixtures/workers/*.mjs'],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -26,7 +28,15 @@ export default tseslint.config(
           patterns: [
             {
               regex: '(^|/)database/schema(/[^/]+)?$',
-              importNames: ['memberships', 'invites', 'auditEvents'],
+              importNames: [
+                'memberships',
+                'invites',
+                'auditEvents',
+                'documents',
+                'faqEntries',
+                'chunks',
+                'kbVersions',
+              ],
               message:
                 'Business tables are queried only inside src/database and *.repository.ts, through scoped(db, organizationId).',
             },

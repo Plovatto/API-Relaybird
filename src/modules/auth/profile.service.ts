@@ -10,7 +10,6 @@ import { findUserById } from './auth.repository.js';
 import type { LoginAttempts } from './login-attempts.service.js';
 import type { ChangePasswordBody, ProfileResponse, UpdateProfileBody } from './profile.model.js';
 import { updateUserPasswordHash, updateUserProfile } from './profile.repository.js';
-import { revokeAllUserSessions } from './session.repository.js';
 import type { SessionService } from './session.service.js';
 import { toUserProfile } from './auth.service.js';
 
@@ -57,14 +56,14 @@ export const createProfileService = ({
       throw new AppError(400, 'PASSWORD_TOO_COMMON', authMessages.PASSWORD_TOO_COMMON);
     }
     const passwordHash = await passwordHasher.hash(input.newPassword);
-    return db.transaction(async (tx) => {
-      const now = clock();
-      const user = await updateUserPasswordHash(tx, userId, passwordHash, now);
+    const result = await db.transaction(async (tx) => {
+      const user = await updateUserPasswordHash(tx, userId, passwordHash, clock());
       if (!user) throw unauthenticated();
-      await revokeAllUserSessions(tx, userId, now);
-      const sessionToken = await sessions.create(userId, client, tx);
-      return { sessionToken, body: { user: toUserProfile(user) } };
+      const revokedSessionIds = await sessions.revokeAll(userId, tx);
+      const { token: sessionToken } = await sessions.create(userId, client, tx);
+      return { sessionToken, revokedSessionIds, body: { user: toUserProfile(user) } };
     });
+    return { sessionToken: result.sessionToken, body: result.body };
   };
 
   return { updateProfile, changePassword };

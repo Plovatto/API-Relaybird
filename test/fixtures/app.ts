@@ -1,12 +1,10 @@
 import type { Express } from 'express';
 import { afterAll, beforeAll } from 'vitest';
-import { createApp, type AppDeps } from '../../src/app.js';
-import { parseEnv } from '../../src/config/env.js';
-import { createLogger } from '../../src/config/logger.js';
-import { FakeLlmProvider } from '../../src/llm/fake-provider.js';
-import { createFastPasswordHasher } from '../helpers/fast-password-hasher.js';
+import type { AppDeps } from '../../src/app.js';
+import { buildAppOn } from '../helpers/build-app.js';
 import { createTestDb, PGLITE_TIMEOUT_MS } from '../helpers/test-db.js';
-import { validEnvSource } from './env.js';
+
+export { webOrigin } from '../helpers/build-app.js';
 
 let shared: Awaited<ReturnType<typeof createTestDb>> | undefined;
 
@@ -29,14 +27,4 @@ export const sharedDb = () => {
 export const buildTestApp = (
   overrides: Partial<Omit<AppDeps, 'env'>> = {},
   envOverrides: Record<string, string> = {},
-): Express =>
-  createApp({
-    env: parseEnv({ ...validEnvSource(), ...envOverrides }),
-    logger: createLogger({ level: 'silent' }),
-    db: sharedDb(),
-    llm: new FakeLlmProvider(),
-    passwordHasher: createFastPasswordHasher(),
-    ...overrides,
-  });
-
-export const webOrigin = validEnvSource().WEB_ORIGIN as string;
+): Express => buildAppOn(sharedDb(), overrides, envOverrides);

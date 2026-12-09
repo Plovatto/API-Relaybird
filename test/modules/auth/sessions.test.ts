@@ -43,7 +43,7 @@ const addSession = async (
   client: { userAgent?: string; ip?: string } = {},
   clock: () => Date = () => new Date(),
 ) => {
-  const token = await createSessionService({ db: sharedDb(), clock }).create(userId, client);
+  const { token } = await createSessionService({ db: sharedDb(), clock }).create(userId, client);
   return { token, cookie: `rb_session=${token}` };
 };
 

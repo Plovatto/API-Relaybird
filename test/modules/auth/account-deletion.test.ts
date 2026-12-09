@@ -9,7 +9,13 @@ import {
   users,
 } from '../../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
-import { postSignup, signUp, TEST_PASSWORD, validSignupBody } from '../../helpers/auth.js';
+import {
+  postSignup,
+  releaseOwnedOrganization,
+  signUp,
+  TEST_PASSWORD,
+  validSignupBody,
+} from '../../helpers/auth.js';
 import { buildMembership, buildOrganization } from '../../helpers/identity-rows.js';
 import { only } from '../../helpers/rows.js';
 
@@ -19,13 +25,7 @@ const deleteAccount = (app: ReturnType<typeof buildTestApp>, cookie: string, pas
 const signUpWithoutOwnedOrganization = async (app: ReturnType<typeof buildTestApp>) => {
   const account = await signUp(app);
   const db = sharedDb();
-  const own = only(
-    await db.select().from(memberships).where(eq(memberships.userId, account.body.user.id)),
-  );
-  await db
-    .update(organizations)
-    .set({ deletedAt: new Date() })
-    .where(eq(organizations.id, own.organizationId));
+  await releaseOwnedOrganization(account);
   const other = buildOrganization();
   await db.insert(organizations).values(other);
   await db.insert(memberships).values(buildMembership(other.id, account.body.user.id, 'agent'));

@@ -6,6 +6,7 @@ import type { Clock } from '../../lib/clock.js';
 import type { PasswordHasher } from '../../lib/password.js';
 import { shouldUseSecureCookie } from '../../lib/session-cookie.js';
 import { createRecoveryCodeHasher } from '../../lib/tokens.js';
+import type { RealtimeHub } from '../../sockets/realtime-hub.js';
 import { createAuthMiddleware, type AuthMiddleware } from '../../middleware/authenticate.js';
 import type { AuditService } from '../audit/index.js';
 import { createAccountDeletionService } from './account-deletion.service.js';
@@ -23,6 +24,7 @@ export interface AuthModuleDeps {
   passwordHasher: PasswordHasher;
   userRateLimit: RateLimitConfig;
   audit: AuditService;
+  realtime?: RealtimeHub;
 }
 
 export interface AuthModule extends AuthMiddleware {
@@ -37,8 +39,9 @@ export const createAuthModule = ({
   passwordHasher,
   userRateLimit,
   audit,
+  realtime,
 }: AuthModuleDeps): AuthModule => {
-  const sessions = createSessionService({ db, clock });
+  const sessions = createSessionService({ db, clock, ...(realtime ? { realtime } : {}) });
   const loginAttempts = createLoginAttempts({ db, clock, passwordHasher });
   const recoveryCodeHasher = createRecoveryCodeHasher(env.ENCRYPTION_KEY);
   const service = createAuthService({
@@ -48,6 +51,7 @@ export const createAuthModule = ({
     sessions,
     loginAttempts,
     audit,
+    ...(realtime ? { realtime } : {}),
   });
   const recovery = createRecoveryService({
     db,
@@ -56,8 +60,14 @@ export const createAuthModule = ({
     recoveryCodeHasher,
     sessions,
     loginAttempts,
+    ...(realtime ? { realtime } : {}),
   });
-  const accountDeletion = createAccountDeletionService({ db, clock, loginAttempts });
+  const accountDeletion = createAccountDeletionService({
+    db,
+    clock,
+    loginAttempts,
+    ...(realtime ? { realtime } : {}),
+  });
   const profile = createProfileService({ db, clock, passwordHasher, sessions, loginAttempts });
   const middleware = createAuthMiddleware(sessions, userRateLimit);
   const router = createAuthRouter({

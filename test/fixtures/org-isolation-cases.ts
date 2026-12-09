@@ -5,6 +5,8 @@ import type { CallSpec } from '../helpers/org-routes.js';
 export interface ResourceIds {
   memberId: string;
   inviteId: string;
+  documentId: string;
+  faqEntryId: string;
 }
 
 export interface OrgIsolationCase {
@@ -62,6 +64,62 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
   'DELETE /api/orgs/{orgId}/invites/{id}': guarded(
     'members:write',
     ({ inviteId }) => ({ params: { id: inviteId } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/documents': guarded('documents:read'),
+  'POST /api/orgs/{orgId}/documents': guarded('documents:write', () => ({ params: {}, body: {} })),
+  'POST /api/orgs/{orgId}/documents/faq-csv': guarded('documents:write', () => ({
+    params: {},
+    body: {},
+  })),
+  'POST /api/orgs/{orgId}/documents/url': guarded('documents:write', () => ({
+    params: {},
+    body: {},
+  })),
+  'GET /api/orgs/{orgId}/documents/usage': guarded('documents:read'),
+  'GET /api/orgs/{orgId}/documents/{id}': guarded(
+    'documents:read',
+    ({ documentId }) => ({ params: { id: documentId } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/documents/{id}/chunks': guarded(
+    'documents:read',
+    ({ documentId }) => ({ params: { id: documentId } }),
+    true,
+  ),
+  'PATCH /api/orgs/{orgId}/documents/{id}': guarded(
+    'documents:write',
+    ({ documentId }) => ({ params: { id: documentId }, body: { title: 'Renamed document' } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/faq': guarded('documents:read'),
+  'POST /api/orgs/{orgId}/faq': guarded('documents:write', () => ({
+    params: {},
+    body: { question: 'How long is delivery?', answer: 'Three business days.' },
+  })),
+  'PATCH /api/orgs/{orgId}/faq/{id}': guarded(
+    'documents:write',
+    ({ faqEntryId }) => ({ params: { id: faqEntryId }, body: { answer: 'Two business days.' } }),
+    true,
+  ),
+  'DELETE /api/orgs/{orgId}/faq/{id}': guarded(
+    'documents:write',
+    ({ faqEntryId }) => ({ params: { id: faqEntryId } }),
+    true,
+  ),
+  'DELETE /api/orgs/{orgId}/documents/{id}': guarded(
+    'documents:write',
+    ({ documentId }) => ({ params: { id: documentId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/documents/{id}/reprocess': guarded(
+    'documents:write',
+    ({ documentId }) => ({ params: { id: documentId } }),
+    true,
+  ),
+  'PUT /api/orgs/{orgId}/documents/{id}/file': guarded(
+    'documents:write',
+    ({ documentId }) => ({ params: { id: documentId }, body: {} }),
     true,
   ),
 };

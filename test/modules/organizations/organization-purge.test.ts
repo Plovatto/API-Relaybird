@@ -9,17 +9,15 @@ import {
   createOrganizationPurgeHandler,
   ORGANIZATION_PURGE_JOB,
 } from '../../../src/modules/organizations/index.js';
+import { documentKey, MemoryStorage } from '../../../src/storage/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp, TEST_PASSWORD } from '../../helpers/auth.js';
 import { buildMembership, buildOrganization } from '../../helpers/identity-rows.js';
+import { buildJobContext } from '../../helpers/job-context.js';
 import { only } from '../../helpers/rows.js';
 
-const purgeContext = (organizationId: string) => ({
-  id: uuidv7(),
-  type: ORGANIZATION_PURGE_JOB,
-  payload: { organizationId },
-  attempt: 0,
-});
+const purgeContext = (organizationId: string) =>
+  buildJobContext(ORGANIZATION_PURGE_JOB, { organizationId });
 
 const deletedOrganizationWithMember = async () => {
   const db = sharedDb();
@@ -37,7 +35,7 @@ describe('organization.purge job', () => {
     const db = sharedDb();
     const organizationId = await deletedOrganizationWithMember();
 
-    await createOrganizationPurgeHandler(db)(purgeContext(organizationId));
+    await createOrganizationPurgeHandler(db, new MemoryStorage())(purgeContext(organizationId));
 
     expect(
       await db.select().from(organizations).where(eq(organizations.id, organizationId)),
@@ -50,7 +48,7 @@ describe('organization.purge job', () => {
   it('RF-ORG-10 is idempotent when run twice', async () => {
     const db = sharedDb();
     const organizationId = await deletedOrganizationWithMember();
-    const handler = createOrganizationPurgeHandler(db);
+    const handler = createOrganizationPurgeHandler(db, new MemoryStorage());
 
     await handler(purgeContext(organizationId));
     await handler(purgeContext(organizationId));
@@ -60,12 +58,39 @@ describe('organization.purge job', () => {
     ).toEqual([]);
   });
 
+  it('RF-ORG-10 purge deletes every stored object of the organization and none of another', async () => {
+    const db = sharedDb();
+    const organizationId = await deletedOrganizationWithMember();
+    const otherKey = documentKey(uuidv7(), uuidv7());
+    const storage = new MemoryStorage();
+    await storage.put(documentKey(organizationId, uuidv7()), Buffer.from('a'));
+    await storage.put(documentKey(organizationId, uuidv7()), Buffer.from('b'));
+    await storage.put(otherKey, Buffer.from('c'));
+
+    await createOrganizationPurgeHandler(db, storage)(purgeContext(organizationId));
+
+    expect(storage.keys()).toEqual([otherKey]);
+  });
+
+  it('RF-ORG-10 purge keeps the stored objects of an organization that is not deleted', async () => {
+    const db = sharedDb();
+    const organization = buildOrganization();
+    await db.insert(organizations).values(organization);
+    const storage = new MemoryStorage();
+    const key = documentKey(organization.id, uuidv7());
+    await storage.put(key, Buffer.from('a'));
+
+    await createOrganizationPurgeHandler(db, storage)(purgeContext(organization.id));
+
+    expect(storage.keys()).toEqual([key]);
+  });
+
   it('RF-ORG-10 never purges an organization that is not marked as deleted', async () => {
     const db = sharedDb();
     const organization = buildOrganization();
     await db.insert(organizations).values(organization);
 
-    await createOrganizationPurgeHandler(db)(purgeContext(organization.id));
+    await createOrganizationPurgeHandler(db, new MemoryStorage())(purgeContext(organization.id));
 
     expect(
       await db.select().from(organizations).where(eq(organizations.id, organization.id)),
@@ -92,7 +117,7 @@ describe('organization.purge job', () => {
       db,
       registry: new HandlerRegistry().register(
         ORGANIZATION_PURGE_JOB,
-        createOrganizationPurgeHandler(db),
+        createOrganizationPurgeHandler(db, new MemoryStorage()),
       ),
       logger: createLogger({ level: 'silent' }),
     });

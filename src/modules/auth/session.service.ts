@@ -11,6 +11,7 @@ import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { approximateIp } from '../../lib/ip.js';
 import { messages } from '../../lib/messages.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import { generateSessionToken, hashToken } from '../../lib/tokens.js';
 import type { AuthContext, ClientContext } from './auth.model.js';
 import {
@@ -33,26 +34,33 @@ export interface SessionSummary {
   current: boolean;
 }
 
+export interface CreatedSession {
+  token: string;
+  evictedSessionIds: string[];
+}
+
 export interface SessionServiceDeps {
   db: Database;
   clock: Clock;
+  realtime?: RealtimeHub;
 }
 
-export const createSessionService = ({ db, clock }: SessionServiceDeps) => {
+export const createSessionService = ({
+  db,
+  clock,
+  realtime = noopRealtimeHub,
+}: SessionServiceDeps) => {
   const create = async (
     userId: string,
     client: ClientContext,
     executor: Database = db,
-  ): Promise<string> => {
+  ): Promise<CreatedSession> => {
     const now = clock();
     const active = await listActiveSessionsByRecency(executor, userId, now);
     const excess = active.length - (MAX_ACTIVE_SESSIONS - 1);
-    if (excess > 0) {
-      await revokeSessions(
-        executor,
-        active.slice(0, excess).map((session) => session.id),
-        now,
-      );
+    const evictedSessionIds = active.slice(0, Math.max(excess, 0)).map((session) => session.id);
+    if (evictedSessionIds.length > 0) {
+      await revokeSessions(executor, evictedSessionIds, now);
     }
     const token = generateSessionToken();
     await insertSession(executor, {
@@ -65,7 +73,7 @@ export const createSessionService = ({ db, clock }: SessionServiceDeps) => {
       lastUsedAt: now,
       expiresAt: new Date(now.getTime() + SESSION_ABSOLUTE_TTL_MS),
     });
-    return token;
+    return { token, evictedSessionIds };
   };
 
   const resolve = async (token: string): Promise<AuthContext | undefined> => {
@@ -100,15 +108,17 @@ export const createSessionService = ({ db, clock }: SessionServiceDeps) => {
   const revoke = async (userId: string, sessionId: string): Promise<void> => {
     const revoked = await revokeUserSession(db, userId, sessionId, clock());
     if (!revoked) throw new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
+    realtime.disconnectSessions([sessionId]);
   };
 
   const revokeOthers = async (userId: string, currentSessionId: string): Promise<void> => {
-    await revokeOtherUserSessions(db, userId, currentSessionId, clock());
+    realtime.disconnectSessions(
+      await revokeOtherUserSessions(db, userId, currentSessionId, clock()),
+    );
   };
 
-  const revokeAll = async (userId: string, executor: Database = db): Promise<void> => {
-    await revokeAllUserSessions(executor, userId, clock());
-  };
+  const revokeAll = async (userId: string, executor: Database = db): Promise<string[]> =>
+    revokeAllUserSessions(executor, userId, clock());
 
   return { create, resolve, listActive, revoke, revokeOthers, revokeAll };
 };

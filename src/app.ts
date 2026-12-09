@@ -12,10 +12,15 @@ import type { Env } from './config/env.js';
 import type { Database } from './database/client.js';
 import type { LlmProvider } from './llm/types.js';
 import { systemClock, type Clock } from './lib/clock.js';
+import type { ObjectStorage } from './storage/index.js';
 import type { PasswordHasher } from './lib/password.js';
+import type { HostResolver } from './lib/ssrf-guard.js';
 import { createDocsRouter } from './openapi/index.js';
+import type { RealtimeHub } from './sockets/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import { createDocumentsModule } from './modules/documents/index.js';
+import { createFaqModule } from './modules/faq/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
 import { createMembersModule } from './modules/members/index.js';
@@ -31,22 +36,28 @@ export interface AppDeps {
   logger: Logger;
   db: Database;
   llm: LlmProvider;
+  storage: ObjectStorage;
   passwordHasher: PasswordHasher;
   clock?: Clock;
+  realtime?: RealtimeHub;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;
+  urlResolver?: HostResolver;
 }
 
 export const createApp = ({
   env,
   logger,
   db,
+  storage,
   passwordHasher,
   clock = systemClock,
+  realtime,
   rateLimit = GLOBAL_RATE_LIMIT,
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
+  urlResolver,
 }: AppDeps): Express => {
   const app = express();
   app.disable('x-powered-by');
@@ -54,13 +65,21 @@ export const createApp = ({
   app.use(createHttpLogger(logger));
   app.use(securityHeaders());
   app.use(corsPolicy(env.WEB_ORIGIN));
-  app.use(createHealthRouter(db));
+  app.use(createHealthRouter(db, storage));
   app.use(globalRateLimit(rateLimit));
   app.use(createDocsRouter());
   app.use(originCheck(env.WEB_ORIGIN));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   const audit = createAuditService({ clock });
-  const auth = createAuthModule({ env, db, clock, passwordHasher, userRateLimit, audit });
+  const auth = createAuthModule({
+    env,
+    db,
+    clock,
+    passwordHasher,
+    userRateLimit,
+    audit,
+    ...(realtime ? { realtime } : {}),
+  });
   app.use(auth.router);
   app.use(
     createOrganizationsModule({
@@ -69,10 +88,23 @@ export const createApp = ({
       loginAttempts: auth.loginAttempts,
       audit,
       requireSession: auth.requireSession,
+      ...(realtime ? { realtime } : {}),
     }).router,
   );
   app.use(createAuditModule({ db, service: audit }).router);
-  app.use(createMembersModule({ db, clock, audit }).router);
+  app.use(createMembersModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
+  app.use(
+    createDocumentsModule({
+      db,
+      clock,
+      storage,
+      audit,
+      logger,
+      ...(urlResolver ? { urlResolver } : {}),
+      ...(realtime ? { realtime } : {}),
+    }).router,
+  );
+  app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   app.use(
     createInvitesModule({
       db,

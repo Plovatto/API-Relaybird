@@ -28,6 +28,7 @@ import {
   listUnusedRecoveryCodes,
   updatePasswordHash,
 } from './recovery.repository.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { SessionService } from './session.service.js';
 
 export interface RecoveryServiceDeps {
@@ -37,6 +38,7 @@ export interface RecoveryServiceDeps {
   recoveryCodeHasher: RecoveryCodeHasher;
   sessions: SessionService;
   loginAttempts: LoginAttempts;
+  realtime?: RealtimeHub;
 }
 
 export interface RecoverResult {
@@ -51,6 +53,7 @@ export const createRecoveryService = ({
   recoveryCodeHasher,
   sessions,
   loginAttempts,
+  realtime = noopRealtimeHub,
 }: RecoveryServiceDeps) => {
   const rejectRecovery = async (source: { email: string; ip?: string | undefined }) => {
     await loginAttempts.recordFailure(source, 'recovery');
@@ -79,12 +82,13 @@ export const createRecoveryService = ({
       const consumed = await consumeRecoveryCode(tx, matched.id, clock());
       if (!consumed) return undefined;
       await updatePasswordHash(tx, user.id, passwordHash, clock());
-      await sessions.revokeAll(user.id, tx);
-      const sessionToken = await sessions.create(user.id, context, tx);
+      const revokedSessionIds = await sessions.revokeAll(user.id, tx);
+      const { token: sessionToken } = await sessions.create(user.id, context, tx);
       const remainingCodes = await countUnusedRecoveryCodes(tx, user.id);
-      return { sessionToken, remainingCodes };
+      return { sessionToken, remainingCodes, revokedSessionIds };
     });
     if (!result) return rejectRecovery(source);
+    realtime.disconnectSessions(result.revokedSessionIds);
 
     return {
       sessionToken: result.sessionToken,

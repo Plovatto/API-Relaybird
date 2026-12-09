@@ -28,17 +28,22 @@ const restrictedImportMessages = async (filePath: string, code: string): Promise
 const serviceFile = 'src/modules/organizations/example.service.ts';
 
 describe('business table import rule', { timeout: 30_000 }, () => {
-  it.each(['memberships', 'invites', 'auditEvents'])(
-    'SEG-01 blocks importing %s in a service file',
-    async (table) => {
-      const found = await restrictedImportMessages(
-        serviceFile,
-        `import { ${table} } from '../../database/schema/index.js';`,
-      );
+  it.each([
+    'memberships',
+    'invites',
+    'auditEvents',
+    'documents',
+    'faqEntries',
+    'chunks',
+    'kbVersions',
+  ])('SEG-01 blocks importing %s in a service file', async (table) => {
+    const found = await restrictedImportMessages(
+      serviceFile,
+      `import { ${table} } from '../../database/schema/index.js';`,
+    );
 
-      expect(found).toHaveLength(1);
-    },
-  );
+    expect(found).toHaveLength(1);
+  });
 
   it('SEG-01 blocks importing a business table from its own schema file', async () => {
     const found = await restrictedImportMessages(

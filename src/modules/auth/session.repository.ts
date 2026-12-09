@@ -50,22 +50,26 @@ export const revokeOtherUserSessions = async (
   userId: string,
   keepId: string,
   now: Date,
-): Promise<void> => {
-  await db
+): Promise<string[]> => {
+  const revoked = await db
     .update(sessions)
     .set({ revokedAt: now })
-    .where(and(eq(sessions.userId, userId), ne(sessions.id, keepId), isNull(sessions.revokedAt)));
+    .where(and(eq(sessions.userId, userId), ne(sessions.id, keepId), isNull(sessions.revokedAt)))
+    .returning({ id: sessions.id });
+  return revoked.map((row) => row.id);
 };
 
 export const revokeAllUserSessions = async (
   db: Database,
   userId: string,
   now: Date,
-): Promise<void> => {
-  await db
+): Promise<string[]> => {
+  const revoked = await db
     .update(sessions)
     .set({ revokedAt: now })
-    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)))
+    .returning({ id: sessions.id });
+  return revoked.map((row) => row.id);
 };
 
 export const findSessionByTokenHash = async (db: Database, tokenHash: string) => {

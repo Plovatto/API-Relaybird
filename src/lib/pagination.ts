@@ -25,8 +25,35 @@ export const decodeCursor = (value: string): PageCursor | undefined => {
   return { createdAt: date, id };
 };
 
+export const encodePositionCursor = (position: number): string =>
+  Buffer.from(String(position), 'utf8').toString('base64url');
+
+export const decodePositionCursor = (value: string): number | undefined => {
+  const text = Buffer.from(value, 'base64url').toString('utf8');
+  const position = Number(text);
+  return Number.isSafeInteger(position) && position >= 0 && String(position) === text
+    ? position
+    : undefined;
+};
+
+const pageLimitSchema = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(MAX_PAGE_SIZE)
+  .default(DEFAULT_PAGE_SIZE);
+
+export const PositionPageQuerySchema = z.object({
+  limit: pageLimitSchema,
+  cursor: z
+    .string()
+    .max(200)
+    .refine((value) => decodePositionCursor(value) !== undefined, 'invalid cursor')
+    .optional(),
+});
+
 export const PageQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+  limit: pageLimitSchema,
   cursor: z
     .string()
     .max(200)

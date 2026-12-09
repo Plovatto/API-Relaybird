@@ -13,6 +13,9 @@ export const AUDIT_EVENT_TYPES = [
   'member.removed',
   'member.left',
   'org.ownership_transferred',
+  'document.created',
+  'document.replaced',
+  'document.deleted',
 ] as const;
 
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
