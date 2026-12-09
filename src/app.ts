@@ -101,9 +101,10 @@ export const createApp = ({
       audit,
       logger,
       ...(urlResolver ? { urlResolver } : {}),
+      ...(realtime ? { realtime } : {}),
     }).router,
   );
-  app.use(createFaqModule({ db, clock, audit }).router);
+  app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   app.use(
     createInvitesModule({
       db,

@@ -9,32 +9,19 @@ import {
   createDocumentIngestionHandler,
   type DocumentIngestionDeps,
 } from '../../src/modules/documents/index.js';
-import { DocumentStatusPayloadSchema } from '../../src/sockets/contracts.js';
-import { noopRealtimeHub, type RealtimeHub } from '../../src/sockets/index.js';
 import { MemoryStorage } from '../../src/storage/index.js';
 import { sharedDb } from '../fixtures/app.js';
 import { buildJobContext } from './job-context.js';
+import { createRealtimeSpy } from './realtime-spy.js';
 import { only } from './rows.js';
 
 const NOON = new Date('2030-06-01T12:00:00Z');
-
-export interface PublishedEvent {
-  organizationId: string;
-  event: string;
-  payload: unknown;
-}
 
 export const setupIngestion = (
   overrides: Partial<Omit<DocumentIngestionDeps, 'storage'>> = {},
   storage = new MemoryStorage(),
 ) => {
-  const events: PublishedEvent[] = [];
-  const realtime: RealtimeHub = {
-    ...noopRealtimeHub,
-    publishToOrganization: (organizationId, event, payload) => {
-      events.push({ organizationId, event, payload });
-    },
-  };
+  const { events, realtime } = createRealtimeSpy();
   const deps: DocumentIngestionDeps = {
     db: sharedDb(),
     storage,
@@ -50,9 +37,6 @@ export const setupIngestion = (
   };
   return { storage, events, handler: createDocumentIngestionHandler(deps) };
 };
-
-export const statusesOf = (events: readonly PublishedEvent[]) =>
-  events.map((entry) => DocumentStatusPayloadSchema.parse(entry.payload));
 
 export const ingestContext = (
   documentId: string,

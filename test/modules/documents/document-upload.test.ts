@@ -26,6 +26,7 @@ import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp } from '../../helpers/auth.js';
 import { buildMembership } from '../../helpers/identity-rows.js';
 import { buildDocument } from '../../helpers/knowledge-rows.js';
+import { createRealtimeSpy, queuedEvent } from '../../helpers/realtime-spy.js';
 import { only } from '../../helpers/rows.js';
 import {
   docxFixture,
@@ -69,6 +70,7 @@ class FailingStorage extends MemoryStorage {
 
 let app: TestApp;
 let storage: MemoryStorage;
+let spy: ReturnType<typeof createRealtimeSpy>;
 
 const documentsUrl = (orgId: string) => `${ENDPOINT_BASE}/${orgId}/documents`;
 
@@ -123,7 +125,8 @@ const asDocument = (response: request.Response) => response.body as UploadedDocu
 
 beforeEach(() => {
   storage = new MemoryStorage();
-  app = buildTestApp({ storage });
+  spy = createRealtimeSpy();
+  app = buildTestApp({ storage, realtime: spy.realtime });
 });
 
 describe('document upload', () => {
@@ -317,6 +320,7 @@ describe('document upload', () => {
     });
     expect(await documentsOf(owner.organizationId)).toHaveLength(1);
     expect(storage.keys()).toHaveLength(1);
+    expect(spy.publishedTo(owner.organizationId)).toHaveLength(1);
   });
 
   it('RF-DOC-05 the same file in another organization is accepted', async () => {
@@ -330,6 +334,44 @@ describe('document upload', () => {
     expect(inFirst.status).toBe(202);
     expect(inSecond.status).toBe(202);
     expect(asDocument(inSecond).id).not.toBe(asDocument(inFirst).id);
+  });
+});
+
+describe('document upload realtime status', () => {
+  it('RF-DOC-01 publishes one queued status to the organization room after the upload', async () => {
+    const owner = await createAccount();
+    const other = await createAccount();
+
+    const response = await upload(owner, textFixture());
+
+    expect(response.status).toBe(202);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([
+      queuedEvent(owner.organizationId, asDocument(response).id),
+    ]);
+    expect(spy.publishedTo(other.organizationId)).toEqual([]);
+  });
+
+  it('RF-DOC-01 publishes nothing when the upload is refused', async () => {
+    const owner = await createAccount();
+
+    const response = await upload(owner, {
+      fileName: 'program.pdf',
+      content: Buffer.from([0x4d, 0x5a, 0x00, 0x01, 0x02]),
+    });
+
+    expect(response.status).toBe(400);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([]);
+  });
+
+  it('RF-DOC-01 publishes nothing when the upload fails after the file was stored', async () => {
+    const failing = createRealtimeSpy();
+    app = buildTestApp({ storage: new FailingStorage(), realtime: failing.realtime });
+    const owner = await createAccount();
+
+    const response = await upload(owner, textFixture());
+
+    expect(response.status).toBe(500);
+    expect(failing.events).toEqual([]);
   });
 });
 

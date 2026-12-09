@@ -9,8 +9,10 @@ import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
 import { decodePositionCursor, encodePositionCursor } from '../../lib/pagination.js';
 import { enqueue } from '../../jobs/enqueue.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { AuditService } from '../audit/index.js';
 import { assertWithinPlanLimits, planLimitReached } from '../documents/document-limits.js';
+import { publishDocumentQueued } from '../documents/document-status.js';
 import {
   faqChunkContent,
   toFaqEntryResponse,
@@ -38,6 +40,7 @@ export interface FaqServiceDeps {
   db: Database;
   clock: Clock;
   audit: AuditService;
+  realtime?: RealtimeHub;
 }
 
 export interface FaqActor {
@@ -48,7 +51,12 @@ export interface FaqActor {
 
 const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
 
-export const createFaqService = ({ db, clock, audit }: FaqServiceDeps) => {
+export const createFaqService = ({
+  db,
+  clock,
+  audit,
+  realtime = noopRealtimeHub,
+}: FaqServiceDeps) => {
   const enqueueIngestion = async (
     tx: Database,
     organizationId: string,
@@ -112,8 +120,8 @@ export const createFaqService = ({ db, clock, audit }: FaqServiceDeps) => {
   const create = async (
     actor: FaqActor,
     { question, answer }: CreateFaqEntryBody,
-  ): Promise<FaqEntryResponse> =>
-    db.transaction(async (tx) => {
+  ): Promise<FaqEntryResponse> => {
+    const created = await db.transaction(async (tx) => {
       const { organization } = actor;
       await lockOrganization(tx, organization.id);
       const summary = await summarizeFaqEntries(tx, organization.id);
@@ -132,24 +140,30 @@ export const createFaqService = ({ db, clock, audit }: FaqServiceDeps) => {
         updatedAt: now,
       });
       await enqueueIngestion(tx, organization.id, documentId);
-      return toFaqEntryResponse(entry);
+      return { documentId, entry: toFaqEntryResponse(entry) };
     });
+    publishDocumentQueued(realtime, actor.organization.id, created.documentId);
+    return created.entry;
+  };
 
   const update = async (
     organizationId: string,
     entryId: string,
     changes: UpdateFaqEntryBody,
-  ): Promise<FaqEntryResponse> =>
-    db.transaction(async (tx) => {
+  ): Promise<FaqEntryResponse> => {
+    const updated = await db.transaction(async (tx) => {
       await lockOrganization(tx, organizationId);
       const entry = await updateFaqEntry(tx, organizationId, entryId, changes, clock());
       if (!entry) throw notFound();
       await enqueueIngestion(tx, organizationId, entry.documentId);
-      return toFaqEntryResponse(entry);
+      return { documentId: entry.documentId, entry: toFaqEntryResponse(entry) };
     });
+    publishDocumentQueued(realtime, organizationId, updated.documentId);
+    return updated.entry;
+  };
 
-  const remove = async (organizationId: string, entryId: string): Promise<void> =>
-    db.transaction(async (tx) => {
+  const remove = async (organizationId: string, entryId: string): Promise<void> => {
+    const documentId = await db.transaction(async (tx) => {
       await lockOrganization(tx, organizationId);
       const entry = await findFaqEntry(tx, organizationId, entryId);
       const document = entry ? await findFaqDocument(tx, organizationId) : undefined;
@@ -165,7 +179,10 @@ export const createFaqService = ({ db, clock, audit }: FaqServiceDeps) => {
       await reduceChunkCount(tx, organizationId, document.id, removedChunks);
       await bumpKbVersion(tx, organizationId);
       await enqueueIngestion(tx, organizationId, document.id);
+      return document.id;
     });
+    publishDocumentQueued(realtime, organizationId, documentId);
+  };
 
   return { list, create, update, remove };
 };

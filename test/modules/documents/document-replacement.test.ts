@@ -17,6 +17,7 @@ import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp } from '../../helpers/auth.js';
 import { buildMembership } from '../../helpers/identity-rows.js';
 import { buildChunk, buildDocument } from '../../helpers/knowledge-rows.js';
+import { createRealtimeSpy, queuedEvent } from '../../helpers/realtime-spy.js';
 import { only } from '../../helpers/rows.js';
 import {
   docxFixture,
@@ -36,6 +37,7 @@ interface Account {
 
 let app: TestApp;
 let storage: MemoryStorage;
+let spy: ReturnType<typeof createRealtimeSpy>;
 
 const fileUrl = (orgId: string, documentId: string) =>
   `/api/orgs/${orgId}/documents/${documentId}/file`;
@@ -91,10 +93,33 @@ const ingestJobsOf = async (documentId: string) =>
 
 beforeEach(() => {
   storage = new MemoryStorage();
-  app = buildTestApp({ storage });
+  spy = createRealtimeSpy();
+  app = buildTestApp({ storage, realtime: spy.realtime });
 });
 
 describe('document file replacement', () => {
+  it('RF-DOC-10 replacing the file publishes one queued status to the organization room', async () => {
+    const owner = await createAccount();
+    const document = await insertDocument(owner.organizationId);
+
+    const response = await replace(owner, document.id, pdfFixture('Policy v2.pdf'));
+
+    expect(response.status).toBe(202);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([
+      queuedEvent(owner.organizationId, document.id),
+    ]);
+  });
+
+  it('RF-DOC-10 a refused replacement publishes nothing', async () => {
+    const owner = await createAccount();
+    const document = await insertDocument(owner.organizationId, { sourceType: 'csv' });
+
+    const response = await replace(owner, document.id, pdfFixture());
+
+    expect(response.status).toBe(400);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([]);
+  });
+
   it('RF-DOC-10 replacing the file keeps the old chunks live until the new version is ready', async () => {
     const owner = await createAccount();
     const document = await insertDocument(owner.organizationId, { chunkCount: 1 });

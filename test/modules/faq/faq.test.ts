@@ -17,6 +17,7 @@ import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp } from '../../helpers/auth.js';
 import { buildMembership } from '../../helpers/identity-rows.js';
 import { buildChunk, buildDocument, buildFaqEntry } from '../../helpers/knowledge-rows.js';
+import { createRealtimeSpy, queuedEvent } from '../../helpers/realtime-spy.js';
 
 type TestApp = ReturnType<typeof buildTestApp>;
 
@@ -45,6 +46,7 @@ interface ErrorShape {
 }
 
 let app: TestApp;
+const spy = createRealtimeSpy();
 
 const faqUrl = (orgId: string, suffix = '') => `/api/orgs/${orgId}/faq${suffix}`;
 
@@ -106,7 +108,7 @@ const asItem = (response: request.Response) => response.body as FaqItem;
 const asPage = (response: request.Response) => response.body as FaqPage;
 
 beforeAll(() => {
-  app = buildTestApp();
+  app = buildTestApp({ realtime: spy.realtime });
 });
 
 describe('manual FAQ', () => {
@@ -160,6 +162,38 @@ describe('manual FAQ', () => {
       faqDocuments[0]?.id,
       faqDocuments[0]?.id,
     ]);
+  });
+
+  it('RF-DOC-04 each create, edit and delete publishes one queued status for the faq document', async () => {
+    const owner = await createAccount();
+    const other = await createAccount();
+
+    const created = await create(owner, { question: 'Q1', answer: 'A1' });
+    const documentId = (await faqDocumentsOf(owner.organizationId))[0]?.id ?? '';
+    const expected = queuedEvent(owner.organizationId, documentId);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([expected]);
+
+    await edit(owner, asItem(created).id, { answer: 'A2' });
+    expect(spy.publishedTo(owner.organizationId)).toEqual([expected, expected]);
+
+    await remove(owner, asItem(created).id);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([expected, expected, expected]);
+    expect(spy.publishedTo(other.organizationId)).toEqual([]);
+  });
+
+  it('RF-DOC-04 publishes nothing when a FAQ change is refused', async () => {
+    const owner = await createAccount();
+    const other = await createAccount();
+    const foreign = asItem(await create(other, { question: 'Q', answer: 'A' }));
+
+    const invalid = await create(owner, { question: '', answer: 'A' });
+    const edited = await edit(owner, foreign.id, { answer: 'Hijacked' });
+    const deleted = await remove(owner, foreign.id);
+
+    expect(invalid.status).toBe(400);
+    expect(edited.status).toBe(404);
+    expect(deleted.status).toBe(404);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([]);
   });
 
   it('RF-DOC-04 lists pairs in position order with a cursor', async () => {
