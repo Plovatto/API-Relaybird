@@ -5,10 +5,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PLAN_LIMITS } from '../../../src/config/plans.js';
 import {
   chunks,
+  citations,
+  conversations,
   documents,
   kbVersions,
+  messages,
   memberships,
   users,
+  visitors,
   type NewDocument,
   type Role,
 } from '../../../src/database/schema/index.js';
@@ -16,6 +20,12 @@ import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp } from '../../helpers/auth.js';
 import { buildMembership, buildUser } from '../../helpers/identity-rows.js';
 import { buildChunk, buildDocument } from '../../helpers/knowledge-rows.js';
+import {
+  buildCitation,
+  buildConversation,
+  buildMessage,
+  buildVisitor,
+} from '../../helpers/widget-rows.js';
 
 type TestApp = ReturnType<typeof buildTestApp>;
 
@@ -35,6 +45,7 @@ interface DocumentItem {
   progress: number;
   errorCode: string | null;
   chunkCount: number;
+  citationCount: number;
   isActive: boolean;
   version: number;
   createdAt: string;
@@ -101,6 +112,28 @@ const insertDocument = async (
   const document = buildDocument(organizationId, overrides);
   await sharedDb().insert(documents).values(document);
   return document;
+};
+
+const insertAnswerMessages = async (organizationId: string, count: number): Promise<string[]> => {
+  const visitor = buildVisitor(organizationId);
+  await sharedDb().insert(visitors).values(visitor);
+  const conversation = buildConversation(organizationId, visitor.id);
+  await sharedDb().insert(conversations).values(conversation);
+  const rows = Array.from({ length: count }, () =>
+    buildMessage(organizationId, conversation.id, { authorType: 'ai' }),
+  );
+  await sharedDb().insert(messages).values(rows);
+  return rows.map((row) => row.id);
+};
+
+const insertCitation = async (
+  organizationId: string,
+  messageId: string,
+  documentId: string | null,
+): Promise<void> => {
+  await sharedDb()
+    .insert(citations)
+    .values(buildCitation(organizationId, messageId, { documentId }));
 };
 
 const kbVersionOf = async (organizationId: string): Promise<number | undefined> => {
@@ -267,6 +300,55 @@ describe('document listing', () => {
     const response = await get(org);
 
     expect(asPage(response).items).toEqual([]);
+  });
+});
+
+describe('document citation counts', () => {
+  it('RF-DOC-13 citationCount counts citations of the document', async () => {
+    const org = await createAccount();
+    const cited = await insertDocument(org.organizationId, { title: 'Cited', createdAt: at(0) });
+    const unused = await insertDocument(org.organizationId, { title: 'Unused', createdAt: at(1) });
+    const [first, second] = await insertAnswerMessages(org.organizationId, 2);
+    await insertCitation(org.organizationId, first ?? '', cited.id);
+    await insertCitation(org.organizationId, second ?? '', cited.id);
+
+    const list = asPage(await get(org));
+    const detail = await get(org, `/${cited.id}`);
+
+    expect(list.items.find((item) => item.id === unused.id)).toMatchObject({ citationCount: 0 });
+    expect(list.items.find((item) => item.id === cited.id)).toMatchObject({ citationCount: 2 });
+    expect(detail.body).toMatchObject({ id: cited.id, citationCount: 2 });
+  });
+
+  it('RF-DOC-13 a citation whose document was deleted does not break the list', async () => {
+    const org = await createAccount();
+    const removed = await insertDocument(org.organizationId, { title: 'Removed' });
+    const kept = await insertDocument(org.organizationId, { title: 'Kept' });
+    const [message] = await insertAnswerMessages(org.organizationId, 1);
+    await insertCitation(org.organizationId, message ?? '', removed.id);
+    await insertCitation(org.organizationId, message ?? '', kept.id);
+    await sharedDb().delete(documents).where(eq(documents.id, removed.id));
+
+    const response = await get(org);
+
+    expect(response.status).toBe(200);
+    const page = asPage(response);
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).toMatchObject({ id: kept.id, citationCount: 1 });
+  });
+
+  it('RN-01 citations of another organization are never counted', async () => {
+    const org = await createAccount();
+    const other = await createAccount();
+    const document = await insertDocument(org.organizationId);
+    const [message] = await insertAnswerMessages(other.organizationId, 1);
+    await insertCitation(other.organizationId, message ?? '', document.id);
+
+    const list = asPage(await get(org));
+    const detail = await get(org, `/${document.id}`);
+
+    expect(list.items[0]).toMatchObject({ id: document.id, citationCount: 0 });
+    expect(detail.body).toMatchObject({ citationCount: 0 });
   });
 });
 

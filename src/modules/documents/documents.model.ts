@@ -63,6 +63,7 @@ export const DocumentSchema = z.object({
   progress: z.number().int(),
   errorCode: z.enum(DOCUMENT_ERROR_CODES).nullable(),
   chunkCount: z.number().int(),
+  citationCount: z.number().int(),
   isActive: z.boolean(),
   version: z.number().int(),
   createdAt: z.iso.datetime(),
@@ -107,6 +108,7 @@ export interface DocumentRecord {
   document: Document;
   creatorName: string | null;
   creatorDeletedAt: Date | null;
+  citationCount: number;
 }
 
 export interface DocumentTotals {
@@ -119,6 +121,7 @@ export const toDocumentResponse = ({
   document,
   creatorName,
   creatorDeletedAt,
+  citationCount,
 }: DocumentRecord): DocumentResponse => ({
   id: document.id,
   title: document.title,
@@ -129,6 +132,7 @@ export const toDocumentResponse = ({
   progress: document.progress,
   errorCode: document.errorCode,
   chunkCount: document.chunkCount,
+  citationCount,
   isActive: document.isActive,
   version: document.version,
   createdAt: document.createdAt.toISOString(),
