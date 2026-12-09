@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Answer validation accepts grouped citations such as `[1, 2]` or `[1,2,3]` (up to 6 numbers): every number must be within the sources sent or the answer is the fallback, and the returned text rewrites each group as consecutive single markers (`[1][2]`); a group followed by a link target, like `[1, 2](https://...)`, stays a link label and not a citation (#135).
 - RAG evaluation pacing: `npm run eval -- --delay-ms=<n>` (non-negative integer, default 0, refused otherwise) waits between cases, never after the last one, so free tier embedding limits do not turn cases into `ai_unavailable` failures, and the report header states the delay used (#136).
 
 ### Changed

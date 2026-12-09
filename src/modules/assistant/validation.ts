@@ -1,7 +1,8 @@
 import { findUrlSpans, stripUnsafeLinks } from './sanitize-links.js';
 
 const NO_ANSWER_MARKER = /no_answer/i;
-const CITATION_MARKER = /\[(\d+)\](?!\()/g;
+const CITATION_GROUP = /\[(\d+(?: *, *\d+){0,5})\](?!\()/g;
+const GROUP_SEPARATOR = / *, */;
 const SNIPPET_LENGTH = 200;
 const HIGH_SURROGATE_START = 0xd800;
 const HIGH_SURROGATE_END = 0xdbff;
@@ -48,8 +49,17 @@ const collectAllowedUrls = (sources: readonly ValidationSource[]): Set<string> =
   return allowed;
 };
 
+const groupOrdinals = (group: string): number[] => group.split(GROUP_SEPARATOR).map(Number);
+
 const citedOrdinals = (text: string): number[] =>
-  Array.from(text.matchAll(CITATION_MARKER), (match) => Number(match[1]));
+  Array.from(text.matchAll(CITATION_GROUP), (match) => groupOrdinals(match[1] ?? '')).flat();
+
+const splitGroups = (text: string): string =>
+  text.replace(CITATION_GROUP, (_marker, group: string) =>
+    groupOrdinals(group)
+      .map((ordinal) => `[${String(ordinal)}]`)
+      .join(''),
+  );
 
 const toCitation = (source: ValidationSource): Citation => ({
   ordinal: source.ordinal,
@@ -83,5 +93,5 @@ export const validateAnswer = (
     seen.add(ordinal);
     citations.push(toCitation(source));
   }
-  return { kind: 'answer', text: cleaned, citations };
+  return { kind: 'answer', text: splitGroups(cleaned), citations };
 };

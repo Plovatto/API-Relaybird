@@ -105,7 +105,32 @@ describe('validateAnswer fallbacks', () => {
   });
 
   it('RN-10 other bracketed text is not a citation marker', () => {
-    expect(validateAnswer('Opens [soon] at [1, 2] or [a1].', makeSources(3))).toEqual({
+    expect(validateAnswer('Opens [soon] at [a1] or [1 2] or [1,].', makeSources(3))).toEqual({
+      kind: 'fallback',
+      reason: 'no_citation',
+    });
+  });
+
+  it('RN-10 a citation group with an out-of-range number becomes the fallback', () => {
+    expect(validateAnswer('Closed on Mondays [1, 4].', makeSources(3))).toEqual({
+      kind: 'fallback',
+      reason: 'invalid_citation',
+    });
+    expect(validateAnswer('Closed on Mondays [0,1].', makeSources(3))).toEqual({
+      kind: 'fallback',
+      reason: 'invalid_citation',
+    });
+  });
+
+  it('RN-10 a group label before a link is not a citation', () => {
+    expect(validateAnswer('See [1, 2](https://example.test/a).', makeSources(3))).toEqual({
+      kind: 'fallback',
+      reason: 'no_citation',
+    });
+  });
+
+  it('RN-10 a group with more than six numbers is not a citation', () => {
+    expect(validateAnswer('Opens [1, 1, 1, 1, 1, 1, 1].', makeSources(3))).toEqual({
       kind: 'fallback',
       reason: 'no_citation',
     });
@@ -133,6 +158,32 @@ describe('validateAnswer citations', () => {
         score: 0.1,
       },
     ]);
+  });
+
+  it('RF-AI-07 a citation group is accepted and rewritten as single markers', () => {
+    const result = expectAnswer(
+      validateAnswer('Closed on Mondays all year [1, 2]. Also [3,1] and [2 , 3].', makeSources(3)),
+    );
+
+    expect(result.text).toBe('Closed on Mondays all year [1][2]. Also [3][1] and [2][3].');
+    expect(result.citations.map((citation) => citation.ordinal)).toEqual([1, 2, 3]);
+  });
+
+  it('RF-AI-07 separate and grouped markers are accepted together', () => {
+    const result = expectAnswer(validateAnswer('Open [1], [2] and [1, 2, 3].', makeSources(3)));
+
+    expect(result.text).toBe('Open [1], [2] and [1][2][3].');
+    expect(result.citations.map((citation) => citation.ordinal)).toEqual([1, 2, 3]);
+  });
+
+  it('RF-AI-07 a group label before a link keeps the link and the single citation', () => {
+    const sources = [makeSource(1, { sourceUrl: 'https://example.test/a' }), makeSource(2)];
+    const result = expectAnswer(
+      validateAnswer('See [1, 2](https://example.test/a) now [2].', sources),
+    );
+
+    expect(result.text).toBe('See [1, 2](https://example.test/a) now [2].');
+    expect(result.citations.map((citation) => citation.ordinal)).toEqual([2]);
   });
 
   it('RN-10 citations are unique and follow first-appearance order', () => {
@@ -298,6 +349,8 @@ describe('validateAnswer properties', () => {
       '[1]',
       '[2]',
       '[3]',
+      '[1, 2]',
+      '[2,3,9]',
       '[0]',
       '[9]',
       '[99999999999999999999]',
