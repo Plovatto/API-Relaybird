@@ -128,6 +128,20 @@ describe('FakeLlmProvider', () => {
     expect(rewritten).toBe('what about shipping?');
   });
 
+  it('RF-AI-13 a rewrite request echoes only the content of the question tags', async () => {
+    const provider: LlmProvider = new FakeLlmProvider();
+
+    const rewritten = await provider.complete([
+      { role: 'system', content: 'Rewrite the question.' },
+      {
+        role: 'user',
+        content: 'Conversation:\nuser: hello\n\n<question>what about shipping?</question>',
+      },
+    ]);
+
+    expect(rewritten).toBe('what about shipping?');
+  });
+
   it('RF-AI-13 an answer request replies with the first sentence of source 1 and its citation', async () => {
     const provider: LlmProvider = new FakeLlmProvider();
 

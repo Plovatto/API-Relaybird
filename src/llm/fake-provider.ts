@@ -5,6 +5,7 @@ export const FAKE_NO_ANSWER = 'NO_ANSWER';
 
 const TOKEN_PATTERN = /[\p{L}\p{N}]+/gu;
 const SOURCES_BLOCK_PATTERN = /<sources>/;
+const QUESTION_PATTERN = /<question>([\s\S]*?)<\/question>/;
 const FIRST_SOURCE_PATTERN = /<source id="1"[^>]*>([\s\S]*?)<\/source>/;
 const FIRST_SENTENCE_PATTERN = /^[\s\S]*?[.!?](?=\s|$)/;
 
@@ -41,7 +42,7 @@ const firstSentence = (text: string): string => {
 
 const respondTo = (messages: LlmMessage[]): string => {
   const content = lastUserMessage(messages);
-  if (!SOURCES_BLOCK_PATTERN.test(content)) return content;
+  if (!SOURCES_BLOCK_PATTERN.test(content)) return QUESTION_PATTERN.exec(content)?.[1] ?? content;
   const source = FIRST_SOURCE_PATTERN.exec(content)?.[1];
   return source === undefined ? FAKE_NO_ANSWER : `${firstSentence(source)} [1]`;
 };
