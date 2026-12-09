@@ -27,6 +27,8 @@ export interface EvalDeps {
   provider: Env['LLM_PROVIDER'];
   platformDailyLlmLimit: number;
   allowFake?: boolean;
+  delayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
   slug?: string;
   clock?: Clock;
   casesDirectory?: string;
@@ -48,6 +50,8 @@ export const runEvaluation = async (deps: EvalDeps): Promise<EvalResult> => {
     provider,
     platformDailyLlmLimit,
     allowFake = false,
+    delayMs = 0,
+    sleep,
     slug = DEMO_DEFAULT_SLUG,
     clock = systemClock,
     casesDirectory = EVALUATION_CASES_DIRECTORY,
@@ -64,8 +68,16 @@ export const runEvaluation = async (deps: EvalDeps): Promise<EvalResult> => {
   }
   const cases = await loadEvaluationCases(casesDirectory);
   const engine = createAnswerEngine({ db, llm, clock, logger, limits: { platformDailyLlmLimit } });
-  const scores = await runEvaluationCases({ engine, organizationId: organization.id }, cases);
-  const report = renderReport({ scores, ranAt: clock() });
+  const scores = await runEvaluationCases(
+    {
+      engine,
+      organizationId: organization.id,
+      delayMs,
+      ...(sleep === undefined ? {} : { sleep }),
+    },
+    cases,
+  );
+  const report = renderReport({ scores, ranAt: clock(), delayMs });
   await mkdir(dirname(reportPath), { recursive: true });
   await writeFile(reportPath, report, 'utf8');
   logger.info(
@@ -79,7 +91,20 @@ export const runEvaluation = async (deps: EvalDeps): Promise<EvalResult> => {
   return { organizationId: organization.id, scores, report, reportPath };
 };
 
+const DELAY_FLAG = '--delay-ms=';
+
+export const parseDelayMs = (argv: readonly string[]): number => {
+  const flag = argv.find((argument) => argument.startsWith(DELAY_FLAG));
+  if (flag === undefined) return 0;
+  const value = flag.slice(DELAY_FLAG.length);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    throw new Error('--delay-ms must be a non-negative integer number of milliseconds');
+  }
+  return Number(value);
+};
+
 const runFromEnvironment = async (): Promise<void> => {
+  const delayMs = parseDelayMs(process.argv);
   const env = parseEnv(process.env);
   const pool = createPool(env.DATABASE_URL);
   try {
@@ -90,6 +115,7 @@ const runFromEnvironment = async (): Promise<void> => {
       provider: env.LLM_PROVIDER,
       platformDailyLlmLimit: env.PLATFORM_DAILY_LLM_LIMIT,
       allowFake: process.argv.includes('--allow-fake'),
+      delayMs,
       ...(env.DEMO_ORG_SLUG === undefined ? {} : { slug: env.DEMO_ORG_SLUG }),
     });
   } finally {
