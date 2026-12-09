@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Widget settings routes: `GET` and `PUT /api/orgs/:orgId/widget` and `POST /api/orgs/:orgId/widget/rotate-key` (owner and admin, `widget:write`) return and save the color, side, launcher label, up to 10 allowed domains (lowercased, internationalized names converted to ASCII, optional `*.` prefix, no scheme, path or port, `localhost` and `127.0.0.1` only in test mode), test mode and badge switch (refused on the Free plan with `PLAN_LIMIT_REACHED` and `details.resource` `widgetBadge`), plus up to 5 installation origins by latest visit; the settings row is created with the organization (and on first read for older ones) with a `pk_live_` key of 24 base62 characters, `widget.updated` is audited with the changed field names only, and rotating the key audits `widget.key_rotated`, makes the old key stop at once and calls the new `RealtimeHub.disconnectVisitors(orgId)` (a no-op until the visitor namespace binds it) (#143).
 - Widget, visitor and conversation schema: migration `0008` creates `widget_settings`, `visitors`, `conversations`, `messages`, `citations` and `unanswered_questions` with CHECKs on every enumerated column, a visitor email that requires `consent_at`, one non-closed conversation per visitor and one `client_id` per conversation, widens the audit type CHECK with `widget.updated` and `widget.key_rotated`, adds the new tables to the restricted-imports lint list and gathers the Phase 4 limits in `src/config/widget.ts` (#141).
 
 ## [0.3.0] - 2026-12-09
