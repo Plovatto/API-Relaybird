@@ -50,6 +50,7 @@ export const createApp = ({
   storage,
   passwordHasher,
   clock = systemClock,
+  realtime,
   rateLimit = GLOBAL_RATE_LIMIT,
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
@@ -66,7 +67,15 @@ export const createApp = ({
   app.use(originCheck(env.WEB_ORIGIN));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   const audit = createAuditService({ clock });
-  const auth = createAuthModule({ env, db, clock, passwordHasher, userRateLimit, audit });
+  const auth = createAuthModule({
+    env,
+    db,
+    clock,
+    passwordHasher,
+    userRateLimit,
+    audit,
+    ...(realtime ? { realtime } : {}),
+  });
   app.use(auth.router);
   app.use(
     createOrganizationsModule({
@@ -75,10 +84,11 @@ export const createApp = ({
       loginAttempts: auth.loginAttempts,
       audit,
       requireSession: auth.requireSession,
+      ...(realtime ? { realtime } : {}),
     }).router,
   );
   app.use(createAuditModule({ db, service: audit }).router);
-  app.use(createMembersModule({ db, clock, audit }).router);
+  app.use(createMembersModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   app.use(createDocumentsModule({ db, clock }).router);
   app.use(
     createInvitesModule({

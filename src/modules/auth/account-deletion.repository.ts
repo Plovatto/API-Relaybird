@@ -32,8 +32,12 @@ export const deleteUserRecoveryCodes = async (db: Database, userId: string): Pro
   await db.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
 };
 
-export const deleteUserSessions = async (db: Database, userId: string): Promise<void> => {
-  await db.delete(sessions).where(eq(sessions.userId, userId));
+export const deleteUserSessions = async (db: Database, userId: string): Promise<string[]> => {
+  const deleted = await db
+    .delete(sessions)
+    .where(eq(sessions.userId, userId))
+    .returning({ id: sessions.id });
+  return deleted.map((row) => row.id);
 };
 
 export const anonymizeUser = async (db: Database, userId: string, now: Date): Promise<void> => {
