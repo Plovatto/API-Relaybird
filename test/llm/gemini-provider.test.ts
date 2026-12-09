@@ -3,10 +3,12 @@ import { AppError } from '../../src/lib/app-error.js';
 import { LlmProviderError, LlmRateLimitError } from '../../src/llm/errors.js';
 import {
   GeminiProvider,
+  type ChatContentClient,
+  type ChatContentRequest,
   type EmbedContentClient,
   type EmbedContentRequest,
 } from '../../src/llm/gemini-provider.js';
-import { EMBEDDING_DIMENSIONS } from '../../src/llm/types.js';
+import { EMBEDDING_DIMENSIONS, type LlmMessage } from '../../src/llm/types.js';
 
 const MODEL = 'gemini-embedding-001';
 
@@ -138,12 +140,180 @@ describe('GeminiProvider.embed', () => {
   });
 });
 
-describe('GeminiProvider chat', () => {
+const CHAT_MODEL = 'gemini-2.5-flash-lite';
+const CHAT_OPTIONS = { maxOutputTokens: 400, temperature: 0.2 };
+
+const MESSAGES: LlmMessage[] = [
+  { role: 'system', content: 'Answer from the context.' },
+  { role: 'user', content: 'What is the refund window?' },
+  { role: 'assistant', content: 'Thirty days.' },
+  { role: 'user', content: 'And for annual plans?' },
+];
+
+const streamingClient = (texts: (string | undefined)[]) => {
+  const requests: ChatContentRequest[] = [];
+  const client: ChatContentClient = {
+    generateContentStream: (request) => {
+      requests.push(request);
+      return Promise.resolve(
+        (async function* () {
+          await Promise.resolve();
+          for (const text of texts) {
+            yield { text };
+          }
+        })(),
+      );
+    },
+  };
+  return { client, requests };
+};
+
+const chatProvider = (client: ChatContentClient): GeminiProvider =>
+  new GeminiProvider(recordingClient().client, MODEL, { client, model: CHAT_MODEL });
+
+const collect = async (stream: AsyncIterable<string>): Promise<string[]> => {
+  const parts: string[] = [];
+  for await (const part of stream) {
+    parts.push(part);
+  }
+  return parts;
+};
+
+describe('GeminiProvider chat requests', () => {
+  it('RF-AI-05 the request maps system, user and assistant roles and disables thinking', async () => {
+    const { client, requests } = streamingClient(['ok']);
+
+    await collect(chatProvider(client).stream(MESSAGES, CHAT_OPTIONS));
+
+    expect(requests).toEqual([
+      {
+        model: CHAT_MODEL,
+        contents: [
+          { role: 'user', parts: [{ text: 'What is the refund window?' }] },
+          { role: 'model', parts: [{ text: 'Thirty days.' }] },
+          { role: 'user', parts: [{ text: 'And for annual plans?' }] },
+        ],
+        config: {
+          systemInstruction: 'Answer from the context.',
+          temperature: 0.2,
+          maxOutputTokens: 400,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      },
+    ]);
+  });
+
+  it('RF-AI-05 without a system message the request has no system instruction', async () => {
+    const { client, requests } = streamingClient(['ok']);
+
+    await collect(chatProvider(client).stream([{ role: 'user', content: 'Hi' }], CHAT_OPTIONS));
+
+    expect(requests[0]?.config).not.toHaveProperty('systemInstruction');
+  });
+
+  it('RF-AI-05 the options set the temperature and the output token cap', async () => {
+    const { client, requests } = streamingClient(['ok']);
+
+    await collect(
+      chatProvider(client).stream(MESSAGES, { maxOutputTokens: 100, temperature: 0.7 }),
+    );
+
+    expect(requests[0]?.config).toMatchObject({ temperature: 0.7, maxOutputTokens: 100 });
+  });
+
+  it('RF-AI-05 without options the request uses 0.2 and 400 tokens', async () => {
+    const { client, requests } = streamingClient(['ok']);
+
+    await collect(chatProvider(client).stream(MESSAGES));
+
+    expect(requests[0]?.config).toMatchObject({ temperature: 0.2, maxOutputTokens: 400 });
+  });
+
+  it('RF-AI-06 the abort signal reaches the request', async () => {
+    const { client, requests } = streamingClient(['ok']);
+    const controller = new AbortController();
+
+    await collect(
+      chatProvider(client).stream(MESSAGES, { ...CHAT_OPTIONS, signal: controller.signal }),
+    );
+
+    expect(requests[0]?.config.abortSignal).toBe(controller.signal);
+  });
+
+  it('RF-AI-05 stream yields the text parts in order and skips empty ones', async () => {
+    const { client } = streamingClient(['Thirty ', undefined, '', 'days.']);
+
+    const parts = await collect(chatProvider(client).stream(MESSAGES, CHAT_OPTIONS));
+
+    expect(parts).toEqual(['Thirty ', 'days.']);
+  });
+
+  it('RF-AI-05 complete joins the streamed parts', async () => {
+    const { client } = streamingClient(['Thirty ', 'days.']);
+
+    const answer = await chatProvider(client).complete(MESSAGES, CHAT_OPTIONS);
+
+    expect(answer).toBe('Thirty days.');
+  });
+
+  it('RF-AI-13 an SDK 429 while streaming maps to LlmRateLimitError', async () => {
+    const client: ChatContentClient = {
+      generateContentStream: () => Promise.reject(new SdkError(429, 'quota')),
+    };
+
+    const failure = await collect(chatProvider(client).stream(MESSAGES, CHAT_OPTIONS)).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(failure).toBeInstanceOf(LlmRateLimitError);
+  });
+
+  it('SEG-11 chat errors keep only the status, never the key or the prompt text', async () => {
+    const client: ChatContentClient = {
+      generateContentStream: () =>
+        Promise.reject(new SdkError(503, 'key=AIza-secret prompt=What is the refund window?')),
+    };
+
+    const failure = await collect(chatProvider(client).stream(MESSAGES, CHAT_OPTIONS)).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(failure).toBeInstanceOf(LlmProviderError);
+    expect(failure).toMatchObject({ status: 503 });
+    expect((failure as Error).message).toBe('The LLM provider request failed with status 503');
+  });
+
+  it('SEG-11 an error in the middle of the stream keeps only the status', async () => {
+    const client: ChatContentClient = {
+      generateContentStream: () =>
+        Promise.resolve(
+          (async function* () {
+            await Promise.resolve();
+            yield { text: 'partial' };
+            throw new SdkError(500, 'prompt=private');
+          })(),
+        ),
+    };
+    const parts: string[] = [];
+
+    const failure = await (async () => {
+      for await (const part of chatProvider(client).stream(MESSAGES, CHAT_OPTIONS)) {
+        parts.push(part);
+      }
+    })().catch((caught: unknown) => caught);
+
+    expect(parts).toEqual(['partial']);
+    expect(failure).toBeInstanceOf(LlmProviderError);
+    expect(failure).toMatchObject({ status: 500 });
+  });
+});
+
+describe('GeminiProvider without a chat model', () => {
   it('RF-AI-13 complete answers AI_UNAVAILABLE', async () => {
     const { client } = recordingClient();
     const provider = new GeminiProvider(client, MODEL);
 
-    const failure = await provider.complete().catch((caught: unknown) => caught);
+    const failure = await provider.complete(MESSAGES).catch((caught: unknown) => caught);
 
     expect(failure).toBeInstanceOf(AppError);
     expect(failure).toMatchObject({ status: 503, code: 'AI_UNAVAILABLE' });
@@ -152,7 +322,7 @@ describe('GeminiProvider chat', () => {
   it('RF-AI-13 stream answers AI_UNAVAILABLE', () => {
     const { client } = recordingClient();
 
-    expect(() => new GeminiProvider(client, MODEL).stream()).toThrow(
+    expect(() => new GeminiProvider(client, MODEL).stream(MESSAGES)).toThrow(
       expect.objectContaining({ status: 503, code: 'AI_UNAVAILABLE' }) as Error,
     );
   });
