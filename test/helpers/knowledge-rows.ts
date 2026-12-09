@@ -17,6 +17,12 @@ export const buildDocument = (
 export const buildEmbedding = (dimensions: number = EMBEDDING.dimensions): number[] =>
   Array.from({ length: dimensions }, (_, index) => (index === 0 ? 1 : 0));
 
+export const buildAngledEmbedding = (angle: number): number[] =>
+  Array.from({ length: EMBEDDING.dimensions }, (_, index) => {
+    if (index === 0) return Math.cos(angle);
+    return index === 1 ? Math.sin(angle) : 0;
+  });
+
 export const buildChunk = (
   organizationId: string,
   documentId: string,
