@@ -1,4 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
+import { DOCX_MAX_UNCOMPRESSED_BYTES } from '../../src/lib/file-signature.js';
 import { buildDocx as buildReadableDocx, buildPdf } from './document-files.js';
 import { buildDocx } from './zip-bytes.js';
 
@@ -24,6 +25,17 @@ export const pdfFixture = (fileName = 'policy.pdf'): UploadFixture => ({
 export const textFixture = (fileName = 'notes.txt'): UploadFixture => ({
   content: uniqueText(),
   fileName,
+});
+
+export const docxBombFixture = (fileName = 'bomb.docx'): UploadFixture => ({
+  content: Buffer.from(buildDocx([{ name: 'big', declaredSize: DOCX_MAX_UNCOMPRESSED_BYTES }])),
+  fileName,
+});
+
+export const renamedBinaryFixture = (fileName = 'program.pdf'): UploadFixture => ({
+  content: Buffer.from([0x4d, 0x5a, 0x00, 0x01, 0x02]),
+  fileName,
+  contentType: 'application/pdf',
 });
 
 export const readablePdfFixture = (text: string, fileName = 'policy.pdf'): UploadFixture => ({
