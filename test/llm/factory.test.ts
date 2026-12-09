@@ -1,7 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { FakeLlmProvider } from '../../src/llm/fake-provider.js';
 import { createLlmProvider, LlmConfigError } from '../../src/llm/factory.js';
-import { GeminiProvider, type EmbedContentClient } from '../../src/llm/gemini-provider.js';
+import { LlmProviderError } from '../../src/llm/errors.js';
+import type {
+  ChatContentClient,
+  ChatContentRequest,
+  EmbedContentClient,
+} from '../../src/llm/gemini-provider.js';
+
+const geminiClient = (options: { failingModels?: string[] } = {}) => {
+  const embedModels: string[] = [];
+  const chatRequests: ChatContentRequest[] = [];
+  const client: EmbedContentClient & ChatContentClient = {
+    embedContent: (request) => {
+      embedModels.push(request.model);
+      return Promise.resolve({ embeddings: [{ values: Array(768).fill(1) as number[] }] });
+    },
+    generateContentStream: (request) => {
+      chatRequests.push(request);
+      if (options.failingModels?.includes(request.model) === true) {
+        return Promise.reject(Object.assign(new Error('unavailable'), { status: 503 }));
+      }
+      return Promise.resolve(
+        (async function* () {
+          await Promise.resolve();
+          yield { text: `answer from ${request.model}` };
+        })(),
+      );
+    },
+  };
+  return { client, embedModels, chatRequests };
+};
 
 describe('createLlmProvider', () => {
   it('RF-AI-13 factory returns the fake provider', () => {
@@ -21,28 +50,65 @@ describe('createLlmProvider', () => {
       LLM_PROVIDER: 'gemini',
       NODE_ENV: 'production',
       GEMINI_API_KEY: 'test-key',
+      GEMINI_CHAT_MODELS: ['chat-a', 'chat-b'],
       GEMINI_EMBED_MODEL: 'gemini-embedding-001',
     });
 
-    expect(provider).toBeInstanceOf(GeminiProvider);
+    expect(provider).not.toBeInstanceOf(FakeLlmProvider);
+    expect(provider).toHaveProperty('embed');
+    expect(provider).toHaveProperty('stream');
   });
 
-  it('RF-AI-13 factory uses the injected gemini client', async () => {
-    const requests: string[] = [];
-    const client: EmbedContentClient = {
-      embedContent: (request) => {
-        requests.push(request.model);
-        return Promise.resolve({ embeddings: [{ values: Array(768).fill(1) as number[] }] });
-      },
-    };
+  it('RF-AI-13 factory uses the injected gemini client for embeddings', async () => {
+    const { client, embedModels } = geminiClient();
     const provider = createLlmProvider(
-      { LLM_PROVIDER: 'gemini', NODE_ENV: 'test', GEMINI_EMBED_MODEL: 'model-x' },
+      {
+        LLM_PROVIDER: 'gemini',
+        NODE_ENV: 'test',
+        GEMINI_CHAT_MODELS: ['chat-a'],
+        GEMINI_EMBED_MODEL: 'model-x',
+      },
       client,
     );
 
     await provider.embed(['a']);
 
-    expect(requests).toEqual(['model-x']);
+    expect(embedModels).toEqual(['model-x']);
+  });
+
+  it('RF-AI-13 the gemini chat chain tries the models in the configured order', async () => {
+    const { client, chatRequests } = geminiClient({ failingModels: ['chat-a'] });
+    const provider = createLlmProvider(
+      {
+        LLM_PROVIDER: 'gemini',
+        NODE_ENV: 'test',
+        GEMINI_CHAT_MODELS: ['chat-a', 'chat-b'],
+        GEMINI_EMBED_MODEL: 'model-x',
+      },
+      client,
+    );
+
+    const answer = await provider.complete([{ role: 'user', content: 'Hi' }]);
+
+    expect(answer).toBe('answer from chat-b');
+    expect(chatRequests.map((request) => request.model)).toEqual(['chat-a', 'chat-b']);
+  });
+
+  it('RF-AI-13 every gemini chat model failing raises LlmProviderError', async () => {
+    const { client } = geminiClient({ failingModels: ['chat-a'] });
+    const provider = createLlmProvider(
+      {
+        LLM_PROVIDER: 'gemini',
+        NODE_ENV: 'test',
+        GEMINI_CHAT_MODELS: ['chat-a'],
+        GEMINI_EMBED_MODEL: 'model-x',
+      },
+      client,
+    );
+
+    await expect(provider.complete([{ role: 'user', content: 'Hi' }])).rejects.toBeInstanceOf(
+      LlmProviderError,
+    );
   });
 
   it('RF-AI-13 factory requires the gemini key and embedding model', () => {
@@ -50,6 +116,7 @@ describe('createLlmProvider', () => {
       createLlmProvider({
         LLM_PROVIDER: 'gemini',
         NODE_ENV: 'development',
+        GEMINI_CHAT_MODELS: ['chat-a'],
         GEMINI_EMBED_MODEL: 'gemini-embedding-001',
       }),
     ).toThrow(LlmConfigError);
@@ -58,6 +125,15 @@ describe('createLlmProvider', () => {
         LLM_PROVIDER: 'gemini',
         NODE_ENV: 'development',
         GEMINI_API_KEY: 'test-key',
+        GEMINI_CHAT_MODELS: ['chat-a'],
+      }),
+    ).toThrow(LlmConfigError);
+    expect(() =>
+      createLlmProvider({
+        LLM_PROVIDER: 'gemini',
+        NODE_ENV: 'development',
+        GEMINI_API_KEY: 'test-key',
+        GEMINI_EMBED_MODEL: 'gemini-embedding-001',
       }),
     ).toThrow(LlmConfigError);
   });
