@@ -4,13 +4,19 @@ import { platformUsage } from '../database/schema/platform-usage.js';
 
 const DAY_LENGTH = 10;
 
+export type PlatformColumn = 'llmCalls' | 'embedCalls';
+
 const utcDay = (now: Date): string => now.toISOString().slice(0, DAY_LENGTH);
+
+const valueOf = <T>(column: PlatformColumn, value: T) =>
+  column === 'llmCalls' ? { llmCalls: value } : { embedCalls: value };
 
 export const nextUtcMidnight = (now: Date): Date =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 
-export const reserveEmbedCalls = async (
+export const reservePlatformCalls = async (
   db: Database,
+  column: PlatformColumn,
   count: number,
   now: Date,
   limit: number,
@@ -18,14 +24,18 @@ export const reserveEmbedCalls = async (
   if (count > limit) {
     return false;
   }
+  const target = platformUsage[column];
   const rows = await db
     .insert(platformUsage)
-    .values({ day: utcDay(now), embedCalls: count })
+    .values({ day: utcDay(now), ...valueOf(column, count) })
     .onConflictDoUpdate({
       target: platformUsage.day,
-      set: { embedCalls: sql`${platformUsage.embedCalls} + ${count}` },
-      setWhere: sql`${platformUsage.embedCalls} + ${count} <= ${limit}`,
+      set: valueOf(column, sql`${target} + ${count}`),
+      setWhere: sql`${target} + ${count} <= ${limit}`,
     })
-    .returning({ embedCalls: platformUsage.embedCalls });
+    .returning({ used: target });
   return rows.length > 0;
 };
+
+export const reserveLlmCall = (db: Database, now: Date, limit: number): Promise<boolean> =>
+  reservePlatformCalls(db, 'llmCalls', 1, now, limit);

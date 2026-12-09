@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { platformUsage } from '../src/database/schema/platform-usage.js';
-import { reserveEmbedCalls } from '../src/llm/embedding-guard.js';
+import { reservePlatformCalls } from '../src/llm/platform-guard.js';
 import { createPgTestDb } from './helpers/pg-test-db.js';
 
 const closers: (() => Promise<void>)[] = [];
@@ -10,7 +10,7 @@ afterEach(async () => {
   await Promise.all(closers.splice(0).map((close) => close()));
 });
 
-describe('reserveEmbedCalls on Postgres', () => {
+describe('reservePlatformCalls on Postgres', () => {
   it('SEG-11 reservations from separate connections never pass the limit', async () => {
     const testDb = await createPgTestDb();
     closers.push(testDb.close);
@@ -18,7 +18,7 @@ describe('reserveEmbedCalls on Postgres', () => {
     const connections = Array.from({ length: 6 }, () => testDb.connect());
 
     const results = await Promise.all(
-      connections.map((connection) => reserveEmbedCalls(connection, 30, now, 100)),
+      connections.map((connection) => reservePlatformCalls(connection, 'embedCalls', 30, now, 100)),
     );
 
     expect(results.filter(Boolean)).toHaveLength(3);
