@@ -49,7 +49,7 @@ export const findOrganizationBySlug = async (
   return organization;
 };
 
-export const insertMembership =async (db: Database, membership: NewMembership): Promise<void> => {
+export const insertMembership = async (db: Database, membership: NewMembership): Promise<void> => {
   await db.insert(memberships).values(membership);
 };
 

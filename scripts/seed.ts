@@ -36,7 +36,9 @@ export const DEMO_ORGANIZATION_NAME = 'Fernwood Plant Studio';
 export const DEMO_DEFAULT_SLUG = 'fernwood-plant-studio';
 export const DEMO_OWNER_EMAIL = 'demo-owner@relaybird.dev';
 export const DEMO_OWNER_NAME = 'Fernwood Owner';
-export const SEED_DOCUMENTS_DIRECTORY = fileURLToPath(new URL('../seed/fernwood/', import.meta.url));
+export const SEED_DOCUMENTS_DIRECTORY = fileURLToPath(
+  new URL('../seed/fernwood/', import.meta.url),
+);
 
 const DOCUMENT_TITLES: Record<string, string> = {
   'catalog-and-prices.md': 'Catalog and prices',
