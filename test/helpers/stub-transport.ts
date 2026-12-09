@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
-import type { Transport, TransportResponse } from '../../src/lib/safe-fetch.js';
+import { safeFetchPage, type Transport, type TransportResponse } from '../../src/lib/safe-fetch.js';
 import type { HostResolver } from '../../src/lib/ssrf-guard.js';
+import type { PageFetcher } from '../../src/modules/documents/index.js';
 
 export const PUBLIC_IP = '93.184.216.34';
 
@@ -25,6 +26,27 @@ export const htmlReply = (text = '<html><body>hello</body></html>'): Reply => ({
   headers: { 'content-type': 'text/html; charset=utf-8' },
   chunks: [encoder.encode(text)],
 });
+
+export const MENU_LINK = 'Pricing menu link';
+
+export const articleHtml = (paragraph: string, title = 'Shipping policy') => {
+  const filler = Array.from(
+    { length: 6 },
+    (_, index) =>
+      `<p>Section ${String(index + 1)} explains how parcels are packed, labelled, insured and handed to the carrier on time.</p>`,
+  );
+  return [
+    `<html><head><title>${title}</title></head><body>`,
+    `<nav><a href="/">Home</a> <a href="/pricing">${MENU_LINK}</a></nav>`,
+    `<article><h1>${title}</h1><p>${paragraph}</p>${filler.join('')}</article>`,
+    '</body></html>',
+  ].join('');
+};
+
+export const stubFetchPage =
+  (transport: Transport, resolver: HostResolver = publicResolver): PageFetcher =>
+  (url) =>
+    safeFetchPage(url, { resolver, transport });
 
 export const redirectReply = (location: string, status = 302): Reply => ({
   status,

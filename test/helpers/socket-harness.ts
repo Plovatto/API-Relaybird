@@ -1,0 +1,108 @@
+import { createServer, type Server as HttpServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Express } from 'express';
+import { io, type ManagerOptions, type Socket, type SocketOptions } from 'socket.io-client';
+import type { AppDeps } from '../../src/app.js';
+import { parseEnv } from '../../src/config/env.js';
+import { createLogger } from '../../src/config/logger.js';
+import type { Database } from '../../src/database/client.js';
+import { createSessionService } from '../../src/modules/auth/session.service.js';
+import { createOrganizationsService } from '../../src/modules/organizations/organizations.service.js';
+import { createLateBoundRealtimeHub, createRealtimeServer } from '../../src/sockets/index.js';
+import { validEnvSource } from '../fixtures/env.js';
+import { buildAppOn, webOrigin } from './build-app.js';
+
+export interface SocketTestServer {
+  app: Express;
+  hub: ReturnType<typeof createLateBoundRealtimeHub>;
+  url: string;
+  connect(cookie: string | undefined, options?: ClientOptions): Socket;
+  settle(client: Socket): Promise<string>;
+  close(): Promise<void>;
+}
+
+export interface ClientOptions {
+  origin?: string | null;
+  reconnection?: boolean;
+}
+
+const handshakeCode = (error: Error): string => {
+  const { data } = error as Error & { data?: { code?: unknown } };
+  return typeof data?.code === 'string' ? data.code : error.message;
+};
+
+export const listenOnRandomPort = (server: HttpServer): Promise<number> =>
+  new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      resolve((server.address() as AddressInfo).port);
+    });
+  });
+
+export const startSocketServerOn = async (
+  db: Database,
+  clock: () => Date = () => new Date(),
+  appOverrides: Partial<Omit<AppDeps, 'env' | 'clock' | 'realtime'>> = {},
+): Promise<SocketTestServer> => {
+  const hub = createLateBoundRealtimeHub();
+  const app = buildAppOn(db, { ...appOverrides, clock, realtime: hub });
+  const httpServer = createServer(app);
+  const realtime = createRealtimeServer(httpServer, {
+    env: parseEnv(validEnvSource()),
+    logger: createLogger({ level: 'silent' }),
+    sessions: createSessionService({ db, clock }),
+    resolveMembership: createOrganizationsService({ db }).resolveMembership,
+    clock,
+  });
+  hub.bind(realtime.hub);
+  const port = await listenOnRandomPort(httpServer);
+  const url = `http://127.0.0.1:${String(port)}/staff`;
+  const clients: Socket[] = [];
+
+  const connect = (cookie: string | undefined, options: ClientOptions = {}): Socket => {
+    const origin = options.origin === undefined ? webOrigin : options.origin;
+    const extraHeaders: Record<string, string> = {};
+    if (cookie) extraHeaders['cookie'] = cookie;
+    if (origin !== null) extraHeaders['origin'] = origin;
+    const settings: Partial<ManagerOptions & SocketOptions> = {
+      transports: ['websocket'],
+      extraHeaders,
+      forceNew: true,
+      reconnection: options.reconnection ?? false,
+      reconnectionDelay: 20,
+      reconnectionDelayMax: 50,
+    };
+    const client = io(url, settings);
+    clients.push(client);
+    return client;
+  };
+
+  const settle = (client: Socket) =>
+    new Promise<string>((resolve) => {
+      client.once('connect', () => {
+        resolve('connected');
+      });
+      client.once('connect_error', (error) => {
+        resolve(handshakeCode(error));
+      });
+    });
+
+  const close = async (): Promise<void> => {
+    for (const client of clients) client.close();
+    await realtime.close();
+  };
+
+  return { app, hub, url, connect, settle, close };
+};
+
+export const emitWithAck = (client: Socket, event: string, payload: unknown) =>
+  new Promise<unknown>((resolve) => {
+    client.emit(event, payload, resolve);
+  });
+
+export const collect = (client: Socket, event: string): unknown[] => {
+  const received: unknown[] = [];
+  client.on(event, (payload: unknown) => {
+    received.push(payload);
+  });
+  return received;
+};

@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createLogger } from '../src/config/logger.js';
 import type { Database } from '../src/database/client.js';
 import { jobs } from '../src/database/schema/index.js';
 import { enqueue } from '../src/jobs/enqueue.js';
 import { HandlerRegistry } from '../src/jobs/registry.js';
-import { Worker, type WorkerOptions } from '../src/jobs/worker.js';
+import { pause } from '../test/helpers/waiting.js';
 import { createPgTestDb } from './helpers/pg-test-db.js';
+import { buildWorker, drain } from './helpers/worker-harness.js';
 
 const closers: (() => Promise<void>)[] = [];
 
@@ -15,24 +15,6 @@ const openDb = async () => {
   closers.push(testDb.close);
   return testDb;
 };
-
-const buildWorker = (
-  db: Database,
-  registry: HandlerRegistry,
-  overrides: Partial<WorkerOptions> = {},
-) => new Worker({ db, registry, logger: createLogger({ level: 'silent' }), ...overrides });
-
-const drain = async (worker: Worker): Promise<void> => {
-  let processed = true;
-  while (processed) {
-    processed = await worker.runOnce();
-  }
-};
-
-const pause = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
 
 const getJob = async (db: Database, id: string) => {
   const [row] = await db.select().from(jobs).where(eq(jobs.id, id));

@@ -24,8 +24,8 @@ export const createPgTestDb = async () => {
   const db = createDatabase(pool);
   const extraPools: Pool[] = [];
 
-  const connect = () => {
-    const extra = createPool(url, connectionOptions);
+  const connect = (poolSize = 1) => {
+    const extra = createPool(url, { ...connectionOptions, max: poolSize });
     extraPools.push(extra);
     return createDatabase(extra);
   };

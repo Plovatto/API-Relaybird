@@ -8,6 +8,8 @@ import { sharedDb, webOrigin } from '../fixtures/app.js';
 import { signUp } from '../helpers/auth.js';
 import { buildMembership, buildOrganization } from '../helpers/identity-rows.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
+import { collect, emitWithAck } from '../helpers/socket-harness.js';
+import { pause, waitUntil } from '../helpers/waiting.js';
 
 type Actor = Awaited<ReturnType<typeof signUp>>;
 
@@ -22,36 +24,13 @@ afterAll(async () => {
   await server.close();
 });
 
-const pause = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
 const connected = async (cookie: string, options?: { reconnection?: boolean }) => {
   const client = server.connect(cookie, options);
   expect(await server.settle(client)).toBe('connected');
   return client;
 };
 
-const emitWithAck = (client: Socket, event: string, payload: unknown) =>
-  new Promise<unknown>((resolve) => {
-    client.emit(event, payload, resolve);
-  });
-
 const join = (client: Socket, orgId: string) => emitWithAck(client, 'org:join', { orgId });
-
-const collect = (client: Socket, event: string): unknown[] => {
-  const received: unknown[] = [];
-  client.on(event, (payload: unknown) => {
-    received.push(payload);
-  });
-  return received;
-};
-
-const waitUntil = async (condition: () => boolean) => {
-  for (let attempt = 0; attempt < 100 && !condition(); attempt += 1) await pause(20);
-  expect(condition()).toBe(true);
-};
 
 const memberOf = async (organizationId: string, role: Role) => {
   const member = await signUp(server.app);
