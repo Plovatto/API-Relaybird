@@ -7,7 +7,7 @@ import { webOrigin } from '../fixtures/app.js';
 
 export const ORG_PATH_PREFIX = '/api/orgs/{orgId}';
 
-export const HTTP_METHODS = ['get', 'post', 'patch', 'delete'] as const;
+export const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 export type HttpMethod = (typeof HTTP_METHODS)[number];
 
