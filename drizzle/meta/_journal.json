@@ -50,6 +50,13 @@
       "when": 1796769309551,
       "tag": "0006_knowledge_base_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796831725424,
+      "tag": "0007_assistant_schema",
+      "breakpoints": true
     }
   ]
 }

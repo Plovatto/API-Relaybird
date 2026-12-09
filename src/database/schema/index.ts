@@ -12,3 +12,6 @@ export * from './faq-entries.js';
 export * from './chunks.js';
 export * from './kb-versions.js';
 export * from './platform-usage.js';
+export * from './assistant-settings.js';
+export * from './answer-cache.js';
+export * from './usage-counters.js';

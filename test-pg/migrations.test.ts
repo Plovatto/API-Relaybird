@@ -1,6 +1,18 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
-import { memberships, organizations, users } from '../src/database/schema/index.js';
+import {
+  answerCache,
+  assistantSettings,
+  memberships,
+  organizations,
+  usageCounters,
+  users,
+} from '../src/database/schema/index.js';
+import {
+  buildAnswerCacheRow,
+  buildAssistantSettings,
+  buildUsageCounter,
+} from '../test/helpers/assistant-rows.js';
 import { buildMembership, buildOrganization, buildUser } from '../test/helpers/identity-rows.js';
 import { rankByCosineDistance } from '../test/helpers/vector-roundtrip.js';
 import { createPgTestDb } from './helpers/pg-test-db.js';
@@ -94,5 +106,32 @@ describe('database migrations on real Postgres', () => {
     expect(definitions.some((definition) => /USING gin \(search_tsv\)/.test(definition))).toBe(
       true,
     );
+  });
+
+  it('RF-AI-01 the assistant tables enforce their CHECKs, keys and cascade on real Postgres', async () => {
+    const { db } = await openDb();
+    const [organization, other] = [buildOrganization(), buildOrganization()];
+    await db.insert(organizations).values([organization, other]);
+    await db.insert(assistantSettings).values(buildAssistantSettings(organization.id));
+    await db.insert(answerCache).values(buildAnswerCacheRow(organization.id));
+    await db.insert(usageCounters).values(buildUsageCounter(organization.id));
+
+    await expect(
+      db
+        .insert(assistantSettings)
+        .values(buildAssistantSettings(other.id, { similarityThreshold: 0.49 })),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(answerCache).values(buildAnswerCacheRow(organization.id)),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(usageCounters).values(buildUsageCounter(organization.id, { period: '2026-1' })),
+    ).rejects.toThrow();
+
+    await db.delete(organizations).where(eq(organizations.id, organization.id));
+
+    expect(await db.select().from(assistantSettings)).toEqual([]);
+    expect(await db.select().from(answerCache)).toEqual([]);
+    expect(await db.select().from(usageCounters)).toEqual([]);
   });
 });
