@@ -124,6 +124,19 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     params: {},
     body: { question: 'How long does delivery take?', locale: 'en' },
   })),
+  'GET /api/orgs/{orgId}/widget': guarded('widget:write'),
+  'PUT /api/orgs/{orgId}/widget': guarded('widget:write', () => ({
+    params: {},
+    body: {
+      color: '#2563eb',
+      position: 'right',
+      launcherLabel: null,
+      allowedDomains: ['example.com'],
+      testMode: false,
+      hideBadge: false,
+    },
+  })),
+  'POST /api/orgs/{orgId}/widget/rotate-key': guarded('widget:write'),
   'DELETE /api/orgs/{orgId}/documents/{id}': guarded(
     'documents:write',
     ({ documentId }) => ({ params: { id: documentId } }),

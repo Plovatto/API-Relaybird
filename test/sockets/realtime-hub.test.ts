@@ -17,20 +17,29 @@ describe('late-bound realtime hub', () => {
     expect(publishToOrganization).toHaveBeenCalledWith('org-1', 'probe', { n: 2 });
   });
 
-  it('delegates session, member and organization revocations to the bound target', () => {
+  it('delegates session, member, organization and visitor revocations to the bound target', () => {
     const hub = createLateBoundRealtimeHub();
     const disconnectSessions = vi.fn();
     const detachMember = vi.fn();
     const closeOrganization = vi.fn();
+    const disconnectVisitors = vi.fn();
 
     hub.disconnectSessions(['s-0']);
-    hub.bind({ ...noopRealtimeHub, disconnectSessions, detachMember, closeOrganization });
+    hub.bind({
+      ...noopRealtimeHub,
+      disconnectSessions,
+      detachMember,
+      closeOrganization,
+      disconnectVisitors,
+    });
     hub.disconnectSessions(['s-1', 's-2']);
     hub.detachMember('user-1', 'org-1');
     hub.closeOrganization('org-1');
+    hub.disconnectVisitors('org-1');
 
     expect(disconnectSessions).toHaveBeenCalledExactlyOnceWith(['s-1', 's-2']);
     expect(detachMember).toHaveBeenCalledExactlyOnceWith('user-1', 'org-1');
     expect(closeOrganization).toHaveBeenCalledExactlyOnceWith('org-1');
+    expect(disconnectVisitors).toHaveBeenCalledExactlyOnceWith('org-1');
   });
 });

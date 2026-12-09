@@ -5,6 +5,7 @@ import { messages } from '../../lib/messages.js';
 import { insertWithUniqueSlug } from '../../lib/slug.js';
 import { toOrganizationSummary } from '../auth/auth.service.js';
 import { findUserById } from '../auth/auth.repository.js';
+import { insertDefaultWidgetSettings } from '../widget/widget-settings.repository.js';
 import { organizationsMessages } from './organizations.messages.js';
 import {
   MAX_OWNED_ORGANIZATIONS,
@@ -67,6 +68,7 @@ export const createOrganizationsService = ({ db }: OrganizationsServiceDeps) => 
         userId,
         role: 'owner',
       });
+      await insertDefaultWidgetSettings(tx, organization.id);
       return toOrganizationSummary(organization);
     });
 

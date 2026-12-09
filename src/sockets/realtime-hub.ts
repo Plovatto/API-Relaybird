@@ -6,6 +6,7 @@ export interface RealtimeHub {
   disconnectSessions(sessionIds: readonly string[]): void;
   detachMember(userId: string, orgId: string): void;
   closeOrganization(orgId: string): void;
+  disconnectVisitors(orgId: string): void;
 }
 
 export const noopRealtimeHub: RealtimeHub = {
@@ -13,6 +14,7 @@ export const noopRealtimeHub: RealtimeHub = {
   disconnectSessions: () => undefined,
   detachMember: () => undefined,
   closeOrganization: () => undefined,
+  disconnectVisitors: () => undefined,
 };
 
 export interface LateBoundRealtimeHub extends RealtimeHub {
@@ -33,6 +35,9 @@ export const createLateBoundRealtimeHub = (): LateBoundRealtimeHub => {
     },
     closeOrganization: (orgId) => {
       target.closeOrganization(orgId);
+    },
+    disconnectVisitors: (orgId) => {
+      target.disconnectVisitors(orgId);
     },
     bind: (next) => {
       target = next;
@@ -57,4 +62,5 @@ export const createNamespaceRealtimeHub = (namespace: StaffNamespace): RealtimeH
     const room = organizationRoom(orgId);
     namespace.in(room).socketsLeave(room);
   },
+  disconnectVisitors: () => undefined,
 });

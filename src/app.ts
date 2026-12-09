@@ -26,6 +26,7 @@ import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
 import { createMembersModule } from './modules/members/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
+import { createWidgetSettingsModule } from './modules/widget/index.js';
 import { corsPolicy } from './middleware/cors.js';
 import { globalRateLimit } from './middleware/rate-limit.js';
 import { originCheck } from './middleware/origin-check.js';
@@ -116,6 +117,9 @@ export const createApp = ({
       logger,
       limits: { platformDailyLlmLimit: env.PLATFORM_DAILY_LLM_LIMIT },
     }).router,
+  );
+  app.use(
+    createWidgetSettingsModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router,
   );
   app.use(
     createInvitesModule({

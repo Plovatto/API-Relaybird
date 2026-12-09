@@ -35,6 +35,7 @@ import {
   listMembershipsWithOrganizations,
 } from './auth.repository.js';
 import { insertMembership, insertOrganization } from '../organizations/organizations.repository.js';
+import { insertDefaultWidgetSettings } from '../widget/widget-settings.repository.js';
 import type { LoginAttempts } from './login-attempts.service.js';
 import type { SessionService } from './session.service.js';
 
@@ -122,6 +123,7 @@ export const createAuthService = ({
         userId: user.id,
         role: 'owner',
       });
+      await insertDefaultWidgetSettings(tx, organization.id);
       await insertRecoveryCodes(
         tx,
         codes.map((code) => ({

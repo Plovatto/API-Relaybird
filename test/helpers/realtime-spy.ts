@@ -9,15 +9,19 @@ export interface PublishedEvent {
 
 export const createRealtimeSpy = () => {
   const events: PublishedEvent[] = [];
+  const visitorDisconnections: string[] = [];
   const realtime: RealtimeHub = {
     ...noopRealtimeHub,
     publishToOrganization: (organizationId, event, payload) => {
       events.push({ organizationId, event, payload });
     },
+    disconnectVisitors: (organizationId) => {
+      visitorDisconnections.push(organizationId);
+    },
   };
   const publishedTo = (organizationId: string): PublishedEvent[] =>
     events.filter((entry) => entry.organizationId === organizationId);
-  return { events, realtime, publishedTo };
+  return { events, visitorDisconnections, realtime, publishedTo };
 };
 
 export const statusesOf = (events: readonly PublishedEvent[]) =>
