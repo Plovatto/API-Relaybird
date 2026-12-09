@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 ### Added
 
 - Assistant integration suite: `test-pg/assistant-integration.test.ts` runs the answer engine and the playground on real Postgres with pgvector, the fake provider and real document ingestion, covering inactive documents, the no-match fallback without a model call, invalid citations, cache invalidation on document deletion, quota counting across parallel connections, the HNSW query plan and isolation between organizations with identical text (#118).
@@ -26,20 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `GEMINI_CHAT_MODEL` and `GROQ_MODEL` are replaced by `GEMINI_CHAT_MODELS` and `GROQ_MODELS`, comma-separated lists in order of preference (trimmed, at least one entry); the singular names are no longer read (#105).
-
-### Fixed
-
-- Answer validation accepts grouped citations such as `[1, 2]` or `[1,2,3]` (up to 6 numbers): every number must be within the sources sent or the answer is the fallback, and the returned text rewrites each group as consecutive single markers (`[1][2]`); a group followed by a link target, like `[1, 2](https://...)`, stays a link label and not a citation (#135).
-- RAG evaluation pacing: `npm run eval -- --delay-ms=<n>` (non-negative integer, default 0, refused otherwise) waits between cases, never after the last one, so free tier embedding limits do not turn cases into `ai_unavailable` failures, and the report header states the delay used (#136).
-
-### Changed
-
 - The fake LLM provider is now a deterministic RAG fake: embeddings by feature hashing of lowercase word tokens (shared words give similar vectors), scripted answers first, otherwise a rewrite request (no `<sources>` block) echoes the last user message and an answer request replies with the first sentence of source 1 followed by `[1]`, or `NO_ANSWER` without sources (#107).
 - Chunk vector search: `searchChunks` returns the 6 chunks closest by cosine distance (score = 1 - distance) with the document title and source URL, only from active documents with an indexed version and only their live version, scoped to the organization and run in a transaction with `SET LOCAL hnsw.ef_search = 100` so the filter still finds 6 rows (#108).
 - Re-embedding: `npm run reembed` (`scripts/reembed.ts`) queues a `document.ingest` job with `reembed: true` for every indexed document of every organization, which skips embedding reuse and swaps the live version atomically, and prints only the queued and skipped counts; reprocess, replace and FAQ edits now share one ingestion queue helper (#114).
 
 ### Fixed
 
+- Answer validation accepts grouped citations such as `[1, 2]` or `[1,2,3]` (up to 6 numbers): every number must be within the sources sent or the answer is the fallback, and the returned text rewrites each group as consecutive single markers (`[1][2]`); a group followed by a link target, like `[1, 2](https://...)`, stays a link label and not a citation (#135).
+- RAG evaluation pacing: `npm run eval -- --delay-ms=<n>` (non-negative integer, default 0, refused otherwise) waits between cases, never after the last one, so free tier embedding limits do not turn cases into `ai_unavailable` failures, and the report header states the delay used (#136).
 - Chat model defaults and retired models: `GEMINI_CHAT_MODELS` now defaults to `gemini-3.5-flash-lite,gemini-3.5-flash` and `GROQ_MODELS` to `openai/gpt-oss-120b,openai/gpt-oss-20b` in `.env.example`, since the previous defaults are no longer offered to new accounts; Gemini 2 models keep `thinkingBudget: 0` while later models send `thinkingLevel: MINIMAL`; and the chat chain now skips a model that answers 404 (retired or unknown) like a 429, a 5xx or a network error, while other client errors still stop it (#134).
 
 ## [0.2.0] - 2026-12-09
@@ -110,7 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker image: multi-stage `Dockerfile` on a digest-pinned `node:22-slim` running as a non-root user with production dependencies only, and a Docker workflow that builds the image, smoke tests `/health` and `/docs/openapi.json` against `pgvector`, and publishes `ghcr.io/plovatto/relaybird-api` from `main` (#9).
 - VM deploy files: `deploy/compose.yaml` (project `relaybird`, loopback port 3101, memory and CPU limits, log rotation, `/health` healthcheck), Caddy site snippet, systemd timer that updates the API image, a CI check that validates the compose file and a README deploy section (#10).
 
-[Unreleased]: https://github.com/Plovatto/API-Relaybird/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Plovatto/API-Relaybird/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Plovatto/API-Relaybird/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Plovatto/API-Relaybird/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Plovatto/API-Relaybird/compare/v0.0.0...v0.1.0
 [0.0.0]: https://github.com/Plovatto/API-Relaybird/releases/tag/v0.0.0
