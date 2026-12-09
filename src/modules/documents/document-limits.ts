@@ -23,13 +23,13 @@ export const assertWithinPlanLimits = async (
   const totals = await sumDocumentTotals(db, organization.id);
   const limits = limitsFor(organization.plan);
 
-  if (totals.documents + addedDocuments > limits.documents) {
+  if (addedDocuments > 0 && totals.documents + addedDocuments > limits.documents) {
     throw planLimitReached('documents', limits.documents, totals.documents);
   }
-  if (totals.storageBytes + addedBytes > limits.storageBytes) {
+  if (addedBytes > 0 && totals.storageBytes + addedBytes > limits.storageBytes) {
     throw planLimitReached('storageBytes', limits.storageBytes, totals.storageBytes);
   }
-  if (totals.chunks >= limits.chunks) {
+  if (addedDocuments > 0 && totals.chunks >= limits.chunks) {
     throw planLimitReached('chunks', limits.chunks, totals.chunks);
   }
 };

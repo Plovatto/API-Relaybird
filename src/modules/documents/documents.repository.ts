@@ -5,6 +5,7 @@ import {
   documents,
   users,
   type Document,
+  type DocumentSourceType,
   type DocumentStatus,
   type NewDocument,
 } from '../../database/schema/index.js';
@@ -202,4 +203,34 @@ export const insertDocument = async (
     .onConflictDoNothing({ target: [documents.organizationId, documents.contentHash] })
     .returning({ id: documents.id });
   return inserted.length > 0;
+};
+
+export interface DocumentFileReplacement {
+  sizeBytes: number;
+  contentHash: string;
+  sourceType: DocumentSourceType;
+  updatedAt: Date;
+}
+
+export const replaceDocumentFile = async (
+  db: Database,
+  organizationId: string,
+  documentId: string,
+  { sizeBytes, contentHash, sourceType, updatedAt }: DocumentFileReplacement,
+): Promise<number | undefined> => {
+  const [row] = await db
+    .update(documents)
+    .set({
+      sizeBytes,
+      contentHash,
+      sourceType,
+      revision: sql`${documents.revision} + 1`,
+      status: 'queued',
+      progress: 0,
+      errorCode: null,
+      updatedAt,
+    })
+    .where(scoped(db, organizationId).within(documents, eq(documents.id, documentId)))
+    .returning({ revision: documents.revision });
+  return row?.revision;
 };

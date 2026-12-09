@@ -12,7 +12,8 @@ export type FileRefusalReason =
   | 'uncompressed_too_large'
   | 'zip64'
   | 'encrypted'
-  | 'invalid_text';
+  | 'invalid_text'
+  | 'family_mismatch';
 
 export type FileDetection =
   { ok: true; kind: FileKind; content: Uint8Array } | { ok: false; reason: FileRefusalReason };
