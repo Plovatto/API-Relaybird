@@ -5,7 +5,7 @@ import { limitsFor } from '../../config/plans.js';
 import type { Database } from '../../database/client.js';
 import { bumpKbVersion } from '../../database/kb-version.js';
 import { lockOrganization } from '../../database/locks.js';
-import type { Organization, Plan } from '../../database/schema/index.js';
+import type { DocumentSourceType, Organization, Plan } from '../../database/schema/index.js';
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { hashContent } from '../../lib/content-hash.js';
@@ -162,19 +162,16 @@ export const createDocumentsService = ({
     }
   };
 
-  const upload = async (
+  const createQueuedDocument = async (
     { userId, organization, ip }: UploadActor,
-    file: UploadedFile,
+    { fileName, content }: UploadedFile,
+    sourceType: DocumentSourceType,
   ): Promise<DocumentResponse> => {
-    const detection = detectFileKind(file.content, file.fileName);
-    if (!detection.ok) throw fileTypeNotAllowedError(detection.reason);
-    const sizeBytes = file.content.byteLength;
-    assertWithinKindLimit(detection.kind, sizeBytes);
-
+    const sizeBytes = content.byteLength;
     const documentId = uuidv7();
     const storageKey = documentKey(organization.id, documentId);
-    const contentHash = hashContent(file.content);
-    const title = documentTitleFrom(file.fileName);
+    const contentHash = hashContent(content);
+    const title = documentTitleFrom(fileName);
     const now = clock();
     const progress = { stored: false };
 
@@ -187,12 +184,12 @@ export const createDocumentsService = ({
           addedDocuments: 1,
           addedBytes: sizeBytes,
         });
-        await storage.put(storageKey, file.content);
+        await storage.put(storageKey, content);
         progress.stored = true;
         const inserted = await insertDocument(tx, organization.id, {
           id: documentId,
           title,
-          sourceType: detection.kind,
+          sourceType,
           storageKey,
           sizeBytes,
           contentHash,
@@ -215,7 +212,7 @@ export const createDocumentsService = ({
           actorUserId: userId,
           targetType: 'document',
           targetId: documentId,
-          metadata: { title, sourceType: detection.kind, sizeBytes },
+          metadata: { title, sourceType, sizeBytes },
           ...(ip === undefined ? {} : { ip }),
         });
         const record = await findDocument(tx, organization.id, documentId);
@@ -226,6 +223,13 @@ export const createDocumentsService = ({
       if (progress.stored) await discardObject(storageKey);
       throw error;
     }
+  };
+
+  const upload = (actor: UploadActor, file: UploadedFile): Promise<DocumentResponse> => {
+    const detection = detectFileKind(file.content, file.fileName);
+    if (!detection.ok) throw fileTypeNotAllowedError(detection.reason);
+    assertWithinKindLimit(detection.kind, file.content.byteLength);
+    return createQueuedDocument(actor, file, detection.kind);
   };
 
   const remove = async (actor: DocumentActor, documentId: string): Promise<void> =>
