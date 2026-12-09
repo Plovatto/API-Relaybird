@@ -23,7 +23,7 @@ Every push to `main` publishes the image to `ghcr.io/plovatto/relaybird-api` wit
 
 ## Deploy (VM)
 
-The files in [`deploy/`](deploy) run the published image on a single VM behind Caddy. Production boot needs a real LLM provider, which arrives in Phase 3: the server refuses `LLM_PROVIDER=fake` in production, and Gemini and Groq are not implemented yet.
+The files in [`deploy/`](deploy) run the published image on a single VM behind Caddy. Production boot needs a real LLM provider, which arrives in Phase 3: the server refuses `LLM_PROVIDER=fake` in production, Gemini chat and embeddings are implemented (`GEMINI_CHAT_MODELS` is a comma-separated list tried in order), and Groq is not implemented yet.
 
 1. Copy `deploy/compose.yaml` to `/opt/relaybird/compose.yaml`.
 2. Create `/etc/relaybird/api.env` from `.env.example` with `NODE_ENV=production` and real values, then run `chmod 600 /etc/relaybird/api.env`.

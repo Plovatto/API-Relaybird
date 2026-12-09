@@ -187,7 +187,7 @@ describe('POST /api/auth/signup', () => {
         NODE_ENV: 'production',
         LLM_PROVIDER: 'gemini',
         GEMINI_API_KEY: 'key',
-        GEMINI_CHAT_MODEL: 'chat',
+        GEMINI_CHAT_MODELS: 'chat',
         GEMINI_EMBED_MODEL: 'embed',
       },
     );

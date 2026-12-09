@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Assistant schema: migration `0007_assistant_schema` adds `assistant_settings` (name, tone, localized welcome and fallback texts, similarity threshold between 0.50 and 0.90, handoff switch, extra instructions), `answer_cache` (one row per organization, question hash and knowledge base version), `usage_counters` (monthly AI messages and tokens per organization), `organizations.is_demo` and the `assistant.updated` audit type, with the three tables kept out of services by the restricted-imports rule and the Phase 3 constants in `src/config/assistant.ts` (#104).
 - Answer validation: `validateAnswer` turns an answer into the fallback when it contains `NO_ANSWER`, has no `[n]` marker or cites a marker outside the sources sent, keeps Markdown links and bare `http(s)` URLs only when the exact URL is in a sent source (content or `source_url`, otherwise the link becomes its label and a bare URL is removed), and returns unique citations in first-appearance order with a 200-character snippet. Link scanning is a single linear pass (#110).
 - Question normalization and handoff matching: `normalizeQuestion` (NFKC, lowercase, accents, punctuation and spaces) and `isHandoffRequest`, which matches the Portuguese and English handoff expressions, singular and plural, on whole words (#110).
+- Gemini chat with a model fallback chain: `GeminiProvider` streams `generateContentStream` (system messages become the system instruction, assistant messages the `model` role, thinking disabled, temperature and output token cap per call, abort signal forwarded), `LlmProvider.complete` and `stream` accept `ChatOptions` (`maxOutputTokens`, `temperature`, `signal`, `onModel`), and `ChatChain` tries the models in order, skipping a model on a 429, a 5xx, a network error or when no token arrives in 8 seconds, never switching models after the first token, reporting the answering model through `onModel` and raising `LlmProviderError` when every model fails; the factory builds embeddings and the chat chain from the Gemini client (#105).
+
+### Changed
+
+- `GEMINI_CHAT_MODEL` and `GROQ_MODEL` are replaced by `GEMINI_CHAT_MODELS` and `GROQ_MODELS`, comma-separated lists in order of preference (trimmed, at least one entry); the singular names are no longer read (#105).
 
 ### Changed
 

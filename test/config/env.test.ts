@@ -41,7 +41,7 @@ describe('env', () => {
       NODE_ENV: 'production',
       LLM_PROVIDER: 'gemini',
       GEMINI_API_KEY: 'key',
-      GEMINI_CHAT_MODEL: 'chat',
+      GEMINI_CHAT_MODELS: 'chat',
       GEMINI_EMBED_MODEL: 'embed',
       STORAGE_DRIVER: 'memory',
     });
@@ -55,7 +55,7 @@ describe('env', () => {
       NODE_ENV: 'production',
       LLM_PROVIDER: 'gemini',
       GEMINI_API_KEY: 'key',
-      GEMINI_CHAT_MODEL: 'chat',
+      GEMINI_CHAT_MODELS: 'chat',
       GEMINI_EMBED_MODEL: 'embed',
       GLOBAL_RATE_LIMIT_PER_MINUTE: '5000',
     });
@@ -104,7 +104,7 @@ describe('env', () => {
     const message = messageOf({ ...validEnvSource(), LLM_PROVIDER: 'gemini' });
 
     expect(message).toContain('GEMINI_API_KEY');
-    expect(message).toContain('GEMINI_CHAT_MODEL');
+    expect(message).toContain('GEMINI_CHAT_MODELS');
     expect(message).toContain('GEMINI_EMBED_MODEL');
   });
 
@@ -112,7 +112,7 @@ describe('env', () => {
     const message = messageOf({ ...validEnvSource(), LLM_PROVIDER: 'groq' });
 
     expect(message).toContain('GROQ_API_KEY');
-    expect(message).toContain('GROQ_MODEL');
+    expect(message).toContain('GROQ_MODELS');
     expect(message).toContain('GEMINI_EMBED_MODEL');
   });
 
@@ -121,11 +121,44 @@ describe('env', () => {
       ...validEnvSource(),
       LLM_PROVIDER: 'gemini',
       GEMINI_API_KEY: 'fake-gemini-key',
-      GEMINI_CHAT_MODEL: 'fake-chat',
+      GEMINI_CHAT_MODELS: 'fake-chat',
       GEMINI_EMBED_MODEL: 'fake-embed',
     });
 
     expect(env.LLM_PROVIDER).toBe('gemini');
+  });
+
+  it('RF-AI-13 parses a comma-separated model list into trimmed entries in order', () => {
+    const env = parseEnv({
+      ...validEnvSource(),
+      LLM_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'fake-gemini-key',
+      GEMINI_CHAT_MODELS: 'a, b ,c',
+      GEMINI_EMBED_MODEL: 'fake-embed',
+      GROQ_MODELS: 'x,y',
+    });
+
+    expect(env.GEMINI_CHAT_MODELS).toEqual(['a', 'b', 'c']);
+    expect(env.GROQ_MODELS).toEqual(['x', 'y']);
+  });
+
+  it('RF-AI-13 refuses a model list without any model', () => {
+    const message = messageOf({ ...validEnvSource(), GEMINI_CHAT_MODELS: ' , ,' });
+
+    expect(message).toContain('GEMINI_CHAT_MODELS');
+    expect(message).toContain('at least one model');
+  });
+
+  it('RF-AI-13 no longer reads the singular model variables', () => {
+    const message = messageOf({
+      ...validEnvSource(),
+      LLM_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'fake-gemini-key',
+      GEMINI_CHAT_MODEL: 'old-chat',
+      GEMINI_EMBED_MODEL: 'fake-embed',
+    });
+
+    expect(message).toContain('GEMINI_CHAT_MODELS');
   });
 
   it('applies defaults to optional variables', () => {
