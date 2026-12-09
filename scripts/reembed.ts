@@ -1,10 +1,9 @@
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { Logger } from 'pino';
 import { EnvError, parseEnv, type Env } from '../src/config/env.js';
 import { createLogger } from '../src/config/logger.js';
 import { createDatabase, createPool, type Database } from '../src/database/client.js';
 import { systemClock, type Clock } from '../src/lib/clock.js';
+import { isMainModule } from '../src/lib/main-module.js';
 import { publishDocumentQueued } from '../src/modules/documents/document-status.js';
 import { requeueDocumentIngestion } from '../src/modules/documents/ingestion-queue.js';
 import { listIndexedDocuments } from '../src/modules/documents/ingestion.repository.js';
@@ -73,6 +72,6 @@ const run = async (): Promise<void> => {
   }
 };
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   await run();
 }

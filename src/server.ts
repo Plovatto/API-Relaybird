@@ -1,29 +1,21 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
-import { DOCUMENT_INGEST_JOB } from './config/documents.js';
 import { EnvError, parseEnv, type Env } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createDatabase, createPool } from './database/client.js';
 import { runMigrations } from './database/migrate.js';
-import { HandlerRegistry, Worker } from './jobs/index.js';
+import { Worker } from './jobs/index.js';
+import { registerJobHandlers } from './jobs/register-handlers.js';
 import { systemClock } from './lib/clock.js';
 import { createPasswordHasher } from './lib/password.js';
 import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
 import { createSessionService } from './modules/auth/session.service.js';
-import {
-  createDocumentIngestionHandler,
-  DOCUMENT_INGEST_HANDLER_OPTIONS,
-} from './modules/documents/index.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
-import {
-  createOrganizationPurgeHandler,
-  ORGANIZATION_PURGE_JOB,
-} from './modules/organizations/index.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
 import { createLateBoundRealtimeHub, createRealtimeServer } from './sockets/index.js';
-import { createStorage, createStorageDeleteHandler, STORAGE_DELETE_JOB } from './storage/index.js';
+import { createStorage } from './storage/index.js';
 
 const loadEnv = (): Env => {
   try {
@@ -90,24 +82,17 @@ const realtime = createRealtimeServer(httpServer, {
 
 realtimeHub.bind(realtime.hub);
 
-const registry = new HandlerRegistry()
-  .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
-  .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage))
-  .register(
-    DOCUMENT_INGEST_JOB.type,
-    createDocumentIngestionHandler({
-      db,
-      storage,
-      llm,
-      extractor: createWorkerExtractor(),
-      fetchPage: safeFetchPage,
-      realtime: realtimeHub,
-      clock: systemClock,
-      logger,
-      embedDailyLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
-    }),
-    DOCUMENT_INGEST_HANDLER_OPTIONS,
-  );
+const registry = registerJobHandlers({
+  db,
+  storage,
+  llm,
+  extractor: createWorkerExtractor(),
+  fetchPage: safeFetchPage,
+  realtime: realtimeHub,
+  clock: systemClock,
+  logger,
+  embedDailyLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
+});
 
 const worker = new Worker({ db, registry, logger });
 
