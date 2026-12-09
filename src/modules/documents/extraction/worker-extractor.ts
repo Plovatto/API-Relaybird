@@ -26,12 +26,16 @@ const defaultScript = () =>
     import.meta.url,
   );
 
-const typeScriptBootstrap = (script: URL) =>
-  `import('tsx/esm/api').then(({ register }) => { register(); return import(${JSON.stringify(script.href)}); });`;
+const TYPESCRIPT_BOOTSTRAP =
+  "const { workerData } = require('node:worker_threads'); import('tsx/esm/api').then(({ register }) => { register(); return import(workerData.script); });";
 
 const startWorker = (script: URL, resourceLimits: ResourceLimits) =>
   script.pathname.endsWith('.ts')
-    ? new Worker(typeScriptBootstrap(script), { eval: true, resourceLimits })
+    ? new Worker(TYPESCRIPT_BOOTSTRAP, {
+        eval: true,
+        resourceLimits,
+        workerData: { script: script.href },
+      })
     : new Worker(script, { resourceLimits });
 
 const isErrorWithCode = (error: unknown, code: string) =>
