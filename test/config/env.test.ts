@@ -172,4 +172,23 @@ describe('env', () => {
       DEMO_ENABLED: false,
     });
   });
+
+  it('RF-WID-08 accepts a well formed DEMO_WIDGET_PUBLIC_KEY and leaves it optional', () => {
+    const source = validEnvSource();
+    delete source.DEMO_WIDGET_PUBLIC_KEY;
+
+    expect(parseEnv(source).DEMO_WIDGET_PUBLIC_KEY).toBeUndefined();
+    expect(
+      parseEnv({ ...source, DEMO_WIDGET_PUBLIC_KEY: 'pk_live_0123456789abcdefABCDEFgh' })
+        .DEMO_WIDGET_PUBLIC_KEY,
+    ).toBe('pk_live_0123456789abcdefABCDEFgh');
+  });
+
+  it('RF-WID-08 refuses a malformed DEMO_WIDGET_PUBLIC_KEY', () => {
+    for (const value of ['pk_live_short', 'pk_test_0123456789abcdefABCDEFgh', 'not-a-key']) {
+      expect(() => parseEnv({ ...validEnvSource(), DEMO_WIDGET_PUBLIC_KEY: value })).toThrow(
+        'DEMO_WIDGET_PUBLIC_KEY',
+      );
+    }
+  });
 });

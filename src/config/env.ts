@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPublicKey } from '../modules/widget/public-key.js';
 
 export class EnvError extends Error {
   override readonly name = 'EnvError';
@@ -66,6 +67,10 @@ const envSchema = z
       .default('false')
       .transform((value) => value === 'true'),
     DEMO_ORG_SLUG: nonEmpty.optional(),
+    DEMO_WIDGET_PUBLIC_KEY: z
+      .string()
+      .refine(isPublicKey, 'must be pk_live_ followed by 24 letters or digits')
+      .optional(),
   })
   .superRefine((env, ctx) => {
     for (const key of providerKeys[env.LLM_PROVIDER]) {

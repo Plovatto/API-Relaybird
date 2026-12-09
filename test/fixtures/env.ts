@@ -14,4 +14,5 @@ export const validEnvSource = (): Record<string, string | undefined> => ({
   STRIPE_WEBHOOK_SECRET: 'whsec_fake',
   STRIPE_PRICE_PRO: 'price_fake',
   METRICS_TOKEN: 'fake-metrics-token-with-32-chars-min',
+  DEMO_WIDGET_PUBLIC_KEY: 'pk_live_demoFixtureKey0123456789',
 });
