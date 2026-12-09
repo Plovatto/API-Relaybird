@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Assistant prompt builder: `buildAnswerMessages` and `buildRewriteMessages` build the fixed rules, the separate preferences block, numbered `<source>` items inside `<sources>` marked as data and the `<question>` block, keep only the last 6 history messages, and `neutralizeDelimiters` replaces the angle brackets of delimiter look-alikes in every inserted text (#109).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
