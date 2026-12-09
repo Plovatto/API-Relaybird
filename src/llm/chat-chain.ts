@@ -5,6 +5,7 @@ import { LlmProviderError, LlmRateLimitError } from './errors.js';
 import type { ChatOptions, LlmMessage, LlmProvider } from './types.js';
 
 const RATE_LIMIT_STATUS = 429;
+const NOT_FOUND_STATUS = 404;
 const SERVER_ERROR_STATUS = 500;
 
 export interface ChatCandidate {
@@ -26,7 +27,9 @@ interface StartedStream {
 const isSkippable = (error: unknown): boolean =>
   error instanceof LlmRateLimitError ||
   (error instanceof LlmProviderError &&
-    (error.status === undefined || error.status >= SERVER_ERROR_STATUS));
+    (error.status === undefined ||
+      error.status === NOT_FOUND_STATUS ||
+      error.status >= SERVER_ERROR_STATUS));
 
 const toProviderFailure = (error: unknown): LlmProviderError => {
   if (error instanceof LlmProviderError) return error;
