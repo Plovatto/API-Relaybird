@@ -6,6 +6,8 @@ import { buildTestApp, sharedDb, webOrigin } from '../fixtures/app.js';
 import { releaseOwnedOrganization, sessionCookie, signUp, TEST_PASSWORD } from '../helpers/auth.js';
 import { buildMembership } from '../helpers/identity-rows.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
+import { collect, emitWithAck } from '../helpers/socket-harness.js';
+import { pause, waitUntil } from '../helpers/waiting.js';
 
 type Actor = Awaited<ReturnType<typeof signUp>>;
 
@@ -19,39 +21,16 @@ afterAll(async () => {
   await server.close();
 });
 
-const pause = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
-const waitUntil = async (condition: () => boolean) => {
-  for (let attempt = 0; attempt < 100 && !condition(); attempt += 1) await pause(20);
-  expect(condition()).toBe(true);
-};
-
 const connected = async (cookie: string) => {
   const client = server.connect(cookie);
   expect(await server.settle(client)).toBe('connected');
   return client;
 };
 
-const emitWithAck = (client: Socket, event: string, payload: unknown) =>
-  new Promise<unknown>((resolve) => {
-    client.emit(event, payload, resolve);
-  });
-
 const joined = async (cookie: string, orgId: string) => {
   const client = await connected(cookie);
   expect(await emitWithAck(client, 'org:join', { orgId })).toEqual({ ok: true });
   return client;
-};
-
-const collect = (client: Socket, event: string): unknown[] => {
-  const received: unknown[] = [];
-  client.on(event, (payload: unknown) => {
-    received.push(payload);
-  });
-  return received;
 };
 
 const memberOf = async (organizationId: string, role: Role) => {
