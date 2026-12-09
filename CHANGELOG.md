@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `GEMINI_CHAT_MODEL` and `GROQ_MODEL` are replaced by `GEMINI_CHAT_MODELS` and `GROQ_MODELS`, comma-separated lists in order of preference (trimmed, at least one entry); the singular names are no longer read (#105).
 
+### Changed
+
+- The fake LLM provider is now a deterministic RAG fake: embeddings by feature hashing of lowercase word tokens (shared words give similar vectors), scripted answers first, otherwise a rewrite request (no `<sources>` block) echoes the last user message and an answer request replies with the first sentence of source 1 followed by `[1]`, or `NO_ANSWER` without sources (#107).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
