@@ -1,5 +1,3 @@
-import { randomInt } from 'node:crypto';
-import { WIDGET_PUBLIC_KEY } from '../../src/config/widget.js';
 import type { Database } from '../../src/database/client.js';
 import {
   assistantSettings,
@@ -9,16 +7,12 @@ import {
   type NewOrganization,
   type NewWidgetSettings,
 } from '../../src/database/schema/index.js';
+import { generatePublicKey } from '../../src/modules/widget/public-key.js';
 import { buildAssistantSettings } from './assistant-rows.js';
 import { buildOrganization } from './identity-rows.js';
 import { buildWidgetSettings } from './widget-rows.js';
 
-const BASE62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
-export const buildPublicKey = (): string =>
-  `${WIDGET_PUBLIC_KEY.prefix}${Array.from({ length: WIDGET_PUBLIC_KEY.randomLength }, () =>
-    BASE62.charAt(randomInt(BASE62.length)),
-  ).join('')}`;
+export const buildPublicKey = generatePublicKey;
 
 export interface PublicWidgetSeed {
   organization?: Partial<NewOrganization>;
@@ -38,7 +32,9 @@ export const seedPublicWidget = async (
   });
   await db.insert(widgetSettings).values(widgetRow);
   if (assistant) {
-    await db.insert(assistantSettings).values(buildAssistantSettings(organizationRow.id, assistant));
+    await db
+      .insert(assistantSettings)
+      .values(buildAssistantSettings(organizationRow.id, assistant));
   }
   return { organizationId: organizationRow.id, publicKey: widgetRow.publicKey };
 };
