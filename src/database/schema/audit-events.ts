@@ -16,6 +16,7 @@ export const AUDIT_EVENT_TYPES = [
   'document.created',
   'document.replaced',
   'document.deleted',
+  'assistant.updated',
 ] as const;
 
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
