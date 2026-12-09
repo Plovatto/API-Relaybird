@@ -39,6 +39,12 @@ describe('business table import rule', { timeout: 30_000 }, () => {
     'assistantSettings',
     'answerCache',
     'usageCounters',
+    'widgetSettings',
+    'visitors',
+    'conversations',
+    'messages',
+    'citations',
+    'unansweredQuestions',
   ])('SEG-01 blocks importing %s in a service file', async (table) => {
     const found = await restrictedImportMessages(
       serviceFile,

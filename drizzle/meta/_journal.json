@@ -57,6 +57,13 @@
       "when": 1796831725424,
       "tag": "0007_assistant_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796853032529,
+      "tag": "0008_widget_schema",
+      "breakpoints": true
     }
   ]
 }
