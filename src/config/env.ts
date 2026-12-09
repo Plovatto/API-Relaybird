@@ -28,6 +28,7 @@ const envSchema = z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    GLOBAL_RATE_LIMIT_PER_MINUTE: positiveInt.optional(),
     DATABASE_URL: z.url(),
     WEB_ORIGIN: z.url().refine(isOrigin, 'must be an origin without path or trailing slash'),
     ENCRYPTION_KEY: z.string().refine(isBase64Key, 'must be base64 encoding exactly 32 bytes'),
@@ -79,6 +80,13 @@ const envSchema = z
         code: 'custom',
         path: ['LLM_PROVIDER'],
         message: 'fake is not allowed when NODE_ENV is production',
+      });
+    }
+    if (env.GLOBAL_RATE_LIMIT_PER_MINUTE !== undefined && env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GLOBAL_RATE_LIMIT_PER_MINUTE'],
+        message: 'is not allowed when NODE_ENV is production',
       });
     }
   });

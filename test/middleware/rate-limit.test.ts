@@ -26,6 +26,16 @@ describe('rate limit', () => {
     expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
   });
 
+  it('SEG-16 GLOBAL_RATE_LIMIT_PER_MINUTE sets the per-IP limit', async () => {
+    const app = buildTestApp({}, { GLOBAL_RATE_LIMIT_PER_MINUTE: '1' });
+
+    await request(app).get('/nope');
+    const response = await request(app).get('/nope');
+
+    expect(response.status).toBe(429);
+    expect(response.body).toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
   it('SEG-16 answers the 429 in pt when Accept-Language asks for it', async () => {
     const app = buildTestApp({ rateLimit: { ...tightLimit, limit: 1 } });
 

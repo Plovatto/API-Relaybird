@@ -2,7 +2,7 @@ import express, { type Express } from 'express';
 import type { Logger } from 'pino';
 import { createHttpLogger } from './config/logger.js';
 import {
-  GLOBAL_RATE_LIMIT,
+  globalRateLimitFor,
   INVITE_PREVIEW_RATE_LIMIT,
   JSON_BODY_LIMIT,
   USER_RATE_LIMIT,
@@ -54,7 +54,7 @@ export const createApp = ({
   passwordHasher,
   clock = systemClock,
   realtime,
-  rateLimit = GLOBAL_RATE_LIMIT,
+  rateLimit = globalRateLimitFor(env.GLOBAL_RATE_LIMIT_PER_MINUTE),
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
   urlResolver,
