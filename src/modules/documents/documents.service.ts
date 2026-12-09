@@ -25,10 +25,12 @@ import {
 import { resolvePublicAddresses, systemResolver, type HostResolver } from '../../lib/ssrf-guard.js';
 import { UrlBlockedError, UrlUnreachableError } from '../../lib/url-errors.js';
 import { enqueue } from '../../jobs/enqueue.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import { documentKey, type ObjectStorage } from '../../storage/index.js';
 import { STORAGE_DELETE_JOB } from '../../storage/storage-delete.job.js';
 import type { AuditService } from '../audit/index.js';
 import { assertWithinPlanLimits } from './document-limits.js';
+import { publishDocumentQueued } from './document-status.js';
 import { isReplaceableSource, replacementKindAllowed } from './document-families.js';
 import { documentTitleFrom, urlTitleFrom } from './document-title.js';
 import { normalizeDocumentUrl, urlContentHash } from './document-url.js';
@@ -65,6 +67,7 @@ export interface DocumentsServiceDeps {
   audit: AuditService;
   logger: Logger;
   urlResolver?: HostResolver;
+  realtime?: RealtimeHub;
 }
 
 export interface UploadActor {
@@ -117,6 +120,7 @@ export const createDocumentsService = ({
   audit,
   logger,
   urlResolver = systemResolver,
+  realtime = noopRealtimeHub,
 }: DocumentsServiceDeps) => {
   const list = async (
     organizationId: string,
@@ -200,7 +204,7 @@ export const createDocumentsService = ({
     }
   };
 
-  const createQueuedDocument = async (
+  const insertQueuedDocument = async (
     { userId, organization, ip }: UploadActor,
     { title, sourceType, sourceUrl, contentHash, content }: QueuedSource,
   ): Promise<DocumentResponse> => {
@@ -263,6 +267,15 @@ export const createDocumentsService = ({
     }
   };
 
+  const createQueuedDocument = async (
+    actor: UploadActor,
+    source: QueuedSource,
+  ): Promise<DocumentResponse> => {
+    const created = await insertQueuedDocument(actor, source);
+    publishDocumentQueued(realtime, actor.organization.id, created.id);
+    return created;
+  };
+
   const upload = (actor: UploadActor, file: UploadedFile): Promise<DocumentResponse> => {
     const detection = detectFileKind(file.content, file.fileName);
     if (!detection.ok) throw fileTypeNotAllowedError(detection.reason);
@@ -318,8 +331,8 @@ export const createDocumentsService = ({
       }
     });
 
-  const reprocess = async (actor: DocumentActor, documentId: string): Promise<DocumentResponse> =>
-    db.transaction(async (tx) => {
+  const reprocess = async (actor: DocumentActor, documentId: string): Promise<DocumentResponse> => {
+    const reprocessed = await db.transaction(async (tx) => {
       const before = await findDocument(tx, actor.organizationId, documentId);
       if (!before) throw notFound();
       const { status, sourceType } = before.document;
@@ -339,6 +352,9 @@ export const createDocumentsService = ({
       if (!after) throw notFound();
       return toDocumentResponse(after);
     });
+    publishDocumentQueued(realtime, actor.organizationId, documentId);
+    return reprocessed;
+  };
 
   const replaceFile = async (
     { userId, organization, ip }: UploadActor,
@@ -352,7 +368,7 @@ export const createDocumentsService = ({
     const contentHash = hashContent(file.content);
     const now = clock();
 
-    return db.transaction(async (tx) => {
+    const replaced = await db.transaction(async (tx) => {
       await lockOrganization(tx, organization.id);
       const current = await findDocument(tx, organization.id, documentId);
       if (!current) throw notFound();
@@ -400,6 +416,8 @@ export const createDocumentsService = ({
       if (!record) throw new AppError(500, 'INTERNAL_ERROR', messages.INTERNAL_ERROR);
       return toDocumentResponse(record);
     });
+    publishDocumentQueued(realtime, organization.id, documentId);
+    return replaced;
   };
 
   return {
