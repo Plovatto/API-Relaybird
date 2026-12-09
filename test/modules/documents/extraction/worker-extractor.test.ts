@@ -21,6 +21,7 @@ import { buildPdf } from '../../../helpers/document-files.js';
 const encode = (text: string) => new TextEncoder().encode(text);
 const fixtureScript = (name: string) =>
   new URL(`../../../fixtures/workers/${name}`, import.meta.url);
+const WORKER_TEST_TIMEOUT_MS = 30_000;
 const SMALL_LIMITS = { maxOldGenerationSizeMb: 24, maxYoungGenerationSizeMb: 4 };
 
 const failure = (promise: Promise<unknown>) =>
@@ -29,7 +30,7 @@ const failure = (promise: Promise<unknown>) =>
     (caught: unknown) => caught,
   );
 
-describe('worker text extraction', () => {
+describe('worker text extraction', { timeout: WORKER_TEST_TIMEOUT_MS }, () => {
   it('SEG-13 extraction runs in a worker thread', async () => {
     const extractor = createWorkerExtractor();
 
@@ -43,7 +44,7 @@ describe('worker text extraction', () => {
       blocks: [{ kind: 'paragraph', text: 'A paragraph inside a PDF page.' }],
     });
     expect(unpdfLoads.count).toBe(0);
-  }, 30_000);
+  });
 
   it('SEG-13 a worker that runs past the timeout is terminated with PROCESSING_FAILED', async () => {
     const extractor = createWorkerExtractor({
