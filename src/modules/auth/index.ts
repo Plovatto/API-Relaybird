@@ -68,7 +68,14 @@ export const createAuthModule = ({
     loginAttempts,
     ...(realtime ? { realtime } : {}),
   });
-  const profile = createProfileService({ db, clock, passwordHasher, sessions, loginAttempts });
+  const profile = createProfileService({
+    db,
+    clock,
+    passwordHasher,
+    sessions,
+    loginAttempts,
+    ...(realtime ? { realtime } : {}),
+  });
   const middleware = createAuthMiddleware(sessions, userRateLimit);
   const router = createAuthRouter({
     service,

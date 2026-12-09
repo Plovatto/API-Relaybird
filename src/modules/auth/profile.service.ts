@@ -10,6 +10,7 @@ import { findUserById } from './auth.repository.js';
 import type { LoginAttempts } from './login-attempts.service.js';
 import type { ChangePasswordBody, ProfileResponse, UpdateProfileBody } from './profile.model.js';
 import { updateUserPasswordHash, updateUserProfile } from './profile.repository.js';
+import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { SessionService } from './session.service.js';
 import { toUserProfile } from './auth.service.js';
 
@@ -19,6 +20,7 @@ export interface ProfileServiceDeps {
   passwordHasher: PasswordHasher;
   sessions: SessionService;
   loginAttempts: LoginAttempts;
+  realtime?: RealtimeHub;
 }
 
 export interface PasswordChangeResult {
@@ -34,6 +36,7 @@ export const createProfileService = ({
   passwordHasher,
   sessions,
   loginAttempts,
+  realtime = noopRealtimeHub,
 }: ProfileServiceDeps) => {
   const updateProfile = async (
     { userId }: AuthContext,
@@ -63,6 +66,7 @@ export const createProfileService = ({
       const { token: sessionToken } = await sessions.create(userId, client, tx);
       return { sessionToken, revokedSessionIds, body: { user: toUserProfile(user) } };
     });
+    realtime.disconnectSessions(result.revokedSessionIds);
     return { sessionToken: result.sessionToken, body: result.body };
   };
 
