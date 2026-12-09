@@ -69,12 +69,12 @@ describe('demo organization seed', () => {
         .from(documents)
         .where(eq(documents.organizationId, result.organizationId));
       expect(rows.map(({ title }) => title).sort()).toEqual([
-        'catalog-and-prices.md',
-        'delivery-and-pickup.md',
-        'frequently-asked-questions.md',
-        'hours-and-contact.md',
-        'plant-care-guide.md',
-        'returns-and-exchanges.md',
+        'Catalog and prices',
+        'Delivery and pickup',
+        'Frequently asked questions',
+        'Hours and contact',
+        'Plant care guide',
+        'Returns and exchanges',
       ]);
       const stored = await db
         .select({ id: chunks.id })
@@ -132,6 +132,28 @@ describe('demo organization seed', () => {
       expect(second.documents.map(({ id }) => id).sort()).toEqual(
         first.documents.map(({ id }) => id).sort(),
       );
+    },
+    SEED_TIMEOUT_MS,
+  );
+
+  it(
+    'RF-AI-15 running the seed again restores the readable titles',
+    async () => {
+      const db = sharedDb();
+      const deps = buildSeedDeps(db, { slug: 'demo-titles' });
+      const first = await seedDemoOrganization(deps);
+      const [firstId] = first.documents.map(({ id }) => id);
+      if (firstId === undefined) throw new Error('no document seeded');
+      await db.update(documents).set({ title: 'renamed.md' }).where(eq(documents.id, firstId));
+
+      await seedDemoOrganization(deps);
+
+      const rows = await db
+        .select({ title: documents.title })
+        .from(documents)
+        .where(eq(documents.organizationId, first.organizationId));
+      expect(rows.map(({ title }) => title)).not.toContain('renamed.md');
+      expect(rows).toHaveLength(6);
     },
     SEED_TIMEOUT_MS,
   );

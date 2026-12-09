@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import type { Logger } from 'pino';
 import { v7 as uuidv7 } from 'uuid';
 import { parseEnv } from '../src/config/env.js';
@@ -12,6 +12,7 @@ import { Worker } from '../src/jobs/index.js';
 import { registerJobHandlers } from '../src/jobs/register-handlers.js';
 import { AppError } from '../src/lib/app-error.js';
 import { systemClock, type Clock } from '../src/lib/clock.js';
+import { isMainModule } from '../src/lib/main-module.js';
 import { createPasswordHasher, type PasswordHasher } from '../src/lib/password.js';
 import { safeFetchPage } from '../src/lib/safe-fetch.js';
 import { createLlmProvider } from '../src/llm/factory.js';
@@ -36,6 +37,15 @@ export const DEMO_DEFAULT_SLUG = 'fernwood-plant-studio';
 export const DEMO_OWNER_EMAIL = 'demo-owner@relaybird.dev';
 export const DEMO_OWNER_NAME = 'Fernwood Owner';
 export const SEED_DOCUMENTS_DIRECTORY = fileURLToPath(new URL('../seed/fernwood/', import.meta.url));
+
+const DOCUMENT_TITLES: Record<string, string> = {
+  'catalog-and-prices.md': 'Catalog and prices',
+  'delivery-and-pickup.md': 'Delivery and pickup',
+  'frequently-asked-questions.md': 'Frequently asked questions',
+  'hours-and-contact.md': 'Hours and contact',
+  'plant-care-guide.md': 'Plant care guide',
+  'returns-and-exchanges.md': 'Returns and exchanges',
+};
 
 const PASSWORD_BYTES = 32;
 const DOCUMENT_LIST_LIMIT = 100;
@@ -118,8 +128,11 @@ const readSeedFiles = async (directory: string) => {
   );
 };
 
-const isDuplicate = (error: unknown): boolean =>
-  error instanceof AppError && error.code === 'DOCUMENT_DUPLICATE';
+const duplicateDocumentId = (error: unknown): string | undefined => {
+  if (!(error instanceof AppError) || error.code !== 'DOCUMENT_DUPLICATE') return undefined;
+  const id = error.details?.documentId;
+  return typeof id === 'string' ? id : undefined;
+};
 
 const drainJobs = async (worker: Worker): Promise<void> => {
   while (await worker.runOnce()) {
@@ -153,10 +166,18 @@ export const seedDemoOrganization = async (deps: SeedDeps): Promise<SeedResult> 
     ip: undefined,
   };
   for (const file of await readSeedFiles(documentsDirectory)) {
+    const title = DOCUMENT_TITLES[file.fileName];
+    let documentId: string;
     try {
-      await documents.upload(actor, file);
+      documentId = (await documents.upload(actor, file)).id;
     } catch (error) {
-      if (!isDuplicate(error)) throw error;
+      const existingId = duplicateDocumentId(error);
+      if (existingId === undefined) throw error;
+      documentId = existingId;
+    }
+    if (title !== undefined) {
+      const current = await documents.get(organization.id, documentId);
+      if (current.title !== title) await documents.update(organization.id, documentId, { title });
     }
   }
   const worker = new Worker({
@@ -216,6 +237,6 @@ const runFromEnvironment = async (): Promise<void> => {
   }
 };
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMainModule(import.meta.url)) {
   await runFromEnvironment();
 }
