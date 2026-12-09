@@ -56,7 +56,7 @@ describe('chunk vector search on Postgres', { timeout: 120_000 }, () => {
 
   it('RNF-03 test-pg: search over 5,000 chunks answers within the informational budget', async () => {
     const { db, organization } = await seed();
-    const embedding = buildAngledEmbedding(0.001);
+    const embedding = buildAngledEmbedding(0);
     await findNearestChunks(db, organization.id, embedding, 6);
 
     const startedAt = performance.now();
