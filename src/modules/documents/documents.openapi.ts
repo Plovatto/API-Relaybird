@@ -9,6 +9,7 @@ import {
   DocumentUsageSchema,
   DocumentsOrganizationParamsSchema,
   ImportFaqCsvBodySchema,
+  ImportUrlBodySchema,
   UpdateDocumentBodySchema,
   UploadDocumentBodySchema,
 } from './documents.model.js';
@@ -32,6 +33,7 @@ export const registerDocumentsOpenApi = (registry: OpenAPIRegistry): void => {
   const body = registry.register('UpdateDocumentBody', UpdateDocumentBodySchema);
   const uploadBody = registry.register('UploadDocumentBody', UploadDocumentBodySchema);
   const faqCsvBody = registry.register('ImportFaqCsvBody', ImportFaqCsvBodySchema);
+  const urlBody = registry.register('ImportUrlBody', ImportUrlBodySchema);
 
   registry.registerPath({
     method: 'post',
@@ -98,6 +100,42 @@ export const registerDocumentsOpenApi = (registry: OpenAPIRegistry): void => {
       ),
       422: errorResponse(
         'PLAN_LIMIT_REACHED: the plan limit of documents, storage or chunks is reached (details.resource, limit, used).',
+      ),
+      429: errorResponse(
+        'RATE_LIMITED: more than 20 uploads in an hour for this organization, or more than 300 requests per minute for this user.',
+      ),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/orgs/{orgId}/documents/url',
+    summary: 'Import one public web page into the knowledge base',
+    description:
+      'JSON { url }. The address is normalized (lowercase scheme and host, no fragment, no default port) and checked before anything is created: only http and https on port 80 or 443, no credentials, and every address of the host must be public. The document is created queued with source type url; the worker fetches the page (at most 3 redirects, each checked again, 10 s, 2 MB, HTML only), stores the original HTML and extracts the main content. Fetch failures end the document failed with URL_BLOCKED, URL_UNREACHABLE (after the retries), DOCUMENT_TOO_LARGE or PLAN_LIMIT_REACHED. Reprocessing a ready URL document fetches the page again. Shares the limit of 20 uploads per hour per organization. Requires documents:write (owner and admin).',
+    tags: ['documents'],
+    request: {
+      params: DocumentsOrganizationParamsSchema,
+      body: { content: { 'application/json': { schema: urlBody } } },
+    },
+    responses: {
+      202: {
+        description: 'The accepted document, queued for ingestion.',
+        content: { 'application/json': { schema: document } },
+      },
+      400: errorResponse(
+        'VALIDATION_FAILED: missing, empty or oversized url (up to 2,048 characters). URL_BLOCKED: not a valid http or https address, credentials or another port in it, or a host with a private, loopback, link-local or reserved address.',
+      ),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse(
+        'FORBIDDEN: the role of the member lacks documents:write. ORIGIN_NOT_ALLOWED: the Origin header is missing or not the web origin.',
+      ),
+      404: errorResponse(NOT_FOUND_ORG),
+      409: errorResponse(
+        'DOCUMENT_DUPLICATE: the organization already imported the same normalized address (details.documentId).',
+      ),
+      422: errorResponse(
+        'PLAN_LIMIT_REACHED: the plan limit of documents or chunks is reached (details.resource, limit, used).',
       ),
       429: errorResponse(
         'RATE_LIMITED: more than 20 uploads in an hour for this organization, or more than 300 requests per minute for this user.',

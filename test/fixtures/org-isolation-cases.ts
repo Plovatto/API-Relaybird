@@ -72,6 +72,10 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     params: {},
     body: {},
   })),
+  'POST /api/orgs/{orgId}/documents/url': guarded('documents:write', () => ({
+    params: {},
+    body: {},
+  })),
   'GET /api/orgs/{orgId}/documents/usage': guarded('documents:read'),
   'GET /api/orgs/{orgId}/documents/{id}': guarded(
     'documents:read',

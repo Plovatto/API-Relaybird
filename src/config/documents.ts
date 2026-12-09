@@ -48,6 +48,7 @@ export const EXTRACTION = {
 export const URL_IMPORT = {
   allowedProtocols: ['http:', 'https:'],
   allowedPorts: [80, 443],
+  maxUrlLength: 2048,
   maxRedirects: 3,
   timeoutMs: 10 * SECOND_MS,
   maxBodyBytes: 2 * MEGABYTE,

@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 import { MAX_CONCURRENT_UPLOAD_BODIES, UPLOAD_RATE_LIMIT } from '../../config/documents.js';
 import type { Database } from '../../database/client.js';
 import type { Clock } from '../../lib/clock.js';
+import type { HostResolver } from '../../lib/ssrf-guard.js';
 import { createUploadReader } from '../../lib/multipart-upload.js';
 import { organizationRateLimit } from '../../middleware/rate-limit.js';
 import type { ObjectStorage } from '../../storage/index.js';
@@ -16,6 +17,7 @@ export interface DocumentsModuleDeps {
   storage: ObjectStorage;
   audit: AuditService;
   logger: Logger;
+  urlResolver?: HostResolver;
 }
 
 export const createDocumentsModule = (deps: DocumentsModuleDeps): { router: Router } => ({
