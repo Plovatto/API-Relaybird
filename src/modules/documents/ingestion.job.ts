@@ -13,7 +13,7 @@ import {
   UrlUnreachableError,
 } from '../../lib/url-errors.js';
 import { z } from '../../lib/zod.js';
-import { nextUtcMidnight, reserveEmbedCalls } from '../../llm/embedding-guard.js';
+import { nextUtcMidnight, reservePlatformCalls } from '../../llm/platform-guard.js';
 import { LlmRateLimitError } from '../../llm/errors.js';
 import type { LlmProvider } from '../../llm/types.js';
 import type { RealtimeHub } from '../../sockets/index.js';
@@ -191,7 +191,7 @@ export const createDocumentIngestionHandler = ({
       if (start > 0) await extendLease();
       const batch = pending.slice(start, start + batchSize);
       const now = clock();
-      if (!(await reserveEmbedCalls(db, batch.length, now, embedDailyLimit))) {
+      if (!(await reservePlatformCalls(db, 'embedCalls', batch.length, now, embedDailyLimit))) {
         throw new RetryLaterError(nextUtcMidnight(now).getTime() - now.getTime());
       }
       const embedded = await embedBatch(batch);
