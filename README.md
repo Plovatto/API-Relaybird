@@ -43,7 +43,7 @@ After changing the embedding model, run `npm run reembed` from a checkout with t
 
 ## Evaluation
 
-`npm run eval` asks the questions in `eval/*.yaml` (answerable, out-of-scope and manipulation attempts, in Portuguese and English) to the answer engine and writes `eval/report.md` with accuracy, correct refusals, valid citations and latency. It needs a real LLM provider in `.env` and the seeded demo organization (`npm run db:seed`): it refuses `LLM_PROVIDER=fake` unless you pass `--allow-fake`, which only makes sense for a smoke run.
+`npm run eval` asks the questions in `eval/*.yaml` (answerable, out-of-scope and manipulation attempts, in Portuguese and English) to the answer engine and writes `eval/report.md` with accuracy, correct refusals, valid citations and latency. It needs a real LLM provider in `.env` and the seeded demo organization (`npm run db:seed`): it refuses `LLM_PROVIDER=fake` unless you pass `--allow-fake`, which only makes sense for a smoke run. On free tiers, pace the questions with `npm run eval -- --delay-ms=4000` (a non-negative number of milliseconds waited between cases, default 0) so the embedding limit per minute is not hit; the report states the delay used.
 
 ## Contributing
 
