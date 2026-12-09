@@ -1,11 +1,24 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { requirePermission } from '../../middleware/org-access.js';
 import { createDocumentsController, type DocumentsControllerDeps } from './documents.controller.js';
 
-export const createDocumentsRouter = (deps: DocumentsControllerDeps): Router => {
+export interface DocumentsRouterDeps extends DocumentsControllerDeps {
+  uploadRateLimit: RequestHandler;
+}
+
+export const createDocumentsRouter = ({
+  uploadRateLimit,
+  ...deps
+}: DocumentsRouterDeps): Router => {
   const controller = createDocumentsController(deps);
   const router = Router();
   router.get('/api/orgs/:orgId/documents', requirePermission('documents:read'), controller.list);
+  router.post(
+    '/api/orgs/:orgId/documents',
+    requirePermission('documents:write'),
+    uploadRateLimit,
+    controller.upload,
+  );
   router.get(
     '/api/orgs/:orgId/documents/usage',
     requirePermission('documents:read'),

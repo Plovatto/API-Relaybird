@@ -1,6 +1,8 @@
 import type { Request, RequestHandler } from 'express';
+import { MAX_UPLOAD_BYTES } from '../../config/documents.js';
 import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
+import type { UploadReader } from '../../lib/multipart-upload.js';
 import { z } from '../../lib/zod.js';
 import {
   ChunkListQuerySchema,
@@ -11,6 +13,7 @@ import type { DocumentsService } from './documents.service.js';
 
 export interface DocumentsControllerDeps {
   service: DocumentsService;
+  readUpload: UploadReader;
 }
 
 const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
@@ -20,13 +23,18 @@ const organizationOf = (req: Request) => {
   return req.membership.organization;
 };
 
+const uploaderOf = (req: Request) => {
+  if (!req.membership || !req.auth) throw notFound();
+  return { userId: req.auth.userId, organization: req.membership.organization, ip: req.ip };
+};
+
 const documentIdOf = (req: Request): string => {
   const parsed = z.uuid().safeParse(req.params['id']);
   if (!parsed.success) throw notFound();
   return parsed.data;
 };
 
-export const createDocumentsController = ({ service }: DocumentsControllerDeps) => {
+export const createDocumentsController = ({ service, readUpload }: DocumentsControllerDeps) => {
   const list: RequestHandler = async (req, res) => {
     res.json(await service.list(organizationOf(req).id, DocumentListQuerySchema.parse(req.query)));
   };
@@ -56,5 +64,11 @@ export const createDocumentsController = ({ service }: DocumentsControllerDeps) 
     );
   };
 
-  return { list, usage, get, listChunks, update };
+  const upload: RequestHandler = async (req, res) => {
+    const uploader = uploaderOf(req);
+    const file = await readUpload(req, MAX_UPLOAD_BYTES);
+    res.status(202).json(await service.upload(uploader, file));
+  };
+
+  return { list, usage, get, listChunks, update, upload };
 };

@@ -1,16 +1,33 @@
+import type { Logger } from 'pino';
+import { v7 as uuidv7 } from 'uuid';
+import { DOCUMENT_INGEST_JOB } from '../../config/documents.js';
 import { limitsFor } from '../../config/plans.js';
 import type { Database } from '../../database/client.js';
 import { bumpKbVersion } from '../../database/kb-version.js';
-import type { Plan } from '../../database/schema/index.js';
+import { lockOrganization } from '../../database/locks.js';
+import type { Organization, Plan } from '../../database/schema/index.js';
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
+import { hashContent } from '../../lib/content-hash.js';
+import {
+  assertWithinKindLimit,
+  detectFileKind,
+  fileTypeNotAllowedError,
+} from '../../lib/file-signature.js';
 import { messages } from '../../lib/messages.js';
+import type { UploadedFile } from '../../lib/multipart-upload.js';
 import {
   decodeCursor,
   decodePositionCursor,
   encodePositionCursor,
   toPage,
 } from '../../lib/pagination.js';
+import { enqueue } from '../../jobs/enqueue.js';
+import { documentKey, type ObjectStorage } from '../../storage/index.js';
+import type { AuditService } from '../audit/index.js';
+import { assertWithinPlanLimits } from './document-limits.js';
+import { documentTitleFrom } from './document-title.js';
+import { documentsMessages } from './documents.messages.js';
 import {
   toDocumentResponse,
   type ChunkListQuery,
@@ -23,6 +40,8 @@ import {
 } from './documents.model.js';
 import {
   findDocument,
+  findDocumentIdByHash,
+  insertDocument,
   listDocumentChunks,
   listDocuments,
   sumDocumentTotals,
@@ -32,11 +51,29 @@ import {
 export interface DocumentsServiceDeps {
   db: Database;
   clock: Clock;
+  storage: ObjectStorage;
+  audit: AuditService;
+  logger: Logger;
+}
+
+export interface UploadActor {
+  userId: string;
+  organization: Pick<Organization, 'id' | 'plan'>;
+  ip: string | undefined;
 }
 
 const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
 
-export const createDocumentsService = ({ db, clock }: DocumentsServiceDeps) => {
+const duplicateOf = (documentId: string | undefined) =>
+  new AppError(409, 'DOCUMENT_DUPLICATE', documentsMessages.DOCUMENT_DUPLICATE, { documentId });
+
+export const createDocumentsService = ({
+  db,
+  clock,
+  storage,
+  audit,
+  logger,
+}: DocumentsServiceDeps) => {
   const list = async (
     organizationId: string,
     { q, cursor, limit }: DocumentListQuery,
@@ -111,7 +148,81 @@ export const createDocumentsService = ({ db, clock }: DocumentsServiceDeps) => {
       return toDocumentResponse(after);
     });
 
-  return { list, usage, get, listChunks, update };
+  const discardObject = async (storageKey: string): Promise<void> => {
+    try {
+      await storage.delete(storageKey);
+    } catch {
+      logger.warn({ storageKey }, 'could not delete an object after a failed upload');
+    }
+  };
+
+  const upload = async (
+    { userId, organization, ip }: UploadActor,
+    file: UploadedFile,
+  ): Promise<DocumentResponse> => {
+    const detection = detectFileKind(file.content, file.fileName);
+    if (!detection.ok) throw fileTypeNotAllowedError(detection.reason);
+    const sizeBytes = file.content.byteLength;
+    assertWithinKindLimit(detection.kind, sizeBytes);
+
+    const documentId = uuidv7();
+    const storageKey = documentKey(organization.id, documentId);
+    const contentHash = hashContent(file.content);
+    const title = documentTitleFrom(file.fileName);
+    const now = clock();
+    const progress = { stored: false };
+
+    try {
+      return await db.transaction(async (tx) => {
+        await lockOrganization(tx, organization.id);
+        const existingId = await findDocumentIdByHash(tx, organization.id, contentHash);
+        if (existingId !== undefined) throw duplicateOf(existingId);
+        await assertWithinPlanLimits(tx, organization, {
+          addedDocuments: 1,
+          addedBytes: sizeBytes,
+        });
+        await storage.put(storageKey, file.content);
+        progress.stored = true;
+        const inserted = await insertDocument(tx, organization.id, {
+          id: documentId,
+          title,
+          sourceType: detection.kind,
+          storageKey,
+          sizeBytes,
+          contentHash,
+          revision: 1,
+          createdBy: userId,
+          createdAt: now,
+          updatedAt: now,
+        });
+        if (!inserted) {
+          throw duplicateOf(await findDocumentIdByHash(tx, organization.id, contentHash));
+        }
+        await enqueue(tx, {
+          type: DOCUMENT_INGEST_JOB.type,
+          payload: { documentId, revision: 1 },
+          maxAttempts: DOCUMENT_INGEST_JOB.maxAttempts,
+        });
+        await audit.record(tx, {
+          organizationId: organization.id,
+          type: 'document.created',
+          actorUserId: userId,
+          targetType: 'document',
+          targetId: documentId,
+          metadata: { title, sourceType: detection.kind, sizeBytes },
+          ...(ip === undefined ? {} : { ip }),
+        });
+        const record = await findDocument(tx, organization.id, documentId);
+        if (!record) throw new AppError(500, 'INTERNAL_ERROR', messages.INTERNAL_ERROR);
+        return toDocumentResponse(record);
+      });
+    } catch (error) {
+      if (progress.stored) await discardObject(storageKey);
+      throw error;
+    }
+  };
+
+  return { list, usage, get, listChunks, update, upload };
 };
 
 export type DocumentsService = ReturnType<typeof createDocumentsService>;
