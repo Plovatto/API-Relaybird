@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The fake LLM provider is now a deterministic RAG fake: embeddings by feature hashing of lowercase word tokens (shared words give similar vectors), scripted answers first, otherwise a rewrite request (no `<sources>` block) echoes the last user message and an answer request replies with the first sentence of source 1 followed by `[1]`, or `NO_ANSWER` without sources (#107).
+- Re-embedding: `npm run reembed` (`scripts/reembed.ts`) queues a `document.ingest` job with `reembed: true` for every indexed document of every organization, which skips embedding reuse and swaps the live version atomically, and prints only the queued and skipped counts; reprocess, replace and FAQ edits now share one ingestion queue helper (#114).
 
 ## [0.2.0] - 2026-12-09
 
