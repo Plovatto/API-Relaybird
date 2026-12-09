@@ -107,6 +107,19 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ faqEntryId }) => ({ params: { id: faqEntryId } }),
     true,
   ),
+  'GET /api/orgs/{orgId}/assistant': guarded('assistant:read'),
+  'PUT /api/orgs/{orgId}/assistant': guarded('assistant:write', () => ({
+    params: {},
+    body: {
+      name: 'Helper',
+      tone: 'neutral',
+      welcome: { pt: 'Olá!', en: 'Hello!' },
+      fallback: { pt: 'Não sei.', en: 'I do not know.' },
+      similarityThreshold: 0.7,
+      handoffEnabled: false,
+      extraInstructions: '',
+    },
+  })),
   'DELETE /api/orgs/{orgId}/documents/{id}': guarded(
     'documents:write',
     ({ documentId }) => ({ params: { id: documentId } }),
