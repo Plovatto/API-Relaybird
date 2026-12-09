@@ -35,4 +35,24 @@ describe('socket events catalog', () => {
       },
     });
   });
+
+  it('RF-DOC-07 the catalog lists document:status sent to the staff namespace', async () => {
+    const response = await request(buildTestApp()).get('/docs/socket-events.json');
+
+    expect(response.body).toMatchObject({
+      namespaces: {
+        '/staff': {
+          events: {
+            'document:status': {
+              direction: 'server-to-client',
+              payload: {
+                type: 'object',
+                required: ['documentId', 'status', 'progress', 'errorCode'],
+              },
+            },
+          },
+        },
+      },
+    });
+  });
 });
