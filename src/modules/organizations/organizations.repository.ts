@@ -41,7 +41,15 @@ export const insertOrganization = async (
   return created;
 };
 
-export const insertMembership = async (db: Database, membership: NewMembership): Promise<void> => {
+export const findOrganizationBySlug = async (
+  db: Database,
+  slug: string,
+): Promise<Organization | undefined> => {
+  const [organization] = await db.select().from(organizations).where(eq(organizations.slug, slug));
+  return organization;
+};
+
+export const insertMembership =async (db: Database, membership: NewMembership): Promise<void> => {
   await db.insert(memberships).values(membership);
 };
 
