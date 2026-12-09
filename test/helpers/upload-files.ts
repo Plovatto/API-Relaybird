@@ -25,6 +25,15 @@ export const textFixture = (fileName = 'notes.txt'): UploadFixture => ({
   fileName,
 });
 
+export const faqCsvFixture = (fileName = 'faq.csv', rowCount = 2): UploadFixture => {
+  const marker = uuidv7();
+  const rows = Array.from(
+    { length: rowCount },
+    (_, index) => `What is item ${String(index)} ${marker}?,Answer ${String(index)}`,
+  );
+  return { content: Buffer.from(['question,answer', ...rows].join('\n')), fileName };
+};
+
 export const docxFixture = (fileName = 'handbook.docx'): UploadFixture => ({
   content: uniqueDocx(),
   fileName,

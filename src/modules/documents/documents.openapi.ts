@@ -8,6 +8,7 @@ import {
   DocumentSchema,
   DocumentUsageSchema,
   DocumentsOrganizationParamsSchema,
+  ImportFaqCsvBodySchema,
   UpdateDocumentBodySchema,
   UploadDocumentBodySchema,
 } from './documents.model.js';
@@ -30,6 +31,7 @@ export const registerDocumentsOpenApi = (registry: OpenAPIRegistry): void => {
   const chunkList = registry.register('DocumentChunkListResponse', DocumentChunkListResponseSchema);
   const body = registry.register('UpdateDocumentBody', UpdateDocumentBodySchema);
   const uploadBody = registry.register('UploadDocumentBody', UploadDocumentBodySchema);
+  const faqCsvBody = registry.register('ImportFaqCsvBody', ImportFaqCsvBodySchema);
 
   registry.registerPath({
     method: 'post',
@@ -49,6 +51,42 @@ export const registerDocumentsOpenApi = (registry: OpenAPIRegistry): void => {
       },
       400: errorResponse(
         'VALIDATION_FAILED: not multipart, no file part, a second file or any other part. FILE_TYPE_NOT_ALLOWED: the bytes are not a PDF, DOCX or UTF-8 text file (details.reason). DOCUMENT_TOO_LARGE: the file passes the limit of its type (details.limitBytes).',
+      ),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse(
+        'FORBIDDEN: the role of the member lacks documents:write. ORIGIN_NOT_ALLOWED: the Origin header is missing or not the web origin.',
+      ),
+      404: errorResponse(NOT_FOUND_ORG),
+      409: errorResponse(
+        'DOCUMENT_DUPLICATE: the organization already has a file with the same content (details.documentId).',
+      ),
+      422: errorResponse(
+        'PLAN_LIMIT_REACHED: the plan limit of documents, storage or chunks is reached (details.resource, limit, used).',
+      ),
+      429: errorResponse(
+        'RATE_LIMITED: more than 20 uploads in an hour for this organization, or more than 300 requests per minute for this user.',
+      ),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/orgs/{orgId}/documents/faq-csv',
+    summary: 'Import a FAQ from a CSV file',
+    description:
+      'multipart/form-data with exactly one part named file: UTF-8 text, at most 1 MB and 1,000 data rows, with a header containing question and answer (case-insensitive; other columns are ignored), questions of 1 to 300 and answers of 1 to 3,000 characters, empty rows skipped. The file is validated before anything is stored. The document is created queued with source type csv and replaced as a whole on a new import. Shares the limit of 20 uploads per hour per organization. Requires documents:write (owner and admin).',
+    tags: ['documents'],
+    request: {
+      params: DocumentsOrganizationParamsSchema,
+      body: { content: { 'multipart/form-data': { schema: faqCsvBody } } },
+    },
+    responses: {
+      202: {
+        description: 'The accepted document, queued for ingestion.',
+        content: { 'application/json': { schema: document } },
+      },
+      400: errorResponse(
+        'VALIDATION_FAILED: not multipart, no file part, a second file or any other part, or invalid CSV content (details.rows lists up to 20 of { row, column, reason } and details.errorCount the total). FILE_TYPE_NOT_ALLOWED: the bytes are not UTF-8 text (details.reason). DOCUMENT_TOO_LARGE: the file passes 1 MB (details.limitBytes).',
       ),
       401: errorResponse(UNAUTHENTICATED),
       403: errorResponse(

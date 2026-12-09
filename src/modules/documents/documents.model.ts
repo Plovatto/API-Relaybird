@@ -39,6 +39,13 @@ export const UploadDocumentBodySchema = z.object({
     .openapi({ format: 'binary', description: 'The only part: a PDF, DOCX, TXT or MD file.' }),
 });
 
+export const ImportFaqCsvBodySchema = z.object({
+  file: z.string().openapi({
+    format: 'binary',
+    description: 'The only part: a UTF-8 CSV file with question and answer columns.',
+  }),
+});
+
 export const DocumentSchema = z.object({
   id: z.uuid(),
   title: z.string(),
