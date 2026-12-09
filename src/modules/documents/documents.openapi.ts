@@ -209,4 +209,40 @@ export const registerDocumentsOpenApi = (registry: OpenAPIRegistry): void => {
       429: errorResponse(RATE_LIMITED),
     },
   });
+
+  registry.registerPath({
+    method: 'put',
+    path: '/api/orgs/{orgId}/documents/{id}/file',
+    summary: 'Replace the file of a document with a new version',
+    description:
+      'multipart/form-data with exactly one part named file and no other part. Only PDF, DOCX, TXT and MD documents accept a PDF, DOCX, TXT or MD file, and a CSV document refuses every file here. The previous chunks stay searchable until the new version is ready. Shares the 20 uploads per hour limit of every upload route. Requires documents:write (owner and admin).',
+    tags: ['documents'],
+    request: {
+      params: DocumentParamsSchema,
+      body: { content: { 'multipart/form-data': { schema: uploadBody } } },
+    },
+    responses: {
+      202: {
+        description: 'The document, queued again with its next revision.',
+        content: { 'application/json': { schema: document } },
+      },
+      400: errorResponse(
+        'VALIDATION_FAILED: not multipart, no file part, a second file or any other part. FILE_TYPE_NOT_ALLOWED: the bytes are not a supported file, or their kind is outside the family of the document (details.reason). DOCUMENT_TOO_LARGE: the file passes the limit of its type. INVALID_TRANSITION: the document is a URL or a manual FAQ.',
+      ),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse(
+        'FORBIDDEN: the role of the member lacks documents:write. ORIGIN_NOT_ALLOWED: the Origin header is missing or not the web origin.',
+      ),
+      404: errorResponse(NOT_FOUND_DOCUMENT),
+      409: errorResponse(
+        'DOCUMENT_DUPLICATE: the organization already has a file with the same content, possibly this document itself (details.documentId).',
+      ),
+      422: errorResponse(
+        'PLAN_LIMIT_REACHED: the new size would pass the storage limit (details.resource, limit, used).',
+      ),
+      429: errorResponse(
+        'RATE_LIMITED: more than 20 uploads in an hour for this organization, or more than 300 requests per minute for this user.',
+      ),
+    },
+  });
 };

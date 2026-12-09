@@ -27,6 +27,7 @@ import { documentKey, type ObjectStorage } from '../../storage/index.js';
 import { STORAGE_DELETE_JOB } from '../../storage/storage-delete.job.js';
 import type { AuditService } from '../audit/index.js';
 import { assertWithinPlanLimits } from './document-limits.js';
+import { isReplaceableSource, replacementKindAllowed } from './document-families.js';
 import { documentTitleFrom } from './document-title.js';
 import { documentsMessages } from './documents.messages.js';
 import {
@@ -47,6 +48,7 @@ import {
   insertDocument,
   listDocumentChunks,
   listDocuments,
+  replaceDocumentFile,
   requeueDocument,
   sumDocumentTotals,
   updateDocument,
@@ -271,7 +273,69 @@ export const createDocumentsService = ({
       return toDocumentResponse(after);
     });
 
-  return { list, usage, get, listChunks, update, upload, remove, reprocess };
+  const replaceFile = async (
+    { userId, organization, ip }: UploadActor,
+    documentId: string,
+    file: UploadedFile,
+  ): Promise<DocumentResponse> => {
+    const detection = detectFileKind(file.content, file.fileName);
+    if (!detection.ok) throw fileTypeNotAllowedError(detection.reason);
+    const sizeBytes = file.content.byteLength;
+    assertWithinKindLimit(detection.kind, sizeBytes);
+    const contentHash = hashContent(file.content);
+    const now = clock();
+
+    return db.transaction(async (tx) => {
+      await lockOrganization(tx, organization.id);
+      const current = await findDocument(tx, organization.id, documentId);
+      if (!current) throw notFound();
+      const { document } = current;
+      if (!isReplaceableSource(document.sourceType)) {
+        throw new AppError(400, 'INVALID_TRANSITION', documentsMessages.INVALID_TRANSITION);
+      }
+      if (!replacementKindAllowed(document.sourceType, detection.kind)) {
+        throw fileTypeNotAllowedError('family_mismatch');
+      }
+      const existingId = await findDocumentIdByHash(tx, organization.id, contentHash);
+      if (existingId !== undefined) throw duplicateOf(existingId);
+      await assertWithinPlanLimits(tx, organization, {
+        addedDocuments: 0,
+        addedBytes: sizeBytes - document.sizeBytes,
+      });
+      const revision = await replaceDocumentFile(tx, organization.id, documentId, {
+        sizeBytes,
+        contentHash,
+        sourceType: detection.kind,
+        updatedAt: now,
+      });
+      if (revision === undefined) throw notFound();
+      await enqueue(tx, {
+        type: DOCUMENT_INGEST_JOB.type,
+        payload: { documentId, revision },
+        maxAttempts: DOCUMENT_INGEST_JOB.maxAttempts,
+      });
+      await audit.record(tx, {
+        organizationId: organization.id,
+        type: 'document.replaced',
+        actorUserId: userId,
+        targetType: 'document',
+        targetId: documentId,
+        metadata: {
+          title: document.title,
+          sourceType: detection.kind,
+          sizeBytes,
+          previousSizeBytes: document.sizeBytes,
+        },
+        ...(ip === undefined ? {} : { ip }),
+      });
+      await storage.put(documentKey(organization.id, documentId), file.content);
+      const record = await findDocument(tx, organization.id, documentId);
+      if (!record) throw new AppError(500, 'INTERNAL_ERROR', messages.INTERNAL_ERROR);
+      return toDocumentResponse(record);
+    });
+  };
+
+  return { list, usage, get, listChunks, update, upload, remove, reprocess, replaceFile };
 };
 
 export type DocumentsService = ReturnType<typeof createDocumentsService>;

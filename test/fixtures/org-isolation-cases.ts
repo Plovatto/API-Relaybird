@@ -109,4 +109,9 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ documentId }) => ({ params: { id: documentId } }),
     true,
   ),
+  'PUT /api/orgs/{orgId}/documents/{id}/file': guarded(
+    'documents:write',
+    ({ documentId }) => ({ params: { id: documentId }, body: {} }),
+    true,
+  ),
 };
