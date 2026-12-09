@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { Database } from '../../database/client.js';
 import { bumpKbVersion } from '../../database/kb-version.js';
@@ -73,6 +73,24 @@ export const findIngestionDocument = async (
     .limit(1);
   return row;
 };
+
+export interface IndexedDocument {
+  id: string;
+  organizationId: string;
+  status: DocumentStatus;
+}
+
+export const listIndexedDocuments = (db: Database): Promise<IndexedDocument[]> =>
+  db
+    .select({
+      id: documents.id,
+      organizationId: documents.organizationId,
+      status: documents.status,
+    })
+    .from(documents)
+    .innerJoin(organizations, eq(organizations.id, documents.organizationId))
+    .where(and(gt(documents.version, 0), isNull(organizations.deletedAt)))
+    .orderBy(asc(documents.id));
 
 export const setIngestionState = async (
   db: Database,

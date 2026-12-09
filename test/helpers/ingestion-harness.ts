@@ -45,5 +45,8 @@ export const ingestContext = (
   overrides: Partial<JobContext> = {},
 ) => buildJobContext(DOCUMENT_INGEST_JOB.type, { documentId, revision }, overrides);
 
+export const reembedContext = (documentId: string, revision: number) =>
+  buildJobContext(DOCUMENT_INGEST_JOB.type, { documentId, revision, reembed: true });
+
 export const findDocumentRow = async (db: Database, documentId: string) =>
   only(await db.select().from(documents).where(eq(documents.id, documentId)));

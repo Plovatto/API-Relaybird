@@ -1,6 +1,5 @@
 import type { Logger } from 'pino';
 import { v7 as uuidv7 } from 'uuid';
-import { DOCUMENT_INGEST_JOB } from '../../config/documents.js';
 import { limitsFor } from '../../config/plans.js';
 import type { Database } from '../../database/client.js';
 import { bumpKbVersion } from '../../database/kb-version.js';
@@ -54,10 +53,10 @@ import {
   listDocumentChunks,
   listDocuments,
   replaceDocumentFile,
-  requeueDocument,
   sumDocumentTotals,
   updateDocument,
 } from './documents.repository.js';
+import { enqueueDocumentIngestion, requeueDocumentIngestion } from './ingestion-queue.js';
 import { parseFaqCsv } from './extraction/faq-csv.js';
 
 export interface DocumentsServiceDeps {
@@ -243,11 +242,7 @@ export const createDocumentsService = ({
         if (!inserted) {
           throw duplicateOf(await findDocumentIdByHash(tx, organization.id, contentHash));
         }
-        await enqueue(tx, {
-          type: DOCUMENT_INGEST_JOB.type,
-          payload: { documentId, revision: 1 },
-          maxAttempts: DOCUMENT_INGEST_JOB.maxAttempts,
-        });
+        await enqueueDocumentIngestion(tx, documentId, 1);
         await audit.record(tx, {
           organizationId: organization.id,
           type: 'document.created',
@@ -338,16 +333,16 @@ export const createDocumentsService = ({
       const { status, sourceType } = before.document;
       const allowed = status === 'failed' || (status === 'ready' && sourceType === 'url');
       const revision = allowed
-        ? await requeueDocument(tx, actor.organizationId, documentId, status, clock())
+        ? await requeueDocumentIngestion(tx, {
+            organizationId: actor.organizationId,
+            documentId,
+            currentStatus: status,
+            now: clock(),
+          })
         : undefined;
       if (revision === undefined) {
         throw new AppError(400, 'INVALID_TRANSITION', documentsMessages.INVALID_TRANSITION);
       }
-      await enqueue(tx, {
-        type: DOCUMENT_INGEST_JOB.type,
-        payload: { documentId, revision },
-        maxAttempts: DOCUMENT_INGEST_JOB.maxAttempts,
-      });
       const after = await findDocument(tx, actor.organizationId, documentId);
       if (!after) throw notFound();
       return toDocumentResponse(after);
@@ -392,11 +387,7 @@ export const createDocumentsService = ({
         updatedAt: now,
       });
       if (revision === undefined) throw notFound();
-      await enqueue(tx, {
-        type: DOCUMENT_INGEST_JOB.type,
-        payload: { documentId, revision },
-        maxAttempts: DOCUMENT_INGEST_JOB.maxAttempts,
-      });
+      await enqueueDocumentIngestion(tx, documentId, revision);
       await audit.record(tx, {
         organizationId: organization.id,
         type: 'document.replaced',

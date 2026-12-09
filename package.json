@@ -13,13 +13,14 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint --no-error-on-unmatched-pattern src test test-pg \"*.config.{ts,js}\"",
-    "format": "prettier --write --no-error-on-unmatched-pattern src test test-pg .github \"*.{ts,js,json}\"",
-    "format:check": "prettier --check --no-error-on-unmatched-pattern src test test-pg .github \"*.{ts,js,json}\"",
+    "lint": "eslint --no-error-on-unmatched-pattern src scripts test test-pg \"*.config.{ts,js}\"",
+    "format": "prettier --write --no-error-on-unmatched-pattern src scripts test test-pg .github \"*.{ts,js,json}\"",
+    "format:check": "prettier --check --no-error-on-unmatched-pattern src scripts test test-pg .github \"*.{ts,js,json}\"",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:pg": "vitest run --config vitest.pg.config.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "reembed": "tsx --env-file-if-exists=.env scripts/reembed.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.2",
