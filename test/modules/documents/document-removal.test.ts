@@ -25,6 +25,7 @@ import { signUp } from '../../helpers/auth.js';
 import { buildMembership } from '../../helpers/identity-rows.js';
 import { buildJobContext } from '../../helpers/job-context.js';
 import { buildChunk, buildDocument, buildFaqEntry } from '../../helpers/knowledge-rows.js';
+import { createRealtimeSpy, queuedEvent } from '../../helpers/realtime-spy.js';
 
 type TestApp = ReturnType<typeof buildTestApp>;
 
@@ -38,6 +39,7 @@ let app: TestApp;
 let owner: Account;
 let admin: Account;
 let agent: Account;
+const spy = createRealtimeSpy();
 
 const documentUrl = (orgId: string, id: string, suffix = '') =>
   `/api/orgs/${orgId}/documents/${id}${suffix}`;
@@ -94,7 +96,7 @@ const chunksOf = (documentId: string) =>
   sharedDb().select().from(chunks).where(eq(chunks.documentId, documentId));
 
 beforeAll(async () => {
-  app = buildTestApp();
+  app = buildTestApp({ realtime: spy.realtime });
   owner = await createAccount();
   admin = await createAccount(owner.organizationId, 'admin');
   agent = await createAccount(owner.organizationId, 'agent');
@@ -264,6 +266,31 @@ describe('document deletion', () => {
 });
 
 describe('document reprocessing', () => {
+  it('RF-DOC-09 reprocessing publishes one queued status to the organization room', async () => {
+    const org = await createAccount();
+    const document = await insertDocument(org.organizationId, { status: 'failed', revision: 2 });
+
+    const response = await reprocess(org, document.id);
+
+    expect(response.status).toBe(202);
+    expect(spy.publishedTo(org.organizationId)).toEqual([
+      queuedEvent(org.organizationId, document.id),
+    ]);
+  });
+
+  it('RF-DOC-09 a refused reprocess publishes nothing', async () => {
+    const org = await createAccount();
+    const document = await insertDocument(org.organizationId, {
+      status: 'ready',
+      sourceType: 'pdf',
+    });
+
+    const response = await reprocess(org, document.id);
+
+    expect(response.status).toBe(400);
+    expect(spy.publishedTo(org.organizationId)).toEqual([]);
+  });
+
   it('RF-DOC-09 reprocessing a failed document queues a new revision', async () => {
     const org = await createAccount();
     const document = await insertDocument(org.organizationId, {

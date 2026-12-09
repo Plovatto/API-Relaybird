@@ -30,12 +30,7 @@ import { documentKey, MemoryStorage } from '../../../src/storage/index.js';
 import { sharedDb } from '../../fixtures/app.js';
 import { buildDocx, buildPdf } from '../../helpers/document-files.js';
 import { buildOrganization } from '../../helpers/identity-rows.js';
-import {
-  documentRow,
-  ingestContext,
-  setupIngestion,
-  statusesOf,
-} from '../../helpers/ingestion-setup.js';
+import { documentRow, ingestContext, setupIngestion } from '../../helpers/ingestion-setup.js';
 import {
   buildChunk,
   buildDocument,
@@ -43,6 +38,7 @@ import {
   buildFaqEntry,
 } from '../../helpers/knowledge-rows.js';
 import { captureLines } from '../../helpers/log-capture.js';
+import { statusesOf } from '../../helpers/realtime-spy.js';
 import { only } from '../../helpers/rows.js';
 import { PGLITE_TIMEOUT_MS } from '../../helpers/test-db.js';
 

@@ -16,6 +16,7 @@ import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp } from '../../helpers/auth.js';
 import { buildMembership } from '../../helpers/identity-rows.js';
 import { buildDocument } from '../../helpers/knowledge-rows.js';
+import { createRealtimeSpy, queuedEvent } from '../../helpers/realtime-spy.js';
 import { only } from '../../helpers/rows.js';
 import { faqCsvFixture, type UploadFixture } from '../../helpers/upload-files.js';
 
@@ -48,6 +49,7 @@ interface ValidationBody {
 
 let app: TestApp;
 let storage: MemoryStorage;
+let spy: ReturnType<typeof createRealtimeSpy>;
 
 const importUrl = (orgId: string) => `/api/orgs/${orgId}/documents/faq-csv`;
 
@@ -93,7 +95,8 @@ const asValidation = (response: request.Response) => response.body as Validation
 
 beforeEach(() => {
   storage = new MemoryStorage();
-  app = buildTestApp({ storage });
+  spy = createRealtimeSpy();
+  app = buildTestApp({ storage, realtime: spy.realtime });
 });
 
 describe('FAQ CSV import', () => {
@@ -314,5 +317,27 @@ describe('FAQ CSV import', () => {
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({ code: 'NOT_FOUND' });
     expect(storage.keys()).toEqual([]);
+  });
+});
+
+describe('FAQ CSV import realtime status', () => {
+  it('RF-DOC-03 publishes one queued status to the organization room after the import', async () => {
+    const owner = await createAccount();
+
+    const response = await importCsv(owner, faqCsvFixture('Shipping FAQ.csv'));
+
+    expect(response.status).toBe(202);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([
+      queuedEvent(owner.organizationId, asDocument(response).id),
+    ]);
+  });
+
+  it('RF-DOC-03 publishes nothing when the CSV is refused', async () => {
+    const owner = await createAccount();
+
+    const response = await importCsv(owner, csvOf('question,notes\nWhat time?,Nine\n'));
+
+    expect(response.status).toBe(400);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([]);
   });
 });

@@ -19,13 +19,9 @@ import type { DocumentIngestionDeps } from '../../../src/modules/documents/index
 import { documentKey, MemoryStorage } from '../../../src/storage/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { createAccount, type TestAccount } from '../../helpers/auth.js';
-import {
-  documentRow,
-  ingestContext,
-  setupIngestion,
-  statusesOf,
-} from '../../helpers/ingestion-setup.js';
+import { documentRow, ingestContext, setupIngestion } from '../../helpers/ingestion-setup.js';
 import { buildDocument } from '../../helpers/knowledge-rows.js';
+import { createRealtimeSpy, queuedEvent, statusesOf } from '../../helpers/realtime-spy.js';
 import { only } from '../../helpers/rows.js';
 import {
   htmlReply,
@@ -61,6 +57,7 @@ const stubResolver = resolverFor({
 let app: TestApp;
 let storage: MemoryStorage;
 let resolver: Mock<HostResolver>;
+let spy: ReturnType<typeof createRealtimeSpy>;
 
 const articleHtml = (paragraph: string, title = 'Shipping policy') => {
   const filler = Array.from(
@@ -127,7 +124,8 @@ const storedText = async (organizationId: string, documentId: string) =>
 beforeEach(() => {
   storage = new MemoryStorage();
   resolver = vi.fn<HostResolver>(stubResolver);
-  app = buildTestApp({ storage, urlResolver: resolver });
+  spy = createRealtimeSpy();
+  app = buildTestApp({ storage, urlResolver: resolver, realtime: spy.realtime });
 });
 
 describe('URL import', { timeout: PGLITE_TIMEOUT_MS }, () => {
@@ -419,5 +417,34 @@ describe('URL import', { timeout: PGLITE_TIMEOUT_MS }, () => {
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({ code: 'NOT_FOUND' });
     expect(await documentsOf(owner.organizationId)).toEqual([]);
+  });
+});
+
+describe('URL import realtime status', () => {
+  it('RF-DOC-02 publishes one queued status after the import and another after a reprocess', async () => {
+    const owner = await createAccount(app);
+
+    const accepted = await importPage(owner);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([
+      queuedEvent(owner.organizationId, accepted.id),
+    ]);
+
+    await ingestPage(accepted.id, articleHtml(PARAGRAPH));
+    const refreshed = await reprocess(owner, accepted.id);
+
+    expect(refreshed.status).toBe(202);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([
+      queuedEvent(owner.organizationId, accepted.id),
+      queuedEvent(owner.organizationId, accepted.id),
+    ]);
+  });
+
+  it('SEG-12 publishes nothing when the URL is blocked', async () => {
+    const owner = await createAccount(app);
+
+    const response = await importUrl(owner, 'http://127.0.0.1/');
+
+    expect(response.status).toBe(400);
+    expect(spy.publishedTo(owner.organizationId)).toEqual([]);
   });
 });
