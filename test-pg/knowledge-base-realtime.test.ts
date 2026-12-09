@@ -69,9 +69,10 @@ describe('knowledge base realtime', { timeout: KNOWLEDGE_BASE_TIMEOUT_MS }, () =
     for (const documentId of [pdfId, docxId]) {
       const sequence = statusesFor(memberEvents, documentId);
       const progress = sequence.map((payload) => payload.progress);
-      expect(sequence[0]).toMatchObject({ status: 'processing', progress: 0, errorCode: null });
+      expect(sequence[0]).toMatchObject({ status: 'queued', progress: 0, errorCode: null });
+      expect(sequence[1]).toMatchObject({ status: 'processing', progress: 0, errorCode: null });
       expect(sequence.at(-1)).toMatchObject({ status: 'ready', progress: 100, errorCode: null });
-      expect(sequence.slice(0, -1).every((payload) => payload.status === 'processing')).toBe(true);
+      expect(sequence.slice(1, -1).every((payload) => payload.status === 'processing')).toBe(true);
       expect(progress).toEqual([...progress].sort((first, second) => first - second));
       expect(await findDocumentRow(db, documentId)).toMatchObject({
         status: 'ready',
@@ -79,6 +80,7 @@ describe('knowledge base realtime', { timeout: KNOWLEDGE_BASE_TIMEOUT_MS }, () =
       });
     }
     expect(statusesFor(memberEvents, lockedId)).toEqual([
+      { documentId: lockedId, status: 'queued', progress: 0, errorCode: null },
       { documentId: lockedId, status: 'processing', progress: 0, errorCode: null },
       { documentId: lockedId, status: 'failed', progress: 0, errorCode: 'DOCUMENT_ENCRYPTED' },
     ]);
