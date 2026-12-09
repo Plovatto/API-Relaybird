@@ -27,3 +27,9 @@ export const createDocumentsModule = (deps: DocumentsModuleDeps): { router: Rout
 });
 
 export { registerDocumentsOpenApi } from './documents.openapi.js';
+export { publishDocumentStatus } from './document-status.js';
+export {
+  createDocumentIngestionHandler,
+  DOCUMENT_INGEST_HANDLER_OPTIONS,
+  type DocumentIngestionDeps,
+} from './ingestion.job.js';
