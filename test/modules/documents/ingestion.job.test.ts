@@ -15,7 +15,7 @@ import {
   type NewDocument,
 } from '../../../src/database/schema/index.js';
 import { enqueue, HandlerRegistry, RetryLaterError, Worker } from '../../../src/jobs/index.js';
-import { reserveEmbedCalls } from '../../../src/llm/embedding-guard.js';
+import { reservePlatformCalls } from '../../../src/llm/platform-guard.js';
 import { LlmRateLimitError } from '../../../src/llm/errors.js';
 import { FakeLlmProvider } from '../../../src/llm/fake-provider.js';
 import { ExtractionCrashError } from '../../../src/modules/documents/extraction/errors.js';
@@ -250,7 +250,7 @@ describe('document.ingest job', { timeout: PGLITE_TIMEOUT_MS }, () => {
       batchSize: 3,
     });
     const { organizationId, documentId } = await seedFaq(numberedPairs(10));
-    await reserveEmbedCalls(sharedDb(), dayLimit, now, dayLimit);
+    await reservePlatformCalls(sharedDb(), 'embedCalls', dayLimit, now, dayLimit);
 
     await expect(handler(ingestContext(documentId))).rejects.toBeInstanceOf(RetryLaterError);
     now = new Date('2032-02-02T00:00:00Z');
@@ -450,7 +450,7 @@ describe('document.ingest job', { timeout: PGLITE_TIMEOUT_MS }, () => {
     let now = new Date('2033-03-10T12:00:00Z');
     const { storage, handler } = setupIngestion({ clock: () => now, embedDailyLimit: dayLimit });
     const { documentId } = await seedStored(storage, 'txt', textBytes(PARAGRAPH));
-    await reserveEmbedCalls(sharedDb(), dayLimit, now, dayLimit);
+    await reservePlatformCalls(sharedDb(), 'embedCalls', dayLimit, now, dayLimit);
 
     const rescheduled = await handler(ingestContext(documentId)).catch((error: unknown) => error);
     expect(rescheduled).toBeInstanceOf(RetryLaterError);
