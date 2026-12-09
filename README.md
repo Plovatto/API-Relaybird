@@ -39,7 +39,7 @@ After changing the embedding model, run `npm run reembed` from a checkout with t
 
 ## Demo data
 
-`npm run db:seed` creates the demo organization `Fernwood Plant Studio` (slug from `DEMO_ORG_SLUG`, default `fernwood-plant-studio`) with six English Markdown documents from `seed/fernwood/`, then indexes them until they are ready. It reads the same environment as the server, runs the migrations first and is safe to run again: an existing demo organization keeps its documents. The owner account gets a random password that is never printed.
+`npm run db:seed` creates the demo organization `Fernwood Plant Studio` (slug from `DEMO_ORG_SLUG`, default `fernwood-plant-studio`) with six English Markdown documents from `seed/fernwood/`, then indexes them until they are ready. It reads the same environment as the server, runs the migrations first and is safe to run again: an existing demo organization keeps its documents. It also writes the demo organization's widget settings: the `WEB_ORIGIN` host is the allowed domain (test mode is on only for `localhost` and `127.0.0.1`), and the public key comes from the optional `DEMO_WIDGET_PUBLIC_KEY` (`pk_live_` plus 24 letters or digits), otherwise from the existing settings or a newly generated one, so running the seed again keeps the key. The public key is printed in the summary (it is not a secret) for the landing page to use. The owner account gets a random password that is never printed.
 
 ## Evaluation
 

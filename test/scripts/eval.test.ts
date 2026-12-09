@@ -42,6 +42,7 @@ const seedDemo = async (slug: string) => {
     logger: createLogger({ level: 'silent' }),
     passwordHasher: createFastPasswordHasher(),
     embedDailyLimit: PLATFORM_LIMIT,
+    webOrigin: 'http://localhost:3000',
     slug,
   });
 };

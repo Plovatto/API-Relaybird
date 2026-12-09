@@ -29,6 +29,15 @@ import {
   insertMembership,
   insertOrganization,
 } from '../src/modules/organizations/organizations.repository.js';
+import {
+  WIDGET_LOCAL_HOSTS,
+  normalizeAllowedDomains,
+} from '../src/modules/widget/domain-entries.js';
+import { generatePublicKey } from '../src/modules/widget/public-key.js';
+import {
+  findWidgetSettings,
+  upsertWidgetSettings,
+} from '../src/modules/widget/widget-settings.repository.js';
 import { noopRealtimeHub } from '../src/sockets/realtime-hub.js';
 import { createStorage, type ObjectStorage } from '../src/storage/index.js';
 
@@ -59,6 +68,8 @@ export interface SeedDeps {
   logger: Logger;
   passwordHasher: PasswordHasher;
   embedDailyLimit: number;
+  webOrigin: string;
+  widgetPublicKey?: string;
   slug?: string;
   clock?: Clock;
   extractor?: TextExtractor;
@@ -67,6 +78,7 @@ export interface SeedDeps {
 
 export interface SeedResult {
   organizationId: string;
+  widgetPublicKey: string;
   documents: { id: string; status: DocumentStatus }[];
 }
 
@@ -120,6 +132,27 @@ const ensureDemoOrganization = (
     return { organization, owner };
   });
 
+const ensureDemoWidget = async (
+  { db, clock = systemClock, logger, webOrigin, widgetPublicKey }: SeedDeps,
+  organizationId: string,
+): Promise<string> => {
+  const { host, hostname } = new URL(webOrigin);
+  const testMode = WIDGET_LOCAL_HOSTS.includes(hostname);
+  const allowedDomains = normalizeAllowedDomains([host], testMode);
+  if (allowedDomains.length === 0) {
+    logger.warn({ organizationId }, 'the web origin cannot be a widget domain; none was allowed');
+  }
+  const existing = await findWidgetSettings(db, organizationId);
+  const publicKey = widgetPublicKey ?? existing?.publicKey ?? generatePublicKey();
+  await upsertWidgetSettings(
+    db,
+    organizationId,
+    { publicKey, allowedDomains, testMode },
+    clock(),
+  );
+  return publicKey;
+};
+
 const readSeedFiles = async (directory: string) => {
   const names = (await readdir(directory)).filter((name) => name.endsWith('.md')).sort();
   return Promise.all(
@@ -155,6 +188,7 @@ export const seedDemoOrganization = async (deps: SeedDeps): Promise<SeedResult> 
     documentsDirectory = SEED_DOCUMENTS_DIRECTORY,
   } = deps;
   const { organization, owner } = await ensureDemoOrganization(deps, slug);
+  const widgetPublicKey = await ensureDemoWidget(deps, organization.id);
   const documents = createDocumentsService({
     db,
     clock,
@@ -201,11 +235,13 @@ export const seedDemoOrganization = async (deps: SeedDeps): Promise<SeedResult> 
   const { items } = await documents.list(organization.id, { limit: DOCUMENT_LIST_LIMIT });
   const result = {
     organizationId: organization.id,
+    widgetPublicKey,
     documents: items.map(({ id, status }) => ({ id, status })),
   };
   logger.info(
     {
       organizationId: organization.id,
+      widgetPublicKey,
       documents: result.documents.length,
       ready: result.documents.filter(({ status }) => status === 'ready').length,
       failed: result.documents.filter(({ status }) => status === 'failed').length,
@@ -229,6 +265,10 @@ const runFromEnvironment = async (): Promise<void> => {
       logger,
       passwordHasher: createPasswordHasher(),
       embedDailyLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
+      webOrigin: env.WEB_ORIGIN,
+      ...(env.DEMO_WIDGET_PUBLIC_KEY === undefined
+        ? {}
+        : { widgetPublicKey: env.DEMO_WIDGET_PUBLIC_KEY }),
       ...(env.DEMO_ORG_SLUG === undefined ? {} : { slug: env.DEMO_ORG_SLUG }),
     });
     if (documents.some(({ status }) => status !== 'ready')) {

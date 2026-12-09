@@ -34,6 +34,21 @@ export const getOrCreateWidgetSettings = async (
   return findWidgetSettings(db, organizationId);
 };
 
+export const upsertWidgetSettings = async (
+  db: Database,
+  organizationId: string,
+  values: Pick<WidgetSettings, 'publicKey' | 'allowedDomains' | 'testMode'>,
+  now: Date,
+): Promise<void> => {
+  await db
+    .insert(widgetSettings)
+    .values({ organizationId, ...values })
+    .onConflictDoUpdate({
+      target: widgetSettings.organizationId,
+      set: { ...values, updatedAt: now },
+    });
+};
+
 export const updateWidgetSettings = async (
   db: Database,
   organizationId: string,
