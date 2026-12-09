@@ -1,4 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
+import { buildDocx as buildReadableDocx, buildPdf } from './document-files.js';
 import { buildDocx } from './zip-bytes.js';
 
 export interface UploadFixture {
@@ -22,6 +23,21 @@ export const pdfFixture = (fileName = 'policy.pdf'): UploadFixture => ({
 
 export const textFixture = (fileName = 'notes.txt'): UploadFixture => ({
   content: uniqueText(),
+  fileName,
+});
+
+export const readablePdfFixture = (text: string, fileName = 'policy.pdf'): UploadFixture => ({
+  content: Buffer.from(buildPdf([[text]])),
+  fileName,
+});
+
+export const encryptedPdfFixture = (fileName = 'locked.pdf'): UploadFixture => ({
+  content: Buffer.from(buildPdf([['Secret content that nobody can read.']], { encrypted: true })),
+  fileName,
+});
+
+export const readableDocxFixture = (text: string, fileName = 'handbook.docx'): UploadFixture => ({
+  content: Buffer.from(buildReadableDocx([{ kind: 'paragraph', text }])),
   fileName,
 });
 

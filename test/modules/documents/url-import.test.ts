@@ -4,11 +4,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { UPLOAD_RATE_LIMIT } from '../../../src/config/documents.js';
 import { PLAN_LIMITS } from '../../../src/config/plans.js';
 import { chunks, documents, jobs } from '../../../src/database/schema/index.js';
-import {
-  SAFE_FETCH_MAX_BYTES,
-  safeFetchPage,
-  type Transport,
-} from '../../../src/lib/safe-fetch.js';
+import { SAFE_FETCH_MAX_BYTES, type Transport } from '../../../src/lib/safe-fetch.js';
 import type { HostResolver } from '../../../src/lib/ssrf-guard.js';
 import { UrlUnreachableError } from '../../../src/lib/url-errors.js';
 import {
@@ -24,11 +20,14 @@ import { buildDocument } from '../../helpers/knowledge-rows.js';
 import { createRealtimeSpy, queuedEvent, statusesOf } from '../../helpers/realtime-spy.js';
 import { only } from '../../helpers/rows.js';
 import {
+  articleHtml,
   htmlReply,
+  MENU_LINK,
   PUBLIC_IP,
   redirectReply,
   resolverFor,
   scripted,
+  stubFetchPage,
 } from '../../helpers/stub-transport.js';
 import { PGLITE_TIMEOUT_MS } from '../../helpers/test-db.js';
 import { faqCsvFixture } from '../../helpers/upload-files.js';
@@ -47,7 +46,6 @@ interface ImportedDocument {
 const PAGE_URL = 'https://docs.example.com/help/shipping';
 const PARAGRAPH = 'Delivery takes three business days across the whole country for every order.';
 const NEW_PARAGRAPH = 'Delivery now takes two business days in every state of the country.';
-const MENU_LINK = 'Pricing menu link';
 
 const stubResolver = resolverFor({
   'docs.example.com': [PUBLIC_IP],
@@ -58,20 +56,6 @@ let app: TestApp;
 let storage: MemoryStorage;
 let resolver: Mock<HostResolver>;
 let spy: ReturnType<typeof createRealtimeSpy>;
-
-const articleHtml = (paragraph: string, title = 'Shipping policy') => {
-  const filler = Array.from(
-    { length: 6 },
-    (_, index) =>
-      `<p>Section ${String(index + 1)} explains how parcels are packed, labelled, insured and handed to the carrier on time.</p>`,
-  );
-  return [
-    `<html><head><title>${title}</title></head><body>`,
-    `<nav><a href="/">Home</a> <a href="/pricing">${MENU_LINK}</a></nav>`,
-    `<article><h1>${title}</h1><p>${paragraph}</p>${filler.join('')}</article>`,
-    '</body></html>',
-  ].join('');
-};
 
 const UNTITLED_HTML = `<html><body><p>${PARAGRAPH}</p><p>${NEW_PARAGRAPH}</p></body></html>`;
 
@@ -99,11 +83,7 @@ const importPage = async (account: TestAccount, url = PAGE_URL): Promise<Importe
 const ingestionWith = (
   transport: Transport,
   overrides: Partial<Omit<DocumentIngestionDeps, 'storage'>> = {},
-) =>
-  setupIngestion(
-    { fetchPage: (url) => safeFetchPage(url, { resolver: stubResolver, transport }), ...overrides },
-    storage,
-  );
+) => setupIngestion({ fetchPage: stubFetchPage(transport, stubResolver), ...overrides }, storage);
 
 const ingestPage = (documentId: string, html: string) =>
   ingestionWith(scripted([htmlReply(html)]).transport).handler(ingestContext(documentId));
