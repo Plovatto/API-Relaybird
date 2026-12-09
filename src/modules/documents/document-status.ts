@@ -8,3 +8,16 @@ export const publishDocumentStatus = (
 ): void => {
   realtime.publishToOrganization(organizationId, DOCUMENT_STATUS_EVENT, payload);
 };
+
+export const publishDocumentQueued = (
+  realtime: RealtimeHub,
+  organizationId: string,
+  documentId: string,
+): void => {
+  publishDocumentStatus(realtime, organizationId, {
+    documentId,
+    status: 'queued',
+    progress: 0,
+    errorCode: null,
+  });
+};

@@ -6,6 +6,7 @@ import type { Clock } from '../../lib/clock.js';
 import type { HostResolver } from '../../lib/ssrf-guard.js';
 import { createUploadReader } from '../../lib/multipart-upload.js';
 import { organizationRateLimit } from '../../middleware/rate-limit.js';
+import type { RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { ObjectStorage } from '../../storage/index.js';
 import type { AuditService } from '../audit/index.js';
 import { createDocumentsRouter } from './documents.routes.js';
@@ -18,6 +19,7 @@ export interface DocumentsModuleDeps {
   audit: AuditService;
   logger: Logger;
   urlResolver?: HostResolver;
+  realtime?: RealtimeHub;
 }
 
 export const createDocumentsModule = (deps: DocumentsModuleDeps): { router: Router } => ({
