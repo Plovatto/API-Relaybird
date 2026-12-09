@@ -51,6 +51,7 @@ export const createApp = ({
   env,
   logger,
   db,
+  llm,
   storage,
   passwordHasher,
   clock = systemClock,
@@ -106,7 +107,16 @@ export const createApp = ({
     }).router,
   );
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
-  app.use(createAssistantModule({ db, clock, audit }).router);
+  app.use(
+    createAssistantModule({
+      db,
+      clock,
+      audit,
+      llm,
+      logger,
+      limits: { platformDailyLlmLimit: env.PLATFORM_DAILY_LLM_LIMIT },
+    }).router,
+  );
   app.use(
     createInvitesModule({
       db,

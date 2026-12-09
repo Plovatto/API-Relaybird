@@ -120,6 +120,10 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
       extraInstructions: '',
     },
   })),
+  'POST /api/orgs/{orgId}/assistant/playground': guarded('assistant:test', () => ({
+    params: {},
+    body: { question: 'How long does delivery take?', locale: 'en' },
+  })),
   'DELETE /api/orgs/{orgId}/documents/{id}': guarded(
     'documents:write',
     ({ documentId }) => ({ params: { id: documentId } }),

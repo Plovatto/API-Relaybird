@@ -1,5 +1,5 @@
 import type { Logger } from 'pino';
-import { GENERATION } from '../../config/assistant.js';
+import { GENERATION, type ANSWER_OUTCOMES } from '../../config/assistant.js';
 import type { Database } from '../../database/client.js';
 import { getKbVersion } from '../../database/kb-version.js';
 import { systemTimers, type Timers } from '../../jobs/worker.js';
@@ -23,14 +23,7 @@ import { getAssistantSettings } from './assistant.service.js';
 import { resolveStandaloneQuestion, type RewriteState } from './standalone-question.js';
 import { validateAnswer, type Citation, type ValidationSource } from './validation.js';
 
-export type AnswerOutcome =
-  | 'answered'
-  | 'cached'
-  | 'no_match'
-  | 'fallback'
-  | 'quota_exceeded'
-  | 'ai_unavailable'
-  | 'handoff_requested';
+export type AnswerOutcome = (typeof ANSWER_OUTCOMES)[number];
 
 export interface AnswerRequest {
   organizationId: string;

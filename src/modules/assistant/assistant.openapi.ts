@@ -1,5 +1,11 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
-import { AssistantParamsSchema, AssistantSettingsSchema } from './assistant.model.js';
+import { PLAYGROUND_RATE_LIMIT } from '../../config/assistant.js';
+import {
+  AssistantParamsSchema,
+  AssistantSettingsSchema,
+  PlaygroundBodySchema,
+  PlaygroundResponseSchema,
+} from './assistant.model.js';
 
 const errorResponse = (description: string) => ({
   description,
@@ -10,9 +16,15 @@ const NOT_FOUND_ORG =
   'NOT_FOUND: malformed id, unknown or deleted organization, or the user is not a member.';
 const UNAUTHENTICATED = 'UNAUTHENTICATED: no valid session cookie.';
 const RATE_LIMITED = 'RATE_LIMITED: more than 300 requests per minute for this user.';
+const PLAYGROUND_RATE_LIMITED = `RATE_LIMITED: more than ${String(PLAYGROUND_RATE_LIMIT.limit)} playground questions per minute for this user, or more than 300 requests per minute.`;
 
 export const registerAssistantOpenApi = (registry: OpenAPIRegistry): void => {
   const settings = registry.register('AssistantSettings', AssistantSettingsSchema);
+  const playgroundBody = registry.register('AssistantPlaygroundBody', PlaygroundBodySchema);
+  const playgroundResponse = registry.register(
+    'AssistantPlaygroundResponse',
+    PlaygroundResponseSchema,
+  );
 
   registry.registerPath({
     method: 'get',
@@ -55,6 +67,32 @@ export const registerAssistantOpenApi = (registry: OpenAPIRegistry): void => {
       403: errorResponse('FORBIDDEN: the role of the member lacks assistant:write.'),
       404: errorResponse(NOT_FOUND_ORG),
       429: errorResponse(RATE_LIMITED),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/orgs/{orgId}/assistant/playground',
+    summary: 'Test a question against the assistant',
+    description:
+      'Runs the full answer pipeline for a question, with up to 6 earlier messages as context, and returns the answer with the retrieved chunks (including those below the similarity threshold, flagged with passedThreshold false), the citations, the threshold, timings, model and the monthly usage after the call. Answers are never served from the cache. A generated answer counts toward the monthly quota and the platform daily guard; a question without a matching chunk does not. A refusal outcome (no_match, fallback, quota_exceeded, ai_unavailable, handoff_requested) still answers 200 with the fallback text. The response is not streamed. Requires assistant:test (every role). Limited to 10 requests per minute per user.',
+    tags: ['assistant'],
+    request: {
+      params: AssistantParamsSchema,
+      body: { content: { 'application/json': { schema: playgroundBody } } },
+    },
+    responses: {
+      200: {
+        description: 'The answer outcome with the retrieval details and the usage.',
+        content: { 'application/json': { schema: playgroundResponse } },
+      },
+      400: errorResponse(
+        'VALIDATION_FAILED: question empty or over 1,000 characters, unknown locale, or history over 6 items or with a message over 4,000 characters.',
+      ),
+      401: errorResponse(UNAUTHENTICATED),
+      403: errorResponse('FORBIDDEN: the role of the member lacks assistant:test.'),
+      404: errorResponse(NOT_FOUND_ORG),
+      429: errorResponse(PLAYGROUND_RATE_LIMITED),
     },
   });
 };
