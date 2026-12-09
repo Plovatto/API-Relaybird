@@ -18,3 +18,13 @@ export const createAssistantModule = (deps: AssistantModuleDeps): { router: Rout
 export { registerAssistantOpenApi } from './assistant.openapi.js';
 export { getAssistantSettings } from './assistant.service.js';
 export type { AssistantSettingsResponse } from './assistant.model.js';
+export { createAnswerEngine } from './answer-engine.js';
+export type {
+  AnswerEngine,
+  AnswerEngineDeps,
+  AnswerOutcome,
+  AnswerRequest,
+  AnswerResult,
+  AnswerTimings,
+  RetrievedChunk,
+} from './answer-engine.js';
