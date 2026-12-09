@@ -1,6 +1,10 @@
 import type { LocalizedMessage } from './app-error.js';
 
 export const messages = {
+  AI_UNAVAILABLE: {
+    pt: 'O recurso de IA não está disponível no momento.',
+    en: 'The AI feature is not available right now.',
+  },
   DOCUMENT_TOO_LARGE: {
     pt: 'O arquivo excede o tamanho máximo permitido para o tipo.',
     en: 'The file exceeds the maximum size allowed for its type.',
