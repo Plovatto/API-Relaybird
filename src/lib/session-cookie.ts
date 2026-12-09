@@ -12,8 +12,7 @@ const baseOptions = (secure: boolean): CookieOptions => ({
   secure,
 });
 
-export const readSessionToken = (req: Request): string | undefined => {
-  const header = req.get('cookie');
+export const readSessionTokenFromHeader = (header: string | undefined): string | undefined => {
   if (!header) return undefined;
   for (const part of header.split(';')) {
     const separator = part.indexOf('=');
@@ -23,6 +22,9 @@ export const readSessionToken = (req: Request): string | undefined => {
   }
   return undefined;
 };
+
+export const readSessionToken = (req: Request): string | undefined =>
+  readSessionTokenFromHeader(req.get('cookie'));
 
 export const setSessionCookie = (res: Response, token: string, secure: boolean): void => {
   res.cookie(SESSION_COOKIE_NAME, token, {

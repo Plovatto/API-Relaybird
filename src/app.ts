@@ -15,6 +15,7 @@ import { systemClock, type Clock } from './lib/clock.js';
 import type { ObjectStorage } from './storage/index.js';
 import type { PasswordHasher } from './lib/password.js';
 import { createDocsRouter } from './openapi/index.js';
+import type { RealtimeHub } from './sockets/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createDocumentsModule } from './modules/documents/index.js';
@@ -36,6 +37,7 @@ export interface AppDeps {
   storage: ObjectStorage;
   passwordHasher: PasswordHasher;
   clock?: Clock;
+  realtime?: RealtimeHub;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;

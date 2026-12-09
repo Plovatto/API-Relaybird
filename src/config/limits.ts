@@ -36,3 +36,13 @@ export const JOB_QUEUE: JobQueueConfig = {
 export const USER_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, limit: 300 };
 
 export const INVITE_PREVIEW_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, limit: 30 };
+
+export const SOCKET_EVENT_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, limit: 30 };
+
+export const SOCKET_MAX_CONNECTIONS_PER_USER = 10;
+
+export const SOCKET_PING_INTERVAL_MS = 20_000;
+
+export const SOCKET_PING_TIMEOUT_MS = 5_000;
+
+export const SOCKET_RECOVERY_WINDOW_MS = 120_000;
