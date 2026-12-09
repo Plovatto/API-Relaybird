@@ -48,6 +48,7 @@
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@aws-sdk/client-s3": "^3.1187.0",
+    "@google/genai": "^3.8.0",
     "@mozilla/readability": "^0.6.0",
     "cors": "^2.8.6",
     "csv-parse": "^7.0.3",
