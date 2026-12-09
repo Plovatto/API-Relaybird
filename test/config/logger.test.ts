@@ -1,19 +1,8 @@
-import { Writable } from 'node:stream';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createLogger } from '../../src/config/logger.js';
 import { buildTestApp } from '../fixtures/app.js';
-
-const captureLines = () => {
-  const chunks: string[] = [];
-  const destination = new Writable({
-    write(chunk: Buffer, _encoding, callback) {
-      chunks.push(chunk.toString('utf8'));
-      callback();
-    },
-  });
-  return { destination, raw: () => chunks.join('') };
-};
+import { captureLines } from '../helpers/log-capture.js';
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
 

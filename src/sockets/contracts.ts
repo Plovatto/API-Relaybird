@@ -1,3 +1,4 @@
+import { DOCUMENT_ERROR_CODES, DOCUMENT_STATUSES } from '../database/schema/documents.js';
 import { z } from '../lib/zod.js';
 
 export const STAFF_NAMESPACE = '/staff';
@@ -5,6 +6,7 @@ export const STAFF_NAMESPACE = '/staff';
 export const ORG_JOIN_EVENT = 'org:join';
 
 export const MEMBER_REMOVED_EVENT = 'member:removed';
+export const DOCUMENT_STATUS_EVENT = 'document:status';
 
 export const SOCKET_ACK_ERROR_CODES = [
   'VALIDATION_FAILED',
@@ -18,6 +20,15 @@ export const OrgJoinPayloadSchema = z.object({ orgId: z.uuid() });
 export const MemberRemovedPayloadSchema = z.object({ orgId: z.uuid() });
 
 export type OrgJoinPayload = z.infer<typeof OrgJoinPayloadSchema>;
+
+export const DocumentStatusPayloadSchema = z.object({
+  documentId: z.uuid(),
+  status: z.enum(DOCUMENT_STATUSES),
+  progress: z.number().int().min(0).max(100),
+  errorCode: z.enum(DOCUMENT_ERROR_CODES).nullable(),
+});
+
+export type DocumentStatusPayload = z.infer<typeof DocumentStatusPayloadSchema>;
 
 export const SocketAckSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true) }),
@@ -59,5 +70,12 @@ export const socketEventContracts: Readonly<Record<string, SocketEventContract>>
     description:
       'Sent to every socket of a user who was removed from an organization or left it. The sockets are removed from that organization room right after.',
     payload: MemberRemovedPayloadSchema,
+  },
+  [DOCUMENT_STATUS_EVENT]: {
+    namespace: STAFF_NAMESPACE,
+    direction: 'server-to-client',
+    description:
+      'Sent to the organization room when a document is queued, starts processing, advances in whole 10 % steps while embedding, becomes ready or fails. errorCode is set only when the status is failed.',
+    payload: DocumentStatusPayloadSchema,
   },
 };

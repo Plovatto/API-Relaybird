@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
+import { DOCUMENT_INGEST_JOB } from './config/documents.js';
 import { EnvError, parseEnv, type Env } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createDatabase, createPool } from './database/client.js';
@@ -10,6 +11,11 @@ import { createPasswordHasher } from './lib/password.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
 import { createSessionService } from './modules/auth/session.service.js';
+import {
+  createDocumentIngestionHandler,
+  DOCUMENT_INGEST_HANDLER_OPTIONS,
+} from './modules/documents/index.js';
+import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import {
   createOrganizationPurgeHandler,
   ORGANIZATION_PURGE_JOB,
@@ -85,7 +91,21 @@ realtimeHub.bind(realtime.hub);
 
 const registry = new HandlerRegistry()
   .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
-  .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage));
+  .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage))
+  .register(
+    DOCUMENT_INGEST_JOB.type,
+    createDocumentIngestionHandler({
+      db,
+      storage,
+      llm,
+      extractor: createWorkerExtractor(),
+      realtime: realtimeHub,
+      clock: systemClock,
+      logger,
+      embedDailyLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
+    }),
+    DOCUMENT_INGEST_HANDLER_OPTIONS,
+  );
 
 const worker = new Worker({ db, registry, logger });
 
