@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Widget, visitor and conversation schema: migration `0008` creates `widget_settings`, `visitors`, `conversations`, `messages`, `citations` and `unanswered_questions` with CHECKs on every enumerated column, a visitor email that requires `consent_at`, one non-closed conversation per visitor and one `client_id` per conversation, widens the audit type CHECK with `widget.updated` and `widget.key_rotated`, adds the new tables to the restricted-imports lint list and gathers the Phase 4 limits in `src/config/widget.ts` (#141).
+- Document citation counts: the document list and detail now return `citationCount`, the number of citations that reference each document, computed per request from one grouped count scoped to the organization (#148).
 
 ## [0.3.0] - 2026-12-09
 
