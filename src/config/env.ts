@@ -6,6 +6,15 @@ export class EnvError extends Error {
 
 const nonEmpty = z.string().min(1, 'must not be empty');
 const positiveInt = z.coerce.number().int().positive();
+const modelList = z
+  .string()
+  .transform((value) =>
+    value
+      .split(',')
+      .map((model) => model.trim())
+      .filter((model) => model !== ''),
+  )
+  .pipe(z.array(nonEmpty).min(1, 'must list at least one model'));
 
 const isBase64Key = (value: string): boolean => {
   const decoded = Buffer.from(value, 'base64');
@@ -15,8 +24,8 @@ const isBase64Key = (value: string): boolean => {
 const isOrigin = (value: string): boolean => URL.canParse(value) && new URL(value).origin === value;
 
 const providerKeys = {
-  gemini: ['GEMINI_API_KEY', 'GEMINI_CHAT_MODEL', 'GEMINI_EMBED_MODEL'],
-  groq: ['GROQ_API_KEY', 'GROQ_MODEL', 'GEMINI_API_KEY', 'GEMINI_EMBED_MODEL'],
+  gemini: ['GEMINI_API_KEY', 'GEMINI_CHAT_MODELS', 'GEMINI_EMBED_MODEL'],
+  groq: ['GROQ_API_KEY', 'GROQ_MODELS', 'GEMINI_API_KEY', 'GEMINI_EMBED_MODEL'],
   fake: [],
 } as const;
 
@@ -40,10 +49,10 @@ const envSchema = z
     STORAGE_DRIVER: z.enum(['r2', 'memory']).default('r2'),
     LLM_PROVIDER: z.enum(['gemini', 'groq', 'fake']),
     GEMINI_API_KEY: nonEmpty.optional(),
-    GEMINI_CHAT_MODEL: nonEmpty.optional(),
+    GEMINI_CHAT_MODELS: modelList.optional(),
     GEMINI_EMBED_MODEL: nonEmpty.optional(),
     GROQ_API_KEY: nonEmpty.optional(),
-    GROQ_MODEL: nonEmpty.optional(),
+    GROQ_MODELS: modelList.optional(),
     PLATFORM_DAILY_LLM_LIMIT: positiveInt,
     PLATFORM_DAILY_EMBED_LIMIT: positiveInt,
     STRIPE_SECRET_KEY: z

@@ -11,8 +11,15 @@ export interface EmbedOptions {
   purpose?: EmbedPurpose;
 }
 
+export interface ChatOptions {
+  maxOutputTokens: number;
+  temperature: number;
+  signal?: AbortSignal;
+  onModel?: (model: string) => void;
+}
+
 export interface LlmProvider {
   embed(texts: string[], options?: EmbedOptions): Promise<number[][]>;
-  complete(messages: LlmMessage[]): Promise<string>;
-  stream(messages: LlmMessage[]): AsyncIterable<string>;
+  complete(messages: LlmMessage[], options?: ChatOptions): Promise<string>;
+  stream(messages: LlmMessage[], options?: ChatOptions): AsyncIterable<string>;
 }
