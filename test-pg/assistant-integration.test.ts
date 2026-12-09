@@ -216,6 +216,9 @@ describe('assistant integration on Postgres', { timeout: KNOWLEDGE_BASE_TIMEOUT_
 
     const plan = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+      await tx.execute(sql`SET LOCAL enable_sort = off`);
+      await tx.execute(sql`SET LOCAL enable_mergejoin = off`);
+      await tx.execute(sql`SET LOCAL enable_hashjoin = off`);
       const explained = await tx.execute(
         sql`EXPLAIN SELECT chunks.id FROM chunks
           INNER JOIN documents ON documents.id = chunks.document_id
