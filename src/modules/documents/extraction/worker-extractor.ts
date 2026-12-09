@@ -26,6 +26,14 @@ const defaultScript = () =>
     import.meta.url,
   );
 
+const typeScriptBootstrap = (script: URL) =>
+  `import('tsx/esm/api').then(({ register }) => { register(); return import(${JSON.stringify(script.href)}); });`;
+
+const startWorker = (script: URL, resourceLimits: ResourceLimits) =>
+  script.pathname.endsWith('.ts')
+    ? new Worker(typeScriptBootstrap(script), { eval: true, resourceLimits })
+    : new Worker(script, { resourceLimits });
+
 const isErrorWithCode = (error: unknown, code: string) =>
   error instanceof Error && 'code' in error && error.code === code;
 
@@ -43,10 +51,7 @@ export const createWorkerExtractor = ({
 }: WorkerExtractorOptions = {}): TextExtractor => ({
   extract: (kind: ExtractionKind, bytes: Uint8Array) =>
     new Promise<ExtractedContent>((resolve, reject) => {
-      const worker = new Worker(script, {
-        resourceLimits,
-        execArgv: isTypeScriptRuntime() ? ['--import', 'tsx'] : [],
-      });
+      const worker = startWorker(script, resourceLimits);
       let settled = false;
 
       const finish = (settle: () => void) => {
