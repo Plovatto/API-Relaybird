@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ChatChain, type ChatCandidate } from '../../src/llm/chat-chain.js';
-import { LlmProviderError, LlmRateLimitError } from '../../src/llm/errors.js';
+import { LlmCallBudgetError, LlmProviderError, LlmRateLimitError } from '../../src/llm/errors.js';
 import type { ChatOptions, LlmMessage } from '../../src/llm/types.js';
 import { createFakeTimers } from '../helpers/fake-timers.js';
 import { waitUntil } from '../helpers/waiting.js';
@@ -234,5 +234,67 @@ describe('ChatChain', () => {
     await collect(new ChatChain([first.candidate]).stream(MESSAGES));
 
     expect(first.received[0]).toMatchObject({ maxOutputTokens: 400, temperature: 0.2 });
+  });
+
+  it('SEG-11 a platform call is reserved before every model attempt', async () => {
+    const first = scripted('model-a', { failBefore: new LlmRateLimitError(undefined) });
+    const second = scripted('model-b', { parts: ['Thirty days.'] });
+    const third = scripted('model-c', { parts: ['unused'] });
+    const reserveAttempt = vi.fn(() => Promise.resolve(true));
+
+    await new ChatChain([first.candidate, second.candidate, third.candidate]).complete(MESSAGES, {
+      ...OPTIONS,
+      reserveAttempt,
+    });
+
+    expect(reserveAttempt).toHaveBeenCalledTimes(2);
+    expect(third.received).toHaveLength(0);
+  });
+
+  it('SEG-11 a refused reservation stops the chain before the model is called', async () => {
+    const first = scripted('model-a', { failBefore: new LlmProviderError(503) });
+    const second = scripted('model-b', { parts: ['unused'] });
+    const reserveAttempt = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+
+    const failure = await failureOf(
+      new ChatChain([first.candidate, second.candidate]).complete(MESSAGES, {
+        ...OPTIONS,
+        reserveAttempt,
+      }),
+    );
+
+    expect(failure).toBeInstanceOf(LlmCallBudgetError);
+    expect(first.received).toHaveLength(1);
+    expect(second.received).toHaveLength(0);
+  });
+
+  it('SEG-11 a deadline that fires while the reservation is pending sends no model request', async () => {
+    const first = scripted('model-a', { parts: ['unused'] });
+    const controller = new AbortController();
+    let release: (granted: boolean) => void = () => undefined;
+    const reserveAttempt = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    const pending = failureOf(
+      new ChatChain([first.candidate]).complete(MESSAGES, {
+        ...OPTIONS,
+        signal: controller.signal,
+        reserveAttempt,
+      }),
+    );
+    await waitUntil(() => reserveAttempt.mock.calls.length === 1);
+    controller.abort();
+    release(true);
+    const failure = await pending;
+
+    expect((failure as Error).name).toBe('AbortError');
+    expect(first.received).toHaveLength(0);
   });
 });

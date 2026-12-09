@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { LlmCallBudgetError } from '../../src/llm/errors.js';
 import { FAKE_NO_ANSWER, FakeLlmProvider } from '../../src/llm/fake-provider.js';
 import { EMBEDDING_DIMENSIONS, type LlmMessage, type LlmProvider } from '../../src/llm/types.js';
 
@@ -198,5 +199,18 @@ describe('FakeLlmProvider', () => {
 
     expect(chunks.length).toBeGreaterThan(1);
     expect(chunks.join('')).toBe('Alpha beta gamma. [1]');
+  });
+
+  it('SEG-11 a model request reserves its attempt first and stops when the budget is gone', async () => {
+    const provider: LlmProvider = new FakeLlmProvider(['scripted']);
+    const reserveAttempt = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const options = { maxOutputTokens: 10, temperature: 0, reserveAttempt };
+
+    expect(await provider.complete(messages, options)).toBe('scripted');
+    await expect(provider.complete(messages, options)).rejects.toBeInstanceOf(LlmCallBudgetError);
+    expect(reserveAttempt).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { EMBEDDING_DIMENSIONS, type LlmMessage, type LlmProvider } from './types.js';
+import { collectText, reserveModelAttempt } from './chat-stream.js';
+import {
+  EMBEDDING_DIMENSIONS,
+  type ChatOptions,
+  type LlmMessage,
+  type LlmProvider,
+} from './types.js';
 
 export const FAKE_NO_ANSWER = 'NO_ANSWER';
 
@@ -60,17 +66,13 @@ export class FakeLlmProvider implements LlmProvider {
     return Promise.resolve(texts.map(embedText));
   }
 
-  complete(messages: LlmMessage[]): Promise<string> {
-    return Promise.resolve(this.nextAnswer(messages));
+  complete(messages: LlmMessage[], options?: ChatOptions): Promise<string> {
+    return collectText(this.stream(messages, options));
   }
 
-  stream(messages: LlmMessage[]): AsyncIterable<string> {
-    return {
-      [Symbol.asyncIterator]: () => {
-        const chunks = splitChunks(this.nextAnswer(messages))[Symbol.iterator]();
-        return { next: () => Promise.resolve(chunks.next()) };
-      },
-    };
+  async *stream(messages: LlmMessage[], options?: ChatOptions): AsyncGenerator<string> {
+    await reserveModelAttempt(options);
+    yield* splitChunks(this.nextAnswer(messages));
   }
 
   private nextAnswer(messages: LlmMessage[]): string {

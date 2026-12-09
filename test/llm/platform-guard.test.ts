@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { platformUsage } from '../../src/database/schema/platform-usage.js';
 import {
+  hasLlmCapacity,
   nextUtcMidnight,
   reserveLlmCall,
   reservePlatformCalls,
@@ -122,5 +123,17 @@ describe('reserveLlmCall', { timeout: PGLITE_TIMEOUT_MS }, () => {
     const results = await Promise.all(Array.from({ length: 6 }, () => reserveLlmCall(db, noon, 4)));
 
     expect(results.filter(Boolean)).toHaveLength(4);
+  });
+
+  it('SEG-11 the capacity check reads without consuming a call', async () => {
+    const db = await openDb();
+
+    expect(await hasLlmCapacity(db, noon, 2)).toBe(true);
+    await reserveLlmCall(db, noon, 2);
+    expect(await hasLlmCapacity(db, noon, 2)).toBe(true);
+    await reserveLlmCall(db, noon, 2);
+    expect(await hasLlmCapacity(db, noon, 2)).toBe(false);
+    expect((await rowOn(db, '2026-03-10')).llmCalls).toBe(2);
+    expect(await hasLlmCapacity(db, new Date('2026-03-11T00:00:00Z'), 2)).toBe(true);
   });
 });
