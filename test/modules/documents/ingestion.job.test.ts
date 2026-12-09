@@ -30,7 +30,12 @@ import { documentKey, MemoryStorage } from '../../../src/storage/index.js';
 import { sharedDb } from '../../fixtures/app.js';
 import { buildDocx, buildPdf } from '../../helpers/document-files.js';
 import { buildOrganization } from '../../helpers/identity-rows.js';
-import { documentRow, ingestContext, setupIngestion } from '../../helpers/ingestion-setup.js';
+import {
+  documentRow,
+  ingestContext,
+  reembedContext,
+  setupIngestion,
+} from '../../helpers/ingestion-setup.js';
 import {
   buildChunk,
   buildDocument,
@@ -479,6 +484,31 @@ describe('document.ingest job', { timeout: PGLITE_TIMEOUT_MS }, () => {
     expect(llm.embedded).toEqual([faqChunk(...added).content]);
     const rows = await expectReadyWithEmbeddings(documentId, 2);
     expect(rows.find((row) => row.content === keptContent)?.embedding).toEqual(buildEmbedding());
+  });
+
+  it('RF-AI-13 a reembed job embeds every chunk again and swaps the version', async () => {
+    const llm = new CountingProvider();
+    const { handler } = setupIngestion({ llm });
+    const [kept, added] = numberedPairs(2);
+    if (kept === undefined || added === undefined) throw new Error('expected two pairs');
+    const keptContent = faqChunk(...kept).content;
+    const { organizationId, documentId } = await seedFaq([kept, added], {
+      version: 1,
+      revision: 2,
+      chunkCount: 1,
+    });
+    await sharedDb()
+      .insert(chunks)
+      .values(buildChunk(organizationId, documentId, { documentVersion: 1, content: keptContent }));
+
+    await handler(reembedContext(documentId, 2));
+
+    expect(llm.embedded).toHaveLength(2);
+    expect(llm.embedded).toContain(keptContent);
+    const rows = await expectReadyWithEmbeddings(documentId, 2);
+    expect(rows.find((row) => row.content === keptContent)?.embedding).not.toEqual(
+      buildEmbedding(),
+    );
   });
 
   it('bumps the knowledge base version on swap', async () => {

@@ -59,6 +59,7 @@ export const DOCUMENT_INGEST_HANDLER_OPTIONS: HandlerOptions = {
 const IngestPayloadSchema = z.object({
   documentId: z.uuid(),
   revision: z.number().int().positive(),
+  reembed: z.boolean().default(false),
 });
 
 class IngestionFailure extends Error {
@@ -211,11 +212,12 @@ export const createDocumentIngestionHandler = ({
     run: IngestionRun,
     document: IngestionDocument,
     extendLease: () => Promise<boolean>,
+    reembed: boolean,
   ): Promise<void> => {
     const built = await loadChunks(run, document);
     await assertWithinPlanTotal(document, 'chunks', document.chunkCount, built.length);
     const vectors =
-      document.version > 0
+      document.version > 0 && !reembed
         ? await findLiveEmbeddings(db, document.organizationId, document.id, document.version)
         : new Map<string, number[]>();
     const pending = [...new Set(built.map((chunk) => chunk.content))].filter(
@@ -251,7 +253,7 @@ export const createDocumentIngestionHandler = ({
   };
 
   return async (job) => {
-    const { documentId, revision } = IngestPayloadSchema.parse(job.payload);
+    const { documentId, revision, reembed } = IngestPayloadSchema.parse(job.payload);
     const document = await findIngestionDocument(db, documentId);
     if (document === undefined || document.revision !== revision || document.version === revision) {
       logger.info({ documentId, revision }, 'ingestion skipped for a stale revision');
@@ -262,7 +264,7 @@ export const createDocumentIngestionHandler = ({
       return;
     }
     try {
-      await ingest(run, document, job.extendLease);
+      await ingest(run, document, job.extendLease, reembed);
     } catch (error) {
       if (error instanceof RetryLaterError) {
         await changeState(run, { status: 'queued', progress: 0, errorCode: null });

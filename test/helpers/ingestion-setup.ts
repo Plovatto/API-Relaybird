@@ -3,7 +3,7 @@ import { MemoryStorage } from '../../src/storage/index.js';
 import { sharedDb } from '../fixtures/app.js';
 import { buildIngestionDeps, findDocumentRow } from './ingestion-harness.js';
 
-export { ingestContext } from './ingestion-harness.js';
+export { ingestContext, reembedContext } from './ingestion-harness.js';
 
 export const setupIngestion = (
   overrides: Partial<Omit<DocumentIngestionDeps, 'storage'>> = {},
