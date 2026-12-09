@@ -67,6 +67,16 @@ export const GENERATION = {
   totalTimeoutMs: 20 * SECOND_MS,
 } as const;
 
+export const ANSWER_OUTCOMES = [
+  'answered',
+  'cached',
+  'no_match',
+  'fallback',
+  'quota_exceeded',
+  'ai_unavailable',
+  'handoff_requested',
+] as const;
+
 export const ANSWER_CACHE_TTL_MS = 24 * HOUR_MS;
 
 export const PLAYGROUND_LIMITS = {

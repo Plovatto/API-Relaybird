@@ -1,8 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
+  ANSWER_OUTCOMES,
   ASSISTANT_DEFAULTS,
   ASSISTANT_SETTINGS_LIMITS,
   ASSISTANT_TONES,
+  PLAYGROUND_LIMITS,
 } from '../../config/assistant.js';
 import type { AssistantSettings as AssistantSettingsRow } from '../../database/schema/index.js';
 import type { Locale } from '../../lib/app-error.js';
@@ -36,6 +38,62 @@ export const AssistantSettingsSchema = z.object({
   handoffEnabled: z.boolean(),
   extraInstructions: z.string().trim().max(ASSISTANT_SETTINGS_LIMITS.extraInstructionsMaxLength),
 });
+
+const PlaygroundHistoryMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().trim().min(1).max(PLAYGROUND_LIMITS.historyContentMaxLength),
+});
+
+export const PlaygroundBodySchema = z.object({
+  question: z.string().trim().min(1).max(PLAYGROUND_LIMITS.questionMaxLength),
+  locale: z.enum(['pt', 'en']),
+  history: z
+    .array(PlaygroundHistoryMessageSchema)
+    .max(PLAYGROUND_LIMITS.historyMaxItems)
+    .default([]),
+});
+
+const PlaygroundChunkSchema = z.object({
+  ordinal: z.number().int().min(1),
+  chunkId: z.uuid(),
+  documentId: z.uuid(),
+  documentTitle: z.string(),
+  sourceUrl: z.string().nullable(),
+  content: z.string(),
+  score: z.number(),
+  passedThreshold: z.boolean(),
+});
+
+const PlaygroundCitationSchema = z.object({
+  ordinal: z.number().int().min(1),
+  chunkId: z.uuid(),
+  documentId: z.uuid(),
+  title: z.string(),
+  sourceUrl: z.string().nullable(),
+  snippet: z.string(),
+  score: z.number(),
+});
+
+export const PlaygroundResponseSchema = z.object({
+  outcome: z.enum(ANSWER_OUTCOMES),
+  answer: z.string(),
+  handoff: z.boolean(),
+  standaloneQuestion: z.string(),
+  chunks: z.array(PlaygroundChunkSchema),
+  citations: z.array(PlaygroundCitationSchema),
+  threshold: z.number(),
+  timings: z.object({
+    rewriteMs: z.number().int().min(0),
+    searchMs: z.number().int().min(0),
+    generationMs: z.number().int().min(0),
+    totalMs: z.number().int().min(0),
+  }),
+  model: z.string().nullable(),
+  quota: z.object({ used: z.number().int().min(0), limit: z.number().int().min(0) }),
+});
+
+export type PlaygroundBody = z.infer<typeof PlaygroundBodySchema>;
+export type PlaygroundResponse = z.infer<typeof PlaygroundResponseSchema>;
 
 export type AssistantSettingsResponse = z.infer<typeof AssistantSettingsSchema>;
 export type UpdateAssistantSettingsBody = AssistantSettingsResponse;
