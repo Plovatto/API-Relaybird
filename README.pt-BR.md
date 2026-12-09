@@ -41,6 +41,10 @@ Depois de trocar o modelo de embeddings, rode `npm run reembed` num checkout com
 
 `npm run db:seed` cria a organização de demonstração `Fernwood Plant Studio` (slug de `DEMO_ORG_SLUG`, padrão `fernwood-plant-studio`) com seis documentos Markdown em inglês de `seed/fernwood/` e os indexa até ficarem prontos. Usa o mesmo ambiente do servidor, roda as migrações antes e pode ser executado de novo: uma organização demo existente mantém seus documentos. A conta dona recebe uma senha aleatória que nunca é impressa.
 
+## Avaliação
+
+`npm run eval` faz as perguntas de `eval/*.yaml` (respondíveis, fora da base e tentativas de manipulação, em português e inglês) ao motor de respostas e escreve `eval/report.md` com acertos, recusas corretas, citações válidas e latência. Precisa de um provedor de LLM real no `.env` e da organização de demonstração já criada (`npm run db:seed`): recusa `LLM_PROVIDER=fake`, a menos que você passe `--allow-fake`, o que só serve para um teste rápido do fluxo.
+
 ## Como contribuir
 
 Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês). Vulnerabilidades devem ser reportadas como descrito no [SECURITY.md](SECURITY.md).
