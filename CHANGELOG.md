@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Assistant prompt builder: `buildAnswerMessages` and `buildRewriteMessages` build the fixed rules, the separate preferences block, numbered `<source>` items inside `<sources>` marked as data and the `<question>` block, keep only the last 6 history messages, and `neutralizeDelimiters` replaces the angle brackets of delimiter look-alikes in every inserted text (#109).
 
+### Changed
+
+- The fake LLM provider is now a deterministic RAG fake: embeddings by feature hashing of lowercase word tokens (shared words give similar vectors), scripted answers first, otherwise a rewrite request (no `<sources>` block) echoes the last user message and an answer request replies with the first sentence of source 1 followed by `[1]`, or `NO_ANSWER` without sources (#107).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
