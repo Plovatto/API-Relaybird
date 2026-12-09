@@ -9,7 +9,6 @@ import {
   importFaqCsv,
   importUrl,
   uploadDocument,
-  type RequestActor,
 } from '../test/helpers/document-requests.js';
 import { findDocumentRow } from '../test/helpers/ingestion-harness.js';
 import { only } from '../test/helpers/rows.js';
@@ -30,7 +29,9 @@ import { pause } from '../test/helpers/waiting.js';
 import {
   chunksOf,
   KNOWLEDGE_BASE_TIMEOUT_MS,
+  refundText,
   registerOwner,
+  uploadRefundPdf,
   useKnowledgeBase,
   type KnowledgeBase,
 } from './helpers/knowledge-base-harness.js';
@@ -42,16 +43,8 @@ const PAGE_PARAGRAPH =
 
 const open = useKnowledgeBase();
 
-const refundText = (marker: string) =>
-  `Refund policy ${marker}: refunds are issued within fourteen days of the request.`;
-
 const contentOf = async (knowledgeBase: KnowledgeBase, documentId: string): Promise<string> =>
   (await chunksOf(knowledgeBase.db, documentId)).map((row) => row.content).join('\n');
-
-const uploadRefundPdf = async (knowledgeBase: KnowledgeBase, owner: RequestActor) =>
-  acceptedDocumentId(
-    await uploadDocument(knowledgeBase.app, owner, readablePdfFixture(refundText(uuidv7()))),
-  );
 
 describe('knowledge base ingestion', { timeout: KNOWLEDGE_BASE_TIMEOUT_MS }, () => {
   it('RF-DOC-06 test-pg: PDF, DOCX, CSV and URL documents become ready through the real worker', async () => {

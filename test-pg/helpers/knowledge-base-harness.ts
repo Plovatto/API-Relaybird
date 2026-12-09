@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import type { Express } from 'express';
+import { v7 as uuidv7 } from 'uuid';
 import { afterEach } from 'vitest';
 import { DOCUMENT_INGEST_JOB } from '../../src/config/documents.js';
 import type { Database } from '../../src/database/client.js';
@@ -21,9 +22,15 @@ import {
   MemoryStorage,
   STORAGE_DELETE_JOB,
 } from '../../src/storage/index.js';
+import {
+  acceptedDocumentId,
+  uploadDocument,
+  type RequestActor,
+} from '../../test/helpers/document-requests.js';
 import { buildIngestionDeps } from '../../test/helpers/ingestion-harness.js';
 import { signUp } from '../../test/helpers/signup.js';
 import { startSocketServerOn } from '../../test/helpers/socket-harness.js';
+import { readablePdfFixture } from '../../test/helpers/upload-files.js';
 import { createPgTestDb } from './pg-test-db.js';
 import { buildWorker, drain } from './worker-harness.js';
 
@@ -109,3 +116,11 @@ export const registerOwner = async (app: Express) => {
 
 export const chunksOf = (db: Database, documentId: string) =>
   db.select().from(chunks).where(eq(chunks.documentId, documentId)).orderBy(asc(chunks.position));
+
+export const refundText = (marker: string) =>
+  `Refund policy ${marker}: refunds are issued within fourteen days of the request.`;
+
+export const uploadRefundPdf = async (knowledgeBase: KnowledgeBase, owner: RequestActor) =>
+  acceptedDocumentId(
+    await uploadDocument(knowledgeBase.app, owner, readablePdfFixture(refundText(uuidv7()))),
+  );
