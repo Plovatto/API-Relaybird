@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { Locale } from './users.js';
 
 export const PLANS = ['free', 'pro'] as const;
@@ -15,6 +15,7 @@ export const organizations = pgTable(
     timezone: text('timezone').notNull().default('America/Sao_Paulo'),
     defaultLocale: text('default_locale').$type<Locale>().notNull().default('en'),
     plan: text('plan').$type<Plan>().notNull().default('free'),
+    isDemo: boolean('is_demo').notNull().default(false),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
