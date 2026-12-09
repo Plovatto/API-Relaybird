@@ -99,4 +99,14 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ faqEntryId }) => ({ params: { id: faqEntryId } }),
     true,
   ),
+  'DELETE /api/orgs/{orgId}/documents/{id}': guarded(
+    'documents:write',
+    ({ documentId }) => ({ params: { id: documentId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/documents/{id}/reprocess': guarded(
+    'documents:write',
+    ({ documentId }) => ({ params: { id: documentId } }),
+    true,
+  ),
 };
