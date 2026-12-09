@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Assistant prompt builder: `buildAnswerMessages` and `buildRewriteMessages` build the fixed rules, the separate preferences block, numbered `<source>` items inside `<sources>` marked as data and the `<question>` block, keep only the last 6 history messages, and `neutralizeDelimiters` replaces the angle brackets of delimiter look-alikes in every inserted text (#109).
 - Assistant schema: migration `0007_assistant_schema` adds `assistant_settings` (name, tone, localized welcome and fallback texts, similarity threshold between 0.50 and 0.90, handoff switch, extra instructions), `answer_cache` (one row per organization, question hash and knowledge base version), `usage_counters` (monthly AI messages and tokens per organization), `organizations.is_demo` and the `assistant.updated` audit type, with the three tables kept out of services by the restricted-imports rule and the Phase 3 constants in `src/config/assistant.ts` (#104).
 
+### Changed
+
+- The fake LLM provider is now a deterministic RAG fake: embeddings by feature hashing of lowercase word tokens (shared words give similar vectors), scripted answers first, otherwise a rewrite request (no `<sources>` block) echoes the last user message and an answer request replies with the first sentence of source 1 followed by `[1]`, or `NO_ANSWER` without sources (#107).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
