@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, ilike, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client.js';
 import {
   chunks,
+  citations,
   documents,
   users,
   type Document,
@@ -30,10 +31,29 @@ export interface DocumentChanges {
   isActive?: boolean | undefined;
 }
 
-const recordColumns = {
-  document: documents,
-  creatorName: users.name,
-  creatorDeletedAt: users.deletedAt,
+const citationTotals = (db: Database, organizationId: string) =>
+  db
+    .select({
+      documentId: citations.documentId,
+      total: sql<number>`count(*)::int`.as('total'),
+    })
+    .from(citations)
+    .where(scoped(db, organizationId).within(citations, undefined))
+    .groupBy(citations.documentId)
+    .as('citation_totals');
+
+const selectRecords = (db: Database, organizationId: string) => {
+  const totals = citationTotals(db, organizationId);
+  return db
+    .select({
+      document: documents,
+      creatorName: users.name,
+      creatorDeletedAt: users.deletedAt,
+      citationCount: sql<number>`coalesce(${totals.total}, 0)::int`,
+    })
+    .from(documents)
+    .leftJoin(users, eq(users.id, documents.createdBy))
+    .leftJoin(totals, eq(totals.documentId, documents.id));
 };
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (match) => `\\${match}`);
@@ -43,10 +63,7 @@ export const listDocuments = (
   organizationId: string,
   { title, cursor, limit }: DocumentFilters,
 ): Promise<DocumentRecord[]> =>
-  db
-    .select(recordColumns)
-    .from(documents)
-    .leftJoin(users, eq(users.id, documents.createdBy))
+  selectRecords(db, organizationId)
     .where(
       scoped(db, organizationId).within(
         documents,
@@ -69,10 +86,7 @@ export const findDocument = async (
   organizationId: string,
   documentId: string,
 ): Promise<DocumentRecord | undefined> => {
-  const [row] = await db
-    .select(recordColumns)
-    .from(documents)
-    .leftJoin(users, eq(users.id, documents.createdBy))
+  const [row] = await selectRecords(db, organizationId)
     .where(scoped(db, organizationId).within(documents, eq(documents.id, documentId)))
     .limit(1);
   return row;
