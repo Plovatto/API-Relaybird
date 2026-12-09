@@ -49,6 +49,27 @@ describe('env', () => {
     expect(message).toContain('STORAGE_DRIVER');
   });
 
+  it('SEG-16 refuses GLOBAL_RATE_LIMIT_PER_MINUTE with NODE_ENV=production', () => {
+    const message = messageOf({
+      ...validEnvSource(),
+      NODE_ENV: 'production',
+      LLM_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'key',
+      GEMINI_CHAT_MODEL: 'chat',
+      GEMINI_EMBED_MODEL: 'embed',
+      GLOBAL_RATE_LIMIT_PER_MINUTE: '5000',
+    });
+
+    expect(message).toContain('GLOBAL_RATE_LIMIT_PER_MINUTE');
+  });
+
+  it('accepts GLOBAL_RATE_LIMIT_PER_MINUTE outside production and leaves it unset by default', () => {
+    expect(parseEnv({ ...validEnvSource(), GLOBAL_RATE_LIMIT_PER_MINUTE: '5000' })).toMatchObject({
+      GLOBAL_RATE_LIMIT_PER_MINUTE: 5000,
+    });
+    expect(parseEnv(validEnvSource()).GLOBAL_RATE_LIMIT_PER_MINUTE).toBeUndefined();
+  });
+
   it('defaults STORAGE_DRIVER to r2 and accepts an R2_ENDPOINT override', () => {
     const env = parseEnv({ ...validEnvSource(), R2_ENDPOINT: 'https://storage.example.com' });
 
