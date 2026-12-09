@@ -33,6 +33,10 @@ The files in [`deploy/`](deploy) run the published image on a single VM behind C
 
 The pull request workflow `deploy.yml` validates the compose file with `docker compose config`.
 
+## Re-embedding
+
+After changing the embedding model, run `npm run reembed` from a checkout with the production `.env`: it queues every indexed document for re-embedding without reusing old vectors, swaps each document when it finishes and prints how many were queued.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).

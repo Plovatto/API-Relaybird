@@ -18,5 +18,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "test-pg", "*.config.ts"]
+  "include": ["src", "scripts", "test", "test-pg", "*.config.ts"]
 }

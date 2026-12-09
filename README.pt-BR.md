@@ -33,6 +33,10 @@ Os arquivos em [`deploy/`](deploy) executam a imagem publicada em uma única VM 
 
 O workflow `deploy.yml`, nos pull requests, valida o arquivo compose com `docker compose config`.
 
+## Reembedding
+
+Depois de trocar o modelo de embeddings, rode `npm run reembed` num checkout com o `.env` de produção: ele enfileira todos os documentos indexados para refazer os embeddings sem reaproveitar os vetores antigos, troca cada documento ao terminar e imprime quantos foram enfileirados.
+
 ## Como contribuir
 
 Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês). Vulnerabilidades devem ser reportadas como descrito no [SECURITY.md](SECURITY.md).
