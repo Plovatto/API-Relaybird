@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The fake LLM provider is now a deterministic RAG fake: embeddings by feature hashing of lowercase word tokens (shared words give similar vectors), scripted answers first, otherwise a rewrite request (no `<sources>` block) echoes the last user message and an answer request replies with the first sentence of source 1 followed by `[1]`, or `NO_ANSWER` without sources (#107).
+- Chunk vector search: `searchChunks` returns the 6 chunks closest by cosine distance (score = 1 - distance) with the document title and source URL, only from active documents with an indexed version and only their live version, scoped to the organization and run in a transaction with `SET LOCAL hnsw.ef_search = 100` so the filter still finds 6 rows (#108).
 
 ## [0.2.0] - 2026-12-09
 
