@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Answer validation: `validateAnswer` turns an answer into the fallback when it contains `NO_ANSWER`, has no `[n]` marker or cites a marker outside the sources sent, keeps Markdown links and bare `http(s)` URLs only when the exact URL is in a sent source (content or `source_url`, otherwise the link becomes its label and a bare URL is removed), and returns unique citations in first-appearance order with a 200-character snippet. Link scanning is a single linear pass (#110).
 - Question normalization and handoff matching: `normalizeQuestion` (NFKC, lowercase, accents, punctuation and spaces) and `isHandoffRequest`, which matches the Portuguese and English handoff expressions, singular and plural, on whole words (#110).
 
+### Changed
+
+- The fake LLM provider is now a deterministic RAG fake: embeddings by feature hashing of lowercase word tokens (shared words give similar vectors), scripted answers first, otherwise a rewrite request (no `<sources>` block) echoes the last user message and an answer request replies with the first sentence of source 1 followed by `[1]`, or `NO_ANSWER` without sources (#107).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
