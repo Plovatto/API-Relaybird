@@ -37,6 +37,10 @@ O workflow `deploy.yml`, nos pull requests, valida o arquivo compose com `docker
 
 Depois de trocar o modelo de embeddings, rode `npm run reembed` num checkout com o `.env` de produção: ele enfileira todos os documentos indexados para refazer os embeddings sem reaproveitar os vetores antigos, troca cada documento ao terminar e imprime quantos foram enfileirados.
 
+## Dados de demonstração
+
+`npm run db:seed` cria a organização de demonstração `Fernwood Plant Studio` (slug de `DEMO_ORG_SLUG`, padrão `fernwood-plant-studio`) com seis documentos Markdown em inglês de `seed/fernwood/` e os indexa até ficarem prontos. Usa o mesmo ambiente do servidor, roda as migrações antes e pode ser executado de novo: uma organização demo existente mantém seus documentos. A conta dona recebe uma senha aleatória que nunca é impressa.
+
 ## Como contribuir
 
 Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês). Vulnerabilidades devem ser reportadas como descrito no [SECURITY.md](SECURITY.md).

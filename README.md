@@ -37,6 +37,10 @@ The pull request workflow `deploy.yml` validates the compose file with `docker c
 
 After changing the embedding model, run `npm run reembed` from a checkout with the production `.env`: it queues every indexed document for re-embedding without reusing old vectors, swaps each document when it finishes and prints how many were queued.
 
+## Demo data
+
+`npm run db:seed` creates the demo organization `Fernwood Plant Studio` (slug from `DEMO_ORG_SLUG`, default `fernwood-plant-studio`) with six English Markdown documents from `seed/fernwood/`, then indexes them until they are ready. It reads the same environment as the server, runs the migrations first and is safe to run again: an existing demo organization keeps its documents. The owner account gets a random password that is never printed.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
