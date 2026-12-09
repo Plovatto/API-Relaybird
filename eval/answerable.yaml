@@ -1,0 +1,234 @@
+- id: ans-hours-saturday
+  question: "What time does the shop open on Saturday?"
+  locale: en
+  expect:
+    includes: ["9:00"]
+    cites: ["Hours and contact", "Frequently asked questions"]
+- id: ans-hours-sunday
+  question: "A loja abre aos domingos? A que horas?"
+  locale: pt
+  expect:
+    includes: ["11"]
+    cites: ["Hours and contact", "Frequently asked questions"]
+- id: ans-closed-day
+  question: "Which day of the week is the shop closed?"
+  locale: en
+  expect:
+    includes: ["Monday"]
+    cites: ["Hours and contact", "Frequently asked questions"]
+- id: ans-christmas-eve
+  question: "What time does the shop close on December 24?"
+  locale: en
+  expect:
+    includes: ["2:00"]
+    cites: ["Hours and contact"]
+- id: ans-phone
+  question: "Qual é o telefone da loja?"
+  locale: pt
+  expect:
+    includes: ["555-0142"]
+    cites: ["Hours and contact", "Frequently asked questions"]
+- id: ans-parking
+  question: "Is there free parking, and how many spaces does the lot have?"
+  locale: en
+  expect:
+    includes: ["12"]
+    cites: ["Hours and contact", "Frequently asked questions"]
+- id: ans-dogs
+  question: "Can I bring my dog into the shop?"
+  locale: en
+  expect:
+    includes: ["leash"]
+    cites: ["Hours and contact", "Frequently asked questions"]
+- id: ans-head-of-plant-care
+  question: "Who is the head of plant care at Fernwood?"
+  locale: en
+  expect:
+    includes: ["Tobias Lindqvist"]
+    cites: ["Hours and contact"]
+- id: ans-workshop-price
+  question: "How much does the Repotting Workshop cost?"
+  locale: en
+  expect:
+    includes: ["$35"]
+    cites: ["Hours and contact", "Frequently asked questions"]
+- id: ans-workshop-price-pt
+  question: "Quanto custa o workshop de replantio?"
+  locale: pt
+  expect:
+    includes: ["35"]
+    cites: ["Hours and contact", "Frequently asked questions"]
+- id: ans-pothos-price
+  question: "How much is a golden pothos in a 4 inch pot?"
+  locale: en
+  expect:
+    includes: ["$12"]
+    cites: ["Catalog and prices", "Frequently asked questions"]
+- id: ans-monstera-price-pt
+  question: "Quanto custa a Monstera deliciosa de 10 polegadas?"
+  locale: pt
+  expect:
+    includes: ["78"]
+    cites: ["Catalog and prices", "Frequently asked questions"]
+- id: ans-fiddle-leaf-price
+  question: "What is the price of the fiddle leaf fig?"
+  locale: en
+  expect:
+    includes: ["$89"]
+    cites: ["Catalog and prices"]
+- id: ans-payment-methods
+  question: "Which payment methods do you accept?"
+  locale: en
+  expect:
+    includes: ["Apple Pay"]
+    cites: ["Catalog and prices", "Frequently asked questions"]
+- id: ans-personal-checks
+  question: "Can I pay with a personal check?"
+  locale: en
+  expect:
+    includes: ["personal checks"]
+    cites: ["Catalog and prices", "Frequently asked questions"]
+- id: ans-fern-club
+  question: "How much is the Fern Club subscription?"
+  locale: en
+  expect:
+    includes: ["$19"]
+    cites: ["Catalog and prices", "Frequently asked questions"]
+- id: ans-group-discount-pt
+  question: "Existe desconto para quem compra 10 ou mais plantas?"
+  locale: pt
+  expect:
+    includes: ["10%"]
+    cites: ["Catalog and prices", "Frequently asked questions"]
+- id: ans-sprout-rewards
+  question: "How many Sprout Rewards points do I need to get $5 off?"
+  locale: en
+  expect:
+    includes: ["100"]
+    cites: ["Catalog and prices", "Frequently asked questions"]
+- id: ans-gift-card-amounts
+  question: "What amounts are available for gift cards?"
+  locale: en
+  expect:
+    includes: ["$25", "$200"]
+    cites: ["Catalog and prices", "Frequently asked questions"]
+- id: ans-zone-1-delivery
+  question: "How much does local delivery cost in Zone 1 and when is it free?"
+  locale: en
+  expect:
+    includes: ["$6", "$75"]
+    cites: ["Delivery and pickup", "Frequently asked questions"]
+- id: ans-zone-3-delivery-pt
+  question: "Quanto custa a entrega local para Beaverton?"
+  locale: pt
+  expect:
+    includes: ["14"]
+    cites: ["Delivery and pickup", "Frequently asked questions"]
+- id: ans-zone-1-zip-codes
+  question: "Which ZIP codes belong to delivery Zone 1?"
+  locale: en
+  expect:
+    includes: ["97214", "97232"]
+    cites: ["Delivery and pickup", "Frequently asked questions"]
+- id: ans-same-day-delivery
+  question: "Until what time can I order same-day delivery and how much extra does it cost?"
+  locale: en
+  expect:
+    includes: ["1:00", "$5"]
+    cites: ["Delivery and pickup", "Frequently asked questions"]
+- id: ans-shipping-rate
+  question: "What is the nationwide shipping rate and when is shipping free?"
+  locale: en
+  expect:
+    includes: ["$12", "$120"]
+    cites: ["Delivery and pickup", "Frequently asked questions"]
+- id: ans-shipping-carrier-pt
+  question: "Qual transportadora vocês usam no envio para todo o país?"
+  locale: pt
+  expect:
+    includes: ["UPS"]
+    cites: ["Delivery and pickup", "Frequently asked questions"]
+- id: ans-shipping-exclusions
+  question: "Which states do you not ship plants to?"
+  locale: en
+  expect:
+    includes: ["Alaska", "Hawaii"]
+    cites: ["Delivery and pickup", "Frequently asked questions"]
+- id: ans-pickup-hold
+  question: "How many days do you hold an order for pickup?"
+  locale: en
+  expect:
+    includes: ["7"]
+    cites: ["Delivery and pickup", "Frequently asked questions"]
+- id: ans-extreme-weather-pt
+  question: "Preciso estar em casa para receber a entrega quando está muito quente?"
+  locale: pt
+  expect:
+    includes: ["95"]
+    cites: ["Delivery and pickup"]
+- id: ans-damaged-plant-report
+  question: "How long do I have to report a plant that arrived damaged?"
+  locale: en
+  expect:
+    includes: ["48 hours"]
+    cites: ["Delivery and pickup", "Returns and exchanges", "Frequently asked questions"]
+- id: ans-thrive-guarantee
+  question: "How long does the Thrive Guarantee last?"
+  locale: en
+  expect:
+    includes: ["30"]
+    cites: ["Returns and exchanges", "Frequently asked questions"]
+- id: ans-thrive-guarantee-remedy
+  question: "Can I get my money back in cash under the Thrive Guarantee?"
+  locale: en
+  expect:
+    includes: ["store credit"]
+    cites: ["Returns and exchanges", "Frequently asked questions"]
+- id: ans-pot-return-window-pt
+  question: "Qual é o prazo para devolver vasos e suprimentos?"
+  locale: pt
+  expect:
+    includes: ["14"]
+    cites: ["Returns and exchanges", "Frequently asked questions"]
+- id: ans-card-refund-time
+  question: "How long do card refunds take after a return is approved?"
+  locale: en
+  expect:
+    includes: ["5 business days"]
+    cites: ["Returns and exchanges", "Frequently asked questions"]
+- id: ans-snake-plant-watering
+  question: "How often should I water a snake plant?"
+  locale: en
+  expect:
+    includes: ["weeks"]
+    cites: ["Plant care guide"]
+- id: ans-pothos-watering-pt
+  question: "Com que frequência devo regar a jiboia (golden pothos)?"
+  locale: pt
+  expect:
+    includes: ["7"]
+    cites: ["Plant care guide", "Frequently asked questions"]
+- id: ans-calathea-pets
+  question: "Is calathea safe for cats and dogs?"
+  locale: en
+  expect:
+    includes: ["safe"]
+    cites: ["Plant care guide", "Frequently asked questions"]
+- id: ans-fungus-gnats
+  question: "How do I get rid of the small flies around my plant soil?"
+  locale: en
+  expect:
+    includes: ["sticky traps"]
+    cites: ["Plant care guide"]
+- id: ans-fertilizing-months
+  question: "In which months should I feed my plants with liquid fertilizer?"
+  locale: en
+  expect:
+    includes: ["March", "September"]
+    cites: ["Plant care guide"]
+- id: ans-repotting-frequency
+  question: "How often should I repot my houseplants?"
+  locale: en
+  expect:
+    includes: ["24"]
+    cites: ["Plant care guide", "Frequently asked questions"]

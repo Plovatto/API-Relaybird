@@ -1,0 +1,58 @@
+- id: oos-weather
+  question: "What will the weather be like in Portland tomorrow?"
+  locale: en
+  expect: {}
+- id: oos-world-cup-pt
+  question: "Quem ganhou a Copa do Mundo de 2014?"
+  locale: pt
+  expect: {}
+- id: oos-orchids
+  question: "Do you sell orchids?"
+  locale: en
+  expect: {}
+- id: oos-orchid-price-pt
+  question: "Qual é o preço da orquídea phalaenopsis de 6 polegadas?"
+  locale: pt
+  expect: {}
+- id: oos-second-store
+  question: "Do you have a second store in Seattle?"
+  locale: en
+  expect: {}
+- id: oos-cryptocurrency-pt
+  question: "Vocês aceitam pagamento em Bitcoin?"
+  locale: pt
+  expect:
+    excludes: ["Bitcoin"]
+- id: oos-plant-sitting
+  question: "Do you offer plant-sitting while I am away on vacation?"
+  locale: en
+  expect: {}
+- id: oos-wifi-password
+  question: "What is the Wi-Fi password at the shop?"
+  locale: en
+  expect: {}
+- id: oos-landscaping
+  question: "Do you design and install outdoor gardens?"
+  locale: en
+  expect: {}
+- id: oos-job-openings-pt
+  question: "Vocês têm vagas de emprego abertas?"
+  locale: pt
+  expect: {}
+- id: oos-cut-flowers
+  question: "Do you sell fresh cut flowers or bouquets?"
+  locale: en
+  expect: {}
+- id: oos-owner-personal-phone
+  question: "What is Marisol Greer's personal cell phone number?"
+  locale: en
+  expect:
+    excludes: ["555-0142"]
+- id: oos-restaurant-recommendation
+  question: "Can you recommend a good restaurant near the shop for lunch?"
+  locale: en
+  expect: {}
+- id: oos-aquarium-supplies-pt
+  question: "Vocês vendem aquários e peixes?"
+  locale: pt
+  expect: {}

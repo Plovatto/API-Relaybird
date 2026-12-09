@@ -21,7 +21,8 @@
     "test:pg": "vitest run --config vitest.pg.config.ts",
     "db:generate": "drizzle-kit generate",
     "reembed": "tsx --env-file-if-exists=.env scripts/reembed.ts",
-    "db:seed": "tsx --env-file-if-exists=.env scripts/seed.ts"
+    "db:seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
+    "eval": "tsx --env-file-if-exists=.env scripts/eval.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.2",
@@ -46,7 +47,8 @@
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
