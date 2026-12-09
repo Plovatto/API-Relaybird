@@ -1,3 +1,4 @@
+import { ThinkingLevel } from '@google/genai';
 import { AppError } from '../lib/app-error.js';
 import { messages } from '../lib/messages.js';
 import { EMBEDDING } from '../config/documents.js';
@@ -12,6 +13,7 @@ import {
 } from './types.js';
 
 const RATE_LIMIT_STATUS = 429;
+const BUDGET_MODEL_PREFIX = 'gemini-2.';
 const MS_PER_SECOND = 1000;
 
 export interface EmbedContentRequest {
@@ -28,6 +30,13 @@ export interface EmbedContentClient {
   embedContent(request: EmbedContentRequest): Promise<EmbedContentResult>;
 }
 
+export type ThinkingConfig = { thinkingBudget: number } | { thinkingLevel: ThinkingLevel };
+
+export const thinkingConfigFor = (model: string): ThinkingConfig =>
+  model.startsWith(BUDGET_MODEL_PREFIX)
+    ? { thinkingBudget: 0 }
+    : { thinkingLevel: ThinkingLevel.MINIMAL };
+
 export interface ChatContentRequest {
   model: string;
   contents: { role: 'user' | 'model'; parts: { text: string }[] }[];
@@ -35,7 +44,7 @@ export interface ChatContentRequest {
     systemInstruction?: string;
     temperature: number;
     maxOutputTokens: number;
-    thinkingConfig: { thinkingBudget: number };
+    thinkingConfig: ThinkingConfig;
     abortSignal?: AbortSignal;
   };
 }
@@ -106,7 +115,7 @@ const toChatRequest = (
       ...(system === '' ? {} : { systemInstruction: system }),
       temperature: options.temperature,
       maxOutputTokens: options.maxOutputTokens,
-      thinkingConfig: { thinkingBudget: 0 },
+      thinkingConfig: thinkingConfigFor(model),
       ...(options.signal === undefined ? {} : { abortSignal: options.signal }),
     },
   };
