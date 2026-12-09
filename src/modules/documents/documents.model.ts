@@ -1,4 +1,4 @@
-import { DOCUMENT_TITLE_MAX_LENGTH } from '../../config/documents.js';
+import { DOCUMENT_TITLE_MAX_LENGTH, URL_IMPORT } from '../../config/documents.js';
 import {
   DOCUMENT_ERROR_CODES,
   DOCUMENT_SOURCE_TYPES,
@@ -43,6 +43,13 @@ export const ImportFaqCsvBodySchema = z.object({
   file: z.string().openapi({
     format: 'binary',
     description: 'The only part: a UTF-8 CSV file with question and answer columns.',
+  }),
+});
+
+export const ImportUrlBodySchema = z.object({
+  url: z.string().trim().min(1).max(URL_IMPORT.maxUrlLength).openapi({
+    description: 'An http or https address of a public page, on port 80 or 443.',
+    example: 'https://example.com/help/shipping',
   }),
 });
 

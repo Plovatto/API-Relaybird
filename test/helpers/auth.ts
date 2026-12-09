@@ -2,9 +2,10 @@ import { eq } from 'drizzle-orm';
 import type { Express } from 'express';
 import request from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
-import { organizations } from '../../src/database/schema/index.js';
+import { memberships, organizations, type Role } from '../../src/database/schema/index.js';
 import { SignupResponseSchema, type SignupResponse } from '../../src/modules/auth/auth.model.js';
 import { sharedDb, webOrigin } from '../fixtures/app.js';
+import { buildMembership } from './identity-rows.js';
 
 export const TEST_PASSWORD = 'S3cure-Passphrase-42';
 
@@ -44,6 +45,30 @@ export const signUp = async (app: Express, overrides: Record<string, unknown> = 
   const response = await postSignup(app, body);
   const [pair = ''] = sessionCookie(response).split(';');
   return { response, body: parseSignup(response), cookie: pair, token: cookieToken(pair) };
+};
+
+export interface TestAccount {
+  cookie: string;
+  organizationId: string;
+  userId: string;
+}
+
+export const createAccount = async (
+  app: Express,
+  organizationId?: string,
+  role?: Role,
+): Promise<TestAccount> => {
+  const created = await signUp(app);
+  if (organizationId !== undefined && role !== undefined) {
+    await sharedDb()
+      .insert(memberships)
+      .values(buildMembership(organizationId, created.body.user.id, role));
+  }
+  return {
+    cookie: created.cookie,
+    organizationId: organizationId ?? created.body.organization.id,
+    userId: created.body.user.id,
+  };
 };
 
 export const releaseOwnedOrganization = async (account: { body: SignupResponse }) => {

@@ -6,6 +6,12 @@ import type { Database } from '../../database/client.js';
 import type { DocumentErrorCode } from '../../database/schema/index.js';
 import { RetryLaterError, type HandlerOptions, type JobHandler } from '../../jobs/index.js';
 import type { Clock } from '../../lib/clock.js';
+import type { FetchedPage } from '../../lib/safe-fetch.js';
+import {
+  ResponseTooLargeError,
+  UrlBlockedError,
+  UrlUnreachableError,
+} from '../../lib/url-errors.js';
 import { z } from '../../lib/zod.js';
 import { nextUtcMidnight, reserveEmbedCalls } from '../../llm/embedding-guard.js';
 import { LlmRateLimitError } from '../../llm/errors.js';
@@ -22,6 +28,7 @@ import {
   findIngestionDocument,
   findLiveEmbeddings,
   listFaqPairs,
+  recordFetchedPage,
   setIngestionState,
   swapDocumentVersion,
   type IngestionDocument,
@@ -29,11 +36,14 @@ import {
   type IngestionState,
 } from './ingestion.repository.js';
 
+export type PageFetcher = (url: string) => Promise<FetchedPage>;
+
 export interface DocumentIngestionDeps {
   db: Database;
   storage: ObjectStorage;
   llm: LlmProvider;
   extractor: TextExtractor;
+  fetchPage: PageFetcher;
   realtime: RealtimeHub;
   clock: Clock;
   logger: Logger;
@@ -58,8 +68,15 @@ class IngestionFailure extends Error {
   }
 }
 
-const permanentFailureCode = (error: unknown): DocumentErrorCode | undefined =>
-  error instanceof ExtractionError || error instanceof IngestionFailure ? error.code : undefined;
+const permanentFailureCode = (error: unknown): DocumentErrorCode | undefined => {
+  if (error instanceof ExtractionError || error instanceof IngestionFailure) return error.code;
+  if (error instanceof UrlBlockedError) return 'URL_BLOCKED';
+  if (error instanceof ResponseTooLargeError) return 'DOCUMENT_TOO_LARGE';
+  return undefined;
+};
+
+const finalFailureCode = (error: unknown): DocumentErrorCode =>
+  error instanceof UrlUnreachableError ? 'URL_UNREACHABLE' : 'PROCESSING_FAILED';
 
 const progressStep = (done: number, total: number): number => {
   const step = EMBEDDING.progressStepPercent;
@@ -79,6 +96,7 @@ export const createDocumentIngestionHandler = ({
   storage,
   llm,
   extractor,
+  fetchPage,
   realtime,
   clock,
   logger,
@@ -98,13 +116,43 @@ export const createDocumentIngestionHandler = ({
   const fail = (run: IngestionRun, errorCode: DocumentErrorCode): Promise<boolean> =>
     changeState(run, { status: 'failed', progress: 0, errorCode });
 
-  const loadChunks = async (document: IngestionDocument): Promise<Chunk[]> => {
+  const assertWithinPlanTotal = async (
+    document: IngestionDocument,
+    resource: 'chunks' | 'storageBytes',
+    previous: number,
+    next: number,
+  ): Promise<void> => {
+    const totals = await sumDocumentTotals(db, document.organizationId);
+    if (totals[resource] - previous + next > limitsFor(document.plan)[resource]) {
+      throw new IngestionFailure('PLAN_LIMIT_REACHED');
+    }
+  };
+
+  const loadPageChunks = async (
+    run: IngestionRun,
+    document: IngestionDocument,
+    storageKey: string,
+  ): Promise<Chunk[]> => {
+    if (document.sourceUrl === null) throw new IngestionFailure('PROCESSING_FAILED');
+    const page = await fetchPage(document.sourceUrl);
+    const sizeBytes = page.bytes.byteLength;
+    await assertWithinPlanTotal(document, 'storageBytes', document.sizeBytes, sizeBytes);
+    await storage.put(storageKey, Buffer.from(page.bytes));
+    await recordFetchedPage(db, run, { sizeBytes }, clock());
+    const content = await extractor.extract('html', page.bytes);
+    if (!('blocks' in content)) throw new IngestionFailure('PROCESSING_FAILED');
+    if (content.title !== undefined && document.version === 0) {
+      await recordFetchedPage(db, run, { title: content.title }, clock());
+    }
+    return chunkBlocks(content.blocks);
+  };
+
+  const loadChunks = async (run: IngestionRun, document: IngestionDocument): Promise<Chunk[]> => {
     if (document.sourceType === 'faq') {
       return faqChunks(await listFaqPairs(db, document.organizationId, document.id));
     }
-    if (document.sourceType === 'url' || document.storageKey === null) {
-      throw new IngestionFailure('PROCESSING_FAILED');
-    }
+    if (document.storageKey === null) throw new IngestionFailure('PROCESSING_FAILED');
+    if (document.sourceType === 'url') return loadPageChunks(run, document, document.storageKey);
     const bytes = await storage.get(document.storageKey);
     if (bytes === undefined) {
       throw new Error('the stored document object is missing');
@@ -113,16 +161,6 @@ export const createDocumentIngestionHandler = ({
     if ('blocks' in content) return chunkBlocks(content.blocks);
     if ('errors' in content) throw new IngestionFailure('PROCESSING_FAILED');
     return faqChunks(content.pairs);
-  };
-
-  const assertWithinChunkLimit = async (
-    document: IngestionDocument,
-    chunkCount: number,
-  ): Promise<void> => {
-    const totals = await sumDocumentTotals(db, document.organizationId);
-    if (totals.chunks - document.chunkCount + chunkCount > limitsFor(document.plan).chunks) {
-      throw new IngestionFailure('PLAN_LIMIT_REACHED');
-    }
   };
 
   const embedBatch = async (texts: string[]): Promise<number[][]> => {
@@ -174,8 +212,8 @@ export const createDocumentIngestionHandler = ({
     document: IngestionDocument,
     extendLease: () => Promise<boolean>,
   ): Promise<void> => {
-    const built = await loadChunks(document);
-    await assertWithinChunkLimit(document, built.length);
+    const built = await loadChunks(run, document);
+    await assertWithinPlanTotal(document, 'chunks', document.chunkCount, built.length);
     const vectors =
       document.version > 0
         ? await findLiveEmbeddings(db, document.organizationId, document.id, document.version)
@@ -241,7 +279,7 @@ export const createDocumentIngestionHandler = ({
         { documentId, revision, attempt: job.attempt, errorName: errorNameOf(error) },
         'ingestion attempt failed',
       );
-      if (job.isFinalAttempt) await fail(run, 'PROCESSING_FAILED');
+      if (job.isFinalAttempt) await fail(run, finalFailureCode(error));
       throw error;
     }
   };

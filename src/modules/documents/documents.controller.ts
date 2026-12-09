@@ -8,6 +8,7 @@ import { getAuth } from '../../middleware/authenticate.js';
 import {
   ChunkListQuerySchema,
   DocumentListQuerySchema,
+  ImportUrlBodySchema,
   UpdateDocumentBodySchema,
 } from './documents.model.js';
 import type { DocumentActor } from './documents.model.js';
@@ -101,6 +102,11 @@ export const createDocumentsController = ({ service, readUpload }: DocumentsCont
     res.status(202).json(await service.importFaqCsv(uploader, file));
   };
 
+  const importUrl: RequestHandler = async (req, res) => {
+    const { url } = ImportUrlBodySchema.parse(req.body);
+    res.status(202).json(await service.importUrl(uploaderOf(req), url));
+  };
+
   return {
     list,
     usage,
@@ -109,6 +115,7 @@ export const createDocumentsController = ({ service, readUpload }: DocumentsCont
     update,
     upload,
     importFaqCsv,
+    importUrl,
     remove,
     reprocess,
     replaceFile,

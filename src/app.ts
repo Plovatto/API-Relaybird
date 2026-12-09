@@ -14,6 +14,7 @@ import type { LlmProvider } from './llm/types.js';
 import { systemClock, type Clock } from './lib/clock.js';
 import type { ObjectStorage } from './storage/index.js';
 import type { PasswordHasher } from './lib/password.js';
+import type { HostResolver } from './lib/ssrf-guard.js';
 import { createDocsRouter } from './openapi/index.js';
 import type { RealtimeHub } from './sockets/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
@@ -42,6 +43,7 @@ export interface AppDeps {
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;
+  urlResolver?: HostResolver;
 }
 
 export const createApp = ({
@@ -55,6 +57,7 @@ export const createApp = ({
   rateLimit = GLOBAL_RATE_LIMIT,
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
+  urlResolver,
 }: AppDeps): Express => {
   const app = express();
   app.disable('x-powered-by');
@@ -90,7 +93,16 @@ export const createApp = ({
   );
   app.use(createAuditModule({ db, service: audit }).router);
   app.use(createMembersModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
-  app.use(createDocumentsModule({ db, clock, storage, audit, logger }).router);
+  app.use(
+    createDocumentsModule({
+      db,
+      clock,
+      storage,
+      audit,
+      logger,
+      ...(urlResolver ? { urlResolver } : {}),
+    }).router,
+  );
   app.use(createFaqModule({ db, clock, audit }).router);
   app.use(
     createInvitesModule({

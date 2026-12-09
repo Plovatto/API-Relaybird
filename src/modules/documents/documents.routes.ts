@@ -25,6 +25,12 @@ export const createDocumentsRouter = ({
     uploadRateLimit,
     controller.importFaqCsv,
   );
+  router.post(
+    '/api/orgs/:orgId/documents/url',
+    requirePermission('documents:write'),
+    uploadRateLimit,
+    controller.importUrl,
+  );
   router.get(
     '/api/orgs/:orgId/documents/usage',
     requirePermission('documents:read'),

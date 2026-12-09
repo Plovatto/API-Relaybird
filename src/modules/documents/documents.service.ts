@@ -22,13 +22,16 @@ import {
   encodePositionCursor,
   toPage,
 } from '../../lib/pagination.js';
+import { resolvePublicAddresses, systemResolver, type HostResolver } from '../../lib/ssrf-guard.js';
+import { UrlBlockedError, UrlUnreachableError } from '../../lib/url-errors.js';
 import { enqueue } from '../../jobs/enqueue.js';
 import { documentKey, type ObjectStorage } from '../../storage/index.js';
 import { STORAGE_DELETE_JOB } from '../../storage/storage-delete.job.js';
 import type { AuditService } from '../audit/index.js';
 import { assertWithinPlanLimits } from './document-limits.js';
 import { isReplaceableSource, replacementKindAllowed } from './document-families.js';
-import { documentTitleFrom } from './document-title.js';
+import { documentTitleFrom, urlTitleFrom } from './document-title.js';
+import { normalizeDocumentUrl, urlContentHash } from './document-url.js';
 import { documentsMessages } from './documents.messages.js';
 import {
   toDocumentResponse,
@@ -61,6 +64,7 @@ export interface DocumentsServiceDeps {
   storage: ObjectStorage;
   audit: AuditService;
   logger: Logger;
+  urlResolver?: HostResolver;
 }
 
 export interface UploadActor {
@@ -69,10 +73,42 @@ export interface UploadActor {
   ip: string | undefined;
 }
 
+interface QueuedSource {
+  title: string;
+  sourceType: DocumentSourceType;
+  sourceUrl?: string;
+  contentHash: string;
+  content?: Buffer;
+}
+
 const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
 
 const duplicateOf = (documentId: string | undefined) =>
   new AppError(409, 'DOCUMENT_DUPLICATE', documentsMessages.DOCUMENT_DUPLICATE, { documentId });
+
+const urlBlocked = () => new AppError(400, 'URL_BLOCKED', documentsMessages.URL_BLOCKED);
+
+const fileSource = (
+  { fileName, content }: UploadedFile,
+  sourceType: DocumentSourceType,
+): QueuedSource => ({
+  title: documentTitleFrom(fileName),
+  sourceType,
+  contentHash: hashContent(content),
+  content,
+});
+
+const acceptedUrl = async (input: string, resolver: HostResolver): Promise<URL> => {
+  try {
+    const url = normalizeDocumentUrl(input);
+    await resolvePublicAddresses(url, resolver).catch((error: unknown) => {
+      if (!(error instanceof UrlUnreachableError)) throw error;
+    });
+    return url;
+  } catch (error) {
+    throw error instanceof UrlBlockedError ? urlBlocked() : error;
+  }
+};
 
 export const createDocumentsService = ({
   db,
@@ -80,6 +116,7 @@ export const createDocumentsService = ({
   storage,
   audit,
   logger,
+  urlResolver = systemResolver,
 }: DocumentsServiceDeps) => {
   const list = async (
     organizationId: string,
@@ -165,14 +202,11 @@ export const createDocumentsService = ({
 
   const createQueuedDocument = async (
     { userId, organization, ip }: UploadActor,
-    { fileName, content }: UploadedFile,
-    sourceType: DocumentSourceType,
+    { title, sourceType, sourceUrl, contentHash, content }: QueuedSource,
   ): Promise<DocumentResponse> => {
-    const sizeBytes = content.byteLength;
+    const sizeBytes = content?.byteLength ?? 0;
     const documentId = uuidv7();
     const storageKey = documentKey(organization.id, documentId);
-    const contentHash = hashContent(content);
-    const title = documentTitleFrom(fileName);
     const now = clock();
     const progress = { stored: false };
 
@@ -185,12 +219,15 @@ export const createDocumentsService = ({
           addedDocuments: 1,
           addedBytes: sizeBytes,
         });
-        await storage.put(storageKey, content);
-        progress.stored = true;
+        if (content !== undefined) {
+          await storage.put(storageKey, content);
+          progress.stored = true;
+        }
         const inserted = await insertDocument(tx, organization.id, {
           id: documentId,
           title,
           sourceType,
+          sourceUrl: sourceUrl ?? null,
           storageKey,
           sizeBytes,
           contentHash,
@@ -230,7 +267,7 @@ export const createDocumentsService = ({
     const detection = detectFileKind(file.content, file.fileName);
     if (!detection.ok) throw fileTypeNotAllowedError(detection.reason);
     assertWithinKindLimit(detection.kind, file.content.byteLength);
-    return createQueuedDocument(actor, file, detection.kind);
+    return createQueuedDocument(actor, fileSource(file, detection.kind));
   };
 
   const importFaqCsv = (actor: UploadActor, file: UploadedFile): Promise<DocumentResponse> => {
@@ -245,7 +282,17 @@ export const createDocumentsService = ({
         errorCount: parsed.errorCount,
       });
     }
-    return createQueuedDocument(actor, file, 'csv');
+    return createQueuedDocument(actor, fileSource(file, 'csv'));
+  };
+
+  const importUrl = async (actor: UploadActor, input: string): Promise<DocumentResponse> => {
+    const url = await acceptedUrl(input, urlResolver);
+    return createQueuedDocument(actor, {
+      title: urlTitleFrom(url),
+      sourceType: 'url',
+      sourceUrl: url.href,
+      contentHash: urlContentHash(url),
+    });
   };
 
   const remove = async (actor: DocumentActor, documentId: string): Promise<void> =>
@@ -363,6 +410,7 @@ export const createDocumentsService = ({
     update,
     upload,
     importFaqCsv,
+    importUrl,
     remove,
     reprocess,
     replaceFile,
