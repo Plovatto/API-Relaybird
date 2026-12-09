@@ -6,6 +6,7 @@ export interface ResourceIds {
   memberId: string;
   inviteId: string;
   documentId: string;
+  faqEntryId: string;
 }
 
 export interface OrgIsolationCase {
@@ -81,6 +82,21 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
   'PATCH /api/orgs/{orgId}/documents/{id}': guarded(
     'documents:write',
     ({ documentId }) => ({ params: { id: documentId }, body: { title: 'Renamed document' } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/faq': guarded('documents:read'),
+  'POST /api/orgs/{orgId}/faq': guarded('documents:write', () => ({
+    params: {},
+    body: { question: 'How long is delivery?', answer: 'Three business days.' },
+  })),
+  'PATCH /api/orgs/{orgId}/faq/{id}': guarded(
+    'documents:write',
+    ({ faqEntryId }) => ({ params: { id: faqEntryId }, body: { answer: 'Two business days.' } }),
+    true,
+  ),
+  'DELETE /api/orgs/{orgId}/faq/{id}': guarded(
+    'documents:write',
+    ({ faqEntryId }) => ({ params: { id: faqEntryId } }),
     true,
   ),
   'DELETE /api/orgs/{orgId}/documents/{id}': guarded(

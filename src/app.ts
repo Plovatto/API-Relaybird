@@ -19,6 +19,7 @@ import type { RealtimeHub } from './sockets/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createDocumentsModule } from './modules/documents/index.js';
+import { createFaqModule } from './modules/faq/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
 import { createMembersModule } from './modules/members/index.js';
@@ -90,6 +91,7 @@ export const createApp = ({
   app.use(createAuditModule({ db, service: audit }).router);
   app.use(createMembersModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   app.use(createDocumentsModule({ db, clock, storage, audit, logger }).router);
+  app.use(createFaqModule({ db, clock, audit }).router);
   app.use(
     createInvitesModule({
       db,
