@@ -17,6 +17,7 @@ export interface ScoreAggregate {
 export interface EvaluationReportInput {
   scores: readonly CaseScore[];
   ranAt: Date;
+  delayMs?: number;
 }
 
 const percentile95 = (sorted: readonly number[]): number =>
@@ -123,11 +124,12 @@ const modelsOf = (scores: readonly CaseScore[]): string => {
   return models.length === 0 ? NOT_AVAILABLE : models.join(', ');
 };
 
-export const renderReport = ({ scores, ranAt }: EvaluationReportInput): string =>
+export const renderReport = ({ scores, ranAt, delayMs = 0 }: EvaluationReportInput): string =>
   [
     '# RAG evaluation report',
     '',
     `Run at ${ranAt.toISOString()} with ${String(scores.length)} cases. Models used: ${modelsOf(scores)}.`,
+    `Delay between cases: ${String(delayMs)} ms.`,
     '',
     ...summarySection(scores),
     '',

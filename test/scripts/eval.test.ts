@@ -2,7 +2,12 @@ import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EVALUATION_CASES_DIRECTORY, runEvaluation, type EvalDeps } from '../../scripts/eval.js';
+import {
+  EVALUATION_CASES_DIRECTORY,
+  parseDelayMs,
+  runEvaluation,
+  type EvalDeps,
+} from '../../scripts/eval.js';
 import { seedDemoOrganization } from '../../scripts/seed.js';
 import { createLogger } from '../../src/config/logger.js';
 import { organizations } from '../../src/database/schema/index.js';
@@ -95,6 +100,40 @@ describe('evaluation script', () => {
       expect(output).toContain('evaluation report written');
       expect(output).not.toContain('What time does the shop open on Saturday?');
       expect(output).not.toContain('Alder Street');
+    },
+    EVAL_TIMEOUT_MS,
+  );
+
+  it('RF-AI-15 --delay-ms defaults to zero and accepts a non-negative integer', () => {
+    expect(parseDelayMs(['--allow-fake'])).toBe(0);
+    expect(parseDelayMs(['--delay-ms=4000'])).toBe(4000);
+    expect(parseDelayMs(['--delay-ms=0'])).toBe(0);
+  });
+
+  it.each(['--delay-ms=', '--delay-ms=-5', '--delay-ms=1.5', '--delay-ms=abc', '--delay-ms=1e3'])(
+    'RF-AI-15 %s is refused',
+    (argument) => {
+      expect(() => parseDelayMs([argument])).toThrow('--delay-ms');
+    },
+  );
+
+  it(
+    'RF-AI-15 the evaluation paces the cases and the report states the delay',
+    async () => {
+      await seedDemo('eval-demo-delay');
+      const waits: number[] = [];
+      const sleep = (ms: number): Promise<void> => {
+        waits.push(ms);
+        return Promise.resolve();
+      };
+
+      const result = await runEvaluation(
+        await buildEvalDeps('eval-demo-delay', { delayMs: 4000, sleep }),
+      );
+
+      expect(waits).toHaveLength(result.scores.length - 1);
+      expect(new Set(waits)).toEqual(new Set([4000]));
+      expect(result.report).toContain('Delay between cases: 4000 ms.');
     },
     EVAL_TIMEOUT_MS,
   );
