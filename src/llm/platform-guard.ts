@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { platformUsage } from '../database/schema/platform-usage.js';
 
@@ -39,3 +39,11 @@ export const reservePlatformCalls = async (
 
 export const reserveLlmCall = (db: Database, now: Date, limit: number): Promise<boolean> =>
   reservePlatformCalls(db, 'llmCalls', 1, now, limit);
+
+export const hasLlmCapacity = async (db: Database, now: Date, limit: number): Promise<boolean> => {
+  const [row] = await db
+    .select({ used: platformUsage.llmCalls })
+    .from(platformUsage)
+    .where(eq(platformUsage.day, utcDay(now)));
+  return (row?.used ?? 0) < limit;
+};

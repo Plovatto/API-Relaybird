@@ -209,7 +209,7 @@ describe('buildRewriteMessages', () => {
     expect(messages[0]?.role).toBe('system');
     expect(messages[0]?.content).toContain('standalone question');
     expect(messages[0]?.content).toContain('Brazilian Portuguese');
-    expect(text).toContain('and the price?');
+    expect(text).toContain('<question>and the price?</question>');
     expect(text).not.toContain('<sources>');
   });
 
@@ -227,6 +227,8 @@ describe('buildRewriteMessages', () => {
     const user = messages[messages.length - 1]?.content ?? '';
     expect(user).not.toContain('message 2');
     expect(user).toContain('message 3');
-    expect(user).not.toMatch(/<\/?question>/);
+    expect(user.match(/<question>/g)).toHaveLength(1);
+    expect(user.match(/<\/question>/g)).toHaveLength(1);
+    expect(user.endsWith('</question>')).toBe(true);
   });
 });

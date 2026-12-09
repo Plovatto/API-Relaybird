@@ -1,6 +1,6 @@
 import { CHAT } from '../config/llm.js';
 import { systemTimers, type Timers } from '../jobs/worker.js';
-import { collectText, resolveChatOptions } from './chat-stream.js';
+import { collectText, reserveModelAttempt, resolveChatOptions } from './chat-stream.js';
 import { LlmProviderError, LlmRateLimitError } from './errors.js';
 import type { ChatOptions, LlmMessage, LlmProvider } from './types.js';
 
@@ -53,6 +53,8 @@ export class ChatChain implements Pick<LlmProvider, 'complete' | 'stream'> {
     const resolved = resolveChatOptions(options);
     let lastFailure = new LlmProviderError(undefined);
     for (const candidate of this.candidates) {
+      resolved.signal?.throwIfAborted();
+      await reserveModelAttempt(resolved);
       resolved.signal?.throwIfAborted();
       let started: StartedStream;
       try {

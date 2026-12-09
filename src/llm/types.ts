@@ -16,6 +16,7 @@ export interface ChatOptions {
   temperature: number;
   signal?: AbortSignal;
   onModel?: (model: string) => void;
+  reserveAttempt?: () => Promise<boolean>;
 }
 
 export interface LlmProvider {

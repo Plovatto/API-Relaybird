@@ -1,10 +1,17 @@
 import { createHash } from 'node:crypto';
-import { EMBEDDING_DIMENSIONS, type LlmMessage, type LlmProvider } from './types.js';
+import { collectText, reserveModelAttempt } from './chat-stream.js';
+import {
+  EMBEDDING_DIMENSIONS,
+  type ChatOptions,
+  type LlmMessage,
+  type LlmProvider,
+} from './types.js';
 
 export const FAKE_NO_ANSWER = 'NO_ANSWER';
 
 const TOKEN_PATTERN = /[\p{L}\p{N}]+/gu;
 const SOURCES_BLOCK_PATTERN = /<sources>/;
+const QUESTION_PATTERN = /<question>([\s\S]*?)<\/question>/;
 const FIRST_SOURCE_PATTERN = /<source id="1"[^>]*>([\s\S]*?)<\/source>/;
 const FIRST_SENTENCE_PATTERN = /^[\s\S]*?[.!?](?=\s|$)/;
 
@@ -41,7 +48,7 @@ const firstSentence = (text: string): string => {
 
 const respondTo = (messages: LlmMessage[]): string => {
   const content = lastUserMessage(messages);
-  if (!SOURCES_BLOCK_PATTERN.test(content)) return content;
+  if (!SOURCES_BLOCK_PATTERN.test(content)) return QUESTION_PATTERN.exec(content)?.[1] ?? content;
   const source = FIRST_SOURCE_PATTERN.exec(content)?.[1];
   return source === undefined ? FAKE_NO_ANSWER : `${firstSentence(source)} [1]`;
 };
@@ -59,17 +66,13 @@ export class FakeLlmProvider implements LlmProvider {
     return Promise.resolve(texts.map(embedText));
   }
 
-  complete(messages: LlmMessage[]): Promise<string> {
-    return Promise.resolve(this.nextAnswer(messages));
+  complete(messages: LlmMessage[], options?: ChatOptions): Promise<string> {
+    return collectText(this.stream(messages, options));
   }
 
-  stream(messages: LlmMessage[]): AsyncIterable<string> {
-    return {
-      [Symbol.asyncIterator]: () => {
-        const chunks = splitChunks(this.nextAnswer(messages))[Symbol.iterator]();
-        return { next: () => Promise.resolve(chunks.next()) };
-      },
-    };
+  async *stream(messages: LlmMessage[], options?: ChatOptions): AsyncGenerator<string> {
+    await reserveModelAttempt(options);
+    yield* splitChunks(this.nextAnswer(messages));
   }
 
   private nextAnswer(messages: LlmMessage[]): string {

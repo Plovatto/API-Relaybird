@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
-import { bumpKbVersion } from '../../src/database/kb-version.js';
+import { bumpKbVersion, getKbVersion } from '../../src/database/kb-version.js';
 import { scoped } from '../../src/database/scoped.js';
 import {
   auditEvents,
@@ -188,5 +188,17 @@ describe('knowledge base schema on PGlite', { timeout: PGLITE_TIMEOUT_MS }, () =
     const other = await bumpKbVersion(db, orgB.id);
 
     expect([first, second, other]).toEqual([1, 2, 1]);
+  });
+
+  it('RF-AI-11 getKbVersion is 0 before any change and follows every bump of its own organization', async () => {
+    const { db, orgA, orgB } = await openDb();
+
+    expect(await getKbVersion(db, orgA.id)).toBe(0);
+    await bumpKbVersion(db, orgA.id);
+    await bumpKbVersion(db, orgA.id);
+    await bumpKbVersion(db, orgB.id);
+
+    expect(await getKbVersion(db, orgA.id)).toBe(2);
+    expect(await getKbVersion(db, orgB.id)).toBe(1);
   });
 });

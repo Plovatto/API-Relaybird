@@ -17,3 +17,11 @@ export class LlmProviderError extends Error {
     );
   }
 }
+
+export class LlmCallBudgetError extends Error {
+  override readonly name = 'LlmCallBudgetError';
+
+  constructor() {
+    super('The LLM call budget was exhausted');
+  }
+}

@@ -100,7 +100,7 @@ export const buildRewriteMessages = (input: BuildRewriteInput): LlmMessage[] => 
     },
     {
       role: 'user',
-      content: `Conversation:\n${transcript}\n\nLatest message: ${neutralizeDelimiters(input.message)}`,
+      content: `Conversation:\n${transcript}\n\n<question>${neutralizeDelimiters(input.message)}</question>`,
     },
   ];
 };
