@@ -1,0 +1,48 @@
+import type { Logger } from 'pino';
+import { DOCUMENT_INGEST_JOB } from '../config/documents.js';
+import type { Database } from '../database/client.js';
+import type { Clock } from '../lib/clock.js';
+import type { LlmProvider } from '../llm/types.js';
+import {
+  createDocumentIngestionHandler,
+  DOCUMENT_INGEST_HANDLER_OPTIONS,
+  type PageFetcher,
+} from '../modules/documents/index.js';
+import type { TextExtractor } from '../modules/documents/extraction/text-extractor.js';
+import {
+  createOrganizationPurgeHandler,
+  ORGANIZATION_PURGE_JOB,
+} from '../modules/organizations/index.js';
+import type { RealtimeHub } from '../sockets/realtime-hub.js';
+import {
+  createStorageDeleteHandler,
+  STORAGE_DELETE_JOB,
+  type ObjectStorage,
+} from '../storage/index.js';
+import { HandlerRegistry } from './registry.js';
+
+export interface JobHandlerDeps {
+  db: Database;
+  storage: ObjectStorage;
+  llm: LlmProvider;
+  extractor: TextExtractor;
+  fetchPage: PageFetcher;
+  realtime: RealtimeHub;
+  clock: Clock;
+  logger: Logger;
+  embedDailyLimit: number;
+}
+
+export const registerJobHandlers = ({
+  db,
+  storage,
+  ...ingestion
+}: JobHandlerDeps): HandlerRegistry =>
+  new HandlerRegistry()
+    .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
+    .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage))
+    .register(
+      DOCUMENT_INGEST_JOB.type,
+      createDocumentIngestionHandler({ db, storage, ...ingestion }),
+      DOCUMENT_INGEST_HANDLER_OPTIONS,
+    );
