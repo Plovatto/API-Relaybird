@@ -73,6 +73,13 @@ describe('evaluation report', () => {
     );
   });
 
+  it('RF-AI-15 the report header shows the delay between cases', () => {
+    expect(renderReport({ scores, ranAt: RAN_AT, delayMs: 4000 })).toContain(
+      'Delay between cases: 4000 ms.',
+    );
+    expect(renderReport({ scores, ranAt: RAN_AT })).toContain('Delay between cases: 0 ms.');
+  });
+
   it('RF-AI-15 the report lists every failed case with its reasons and no passing case', () => {
     const report = renderReport({ scores, ranAt: RAN_AT });
 

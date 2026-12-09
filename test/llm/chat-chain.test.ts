@@ -185,16 +185,48 @@ describe('ChatChain', () => {
     expect(failure).toBeInstanceOf(LlmProviderError);
   });
 
-  it('RF-AI-13 a client error other than 429 does not try the next model', async () => {
-    const first = scripted('model-a', { failBefore: new LlmProviderError(400) });
-    const second = scripted('model-b', { parts: ['unused'] });
+  it.each([400, 401, 403])(
+    'RF-AI-13 a client error %i does not try the next model',
+    async (status) => {
+      const first = scripted('model-a', { failBefore: new LlmProviderError(status) });
+      const second = scripted('model-b', { parts: ['unused'] });
+
+      const failure = await failureOf(
+        collect(new ChatChain([first.candidate, second.candidate]).stream(MESSAGES)),
+      );
+
+      expect(failure).toMatchObject({ status });
+      expect(second.received).toHaveLength(0);
+    },
+  );
+
+  it('RF-AI-13 a 404 on the first model falls through to the next model', async () => {
+    const first = scripted('model-a', { failBefore: new LlmProviderError(404) });
+    const second = scripted('model-b', { parts: ['hello'] });
+    const answeringModels: string[] = [];
+
+    const parts = await collect(
+      new ChatChain([first.candidate, second.candidate]).stream(MESSAGES, {
+        ...OPTIONS,
+        onModel: (model) => {
+          answeringModels.push(model);
+        },
+      }),
+    );
+
+    expect(parts).toEqual(['hello']);
+    expect(answeringModels).toEqual(['model-b']);
+  });
+
+  it('RF-AI-13 a 404 on every model raises LlmProviderError with the status', async () => {
+    const first = scripted('model-a', { failBefore: new LlmProviderError(404) });
+    const second = scripted('model-b', { failBefore: new LlmProviderError(404) });
 
     const failure = await failureOf(
       collect(new ChatChain([first.candidate, second.candidate]).stream(MESSAGES)),
     );
 
-    expect(failure).toMatchObject({ status: 400 });
-    expect(second.received).toHaveLength(0);
+    expect(failure).toMatchObject({ status: 404 });
   });
 
   it('RF-AI-06 the generation options reach each model and the caller abort stops the chain', async () => {

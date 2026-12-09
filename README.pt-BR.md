@@ -43,7 +43,7 @@ Depois de trocar o modelo de embeddings, rode `npm run reembed` num checkout com
 
 ## Avaliação
 
-`npm run eval` faz as perguntas de `eval/*.yaml` (respondíveis, fora da base e tentativas de manipulação, em português e inglês) ao motor de respostas e escreve `eval/report.md` com acertos, recusas corretas, citações válidas e latência. Precisa de um provedor de LLM real no `.env` e da organização de demonstração já criada (`npm run db:seed`): recusa `LLM_PROVIDER=fake`, a menos que você passe `--allow-fake`, o que só serve para um teste rápido do fluxo.
+`npm run eval` faz as perguntas de `eval/*.yaml` (respondíveis, fora da base e tentativas de manipulação, em português e inglês) ao motor de respostas e escreve `eval/report.md` com acertos, recusas corretas, citações válidas e latência. Precisa de um provedor de LLM real no `.env` e da organização de demonstração já criada (`npm run db:seed`): recusa `LLM_PROVIDER=fake`, a menos que você passe `--allow-fake`, o que só serve para um teste rápido do fluxo. Em planos gratuitos, espace as perguntas com `npm run eval -- --delay-ms=4000` (milissegundos inteiros não negativos de espera entre os casos, padrão 0) para não estourar o limite de embeddings por minuto; o relatório informa o intervalo usado.
 
 ## Como contribuir
 
