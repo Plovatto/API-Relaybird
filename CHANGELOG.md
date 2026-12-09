@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chunk vector search: `searchChunks` returns the 6 chunks closest by cosine distance (score = 1 - distance) with the document title and source URL, only from active documents with an indexed version and only their live version, scoped to the organization and run in a transaction with `SET LOCAL hnsw.ef_search = 100` so the filter still finds 6 rows (#108).
 - Re-embedding: `npm run reembed` (`scripts/reembed.ts`) queues a `document.ingest` job with `reembed: true` for every indexed document of every organization, which skips embedding reuse and swaps the live version atomically, and prints only the queued and skipped counts; reprocess, replace and FAQ edits now share one ingestion queue helper (#114).
 
+### Fixed
+
+- Chat model defaults and retired models: `GEMINI_CHAT_MODELS` now defaults to `gemini-3.5-flash-lite,gemini-3.5-flash` and `GROQ_MODELS` to `openai/gpt-oss-120b,openai/gpt-oss-20b` in `.env.example`, since the previous defaults are no longer offered to new accounts; Gemini 2 models keep `thinkingBudget: 0` while later models send `thinkingLevel: MINIMAL`; and the chat chain now skips a model that answers 404 (retired or unknown) like a 429, a 5xx or a network error, while other client errors still stop it (#134).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

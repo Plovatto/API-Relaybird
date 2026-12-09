@@ -1,3 +1,4 @@
+import { ThinkingLevel } from '@google/genai';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../src/lib/app-error.js';
 import { LlmProviderError, LlmRateLimitError } from '../../src/llm/errors.js';
@@ -7,6 +8,7 @@ import {
   type ChatContentRequest,
   type EmbedContentClient,
   type EmbedContentRequest,
+  thinkingConfigFor,
 } from '../../src/llm/gemini-provider.js';
 import { EMBEDDING_DIMENSIONS, type LlmMessage } from '../../src/llm/types.js';
 
@@ -201,6 +203,27 @@ describe('GeminiProvider chat requests', () => {
         },
       },
     ]);
+  });
+
+  it.each([
+    ['gemini-2.5-flash-lite', { thinkingBudget: 0 }],
+    ['gemini-2.5-flash', { thinkingBudget: 0 }],
+    ['gemini-3.5-flash-lite', { thinkingLevel: ThinkingLevel.MINIMAL }],
+    ['gemini-3.5-flash', { thinkingLevel: ThinkingLevel.MINIMAL }],
+  ])('RF-AI-05 %s sends the thinking config of its model family', (model, expected) => {
+    expect(thinkingConfigFor(model)).toEqual(expected);
+  });
+
+  it('RF-AI-05 the request carries the thinking config of the configured model', async () => {
+    const { client, requests } = streamingClient(['ok']);
+    const provider = new GeminiProvider(recordingClient().client, MODEL, {
+      client,
+      model: 'gemini-3.5-flash-lite',
+    });
+
+    await collect(provider.stream(MESSAGES, CHAT_OPTIONS));
+
+    expect(requests[0]?.config.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MINIMAL });
   });
 
   it('RF-AI-05 without a system message the request has no system instruction', async () => {
