@@ -35,5 +35,15 @@ export const createDocumentsRouter = ({
     requirePermission('documents:write'),
     controller.update,
   );
+  router.delete(
+    '/api/orgs/:orgId/documents/:id',
+    requirePermission('documents:write'),
+    controller.remove,
+  );
+  router.post(
+    '/api/orgs/:orgId/documents/:id/reprocess',
+    requirePermission('documents:write'),
+    controller.reprocess,
+  );
   return router;
 };

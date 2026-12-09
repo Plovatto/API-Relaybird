@@ -4,11 +4,13 @@ import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
 import type { UploadReader } from '../../lib/multipart-upload.js';
 import { z } from '../../lib/zod.js';
+import { getAuth } from '../../middleware/authenticate.js';
 import {
   ChunkListQuerySchema,
   DocumentListQuerySchema,
   UpdateDocumentBodySchema,
 } from './documents.model.js';
+import type { DocumentActor } from './documents.model.js';
 import type { DocumentsService } from './documents.service.js';
 
 export interface DocumentsControllerDeps {
@@ -27,6 +29,12 @@ const uploaderOf = (req: Request) => {
   if (!req.membership || !req.auth) throw notFound();
   return { userId: req.auth.userId, organization: req.membership.organization, ip: req.ip };
 };
+
+const actorOf = (req: Request): DocumentActor => ({
+  userId: getAuth(req).userId,
+  organizationId: organizationOf(req).id,
+  ip: req.ip,
+});
 
 const documentIdOf = (req: Request): string => {
   const parsed = z.uuid().safeParse(req.params['id']);
@@ -70,5 +78,14 @@ export const createDocumentsController = ({ service, readUpload }: DocumentsCont
     res.status(202).json(await service.upload(uploader, file));
   };
 
-  return { list, usage, get, listChunks, update, upload };
+  const remove: RequestHandler = async (req, res) => {
+    await service.remove(actorOf(req), documentIdOf(req));
+    res.status(204).end();
+  };
+
+  const reprocess: RequestHandler = async (req, res) => {
+    res.status(202).json(await service.reprocess(actorOf(req), documentIdOf(req)));
+  };
+
+  return { list, usage, get, listChunks, update, upload, remove, reprocess };
 };

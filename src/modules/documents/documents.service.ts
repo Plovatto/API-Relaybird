@@ -24,6 +24,7 @@ import {
 } from '../../lib/pagination.js';
 import { enqueue } from '../../jobs/enqueue.js';
 import { documentKey, type ObjectStorage } from '../../storage/index.js';
+import { STORAGE_DELETE_JOB } from '../../storage/storage-delete.job.js';
 import type { AuditService } from '../audit/index.js';
 import { assertWithinPlanLimits } from './document-limits.js';
 import { documentTitleFrom } from './document-title.js';
@@ -35,15 +36,18 @@ import {
   type DocumentListQuery,
   type DocumentListResponse,
   type DocumentResponse,
+  type DocumentActor,
   type DocumentUsageResponse,
   type UpdateDocumentBody,
 } from './documents.model.js';
 import {
+  deleteDocument,
   findDocument,
   findDocumentIdByHash,
   insertDocument,
   listDocumentChunks,
   listDocuments,
+  requeueDocument,
   sumDocumentTotals,
   updateDocument,
 } from './documents.repository.js';
@@ -222,7 +226,52 @@ export const createDocumentsService = ({
     }
   };
 
-  return { list, usage, get, listChunks, update, upload };
+  const remove = async (actor: DocumentActor, documentId: string): Promise<void> =>
+    db.transaction(async (tx) => {
+      const removed = await deleteDocument(tx, actor.organizationId, documentId);
+      if (!removed) throw notFound();
+      await bumpKbVersion(tx, actor.organizationId);
+      await audit.record(tx, {
+        organizationId: actor.organizationId,
+        type: 'document.deleted',
+        actorUserId: actor.userId,
+        targetType: 'document',
+        targetId: removed.id,
+        metadata: {
+          title: removed.title,
+          sourceType: removed.sourceType,
+          sizeBytes: removed.sizeBytes,
+        },
+        ...(actor.ip ? { ip: actor.ip } : {}),
+      });
+      if (removed.storageKey !== null) {
+        await enqueue(tx, { type: STORAGE_DELETE_JOB, payload: { key: removed.storageKey } });
+      }
+    });
+
+  const reprocess = async (actor: DocumentActor, documentId: string): Promise<DocumentResponse> =>
+    db.transaction(async (tx) => {
+      const before = await findDocument(tx, actor.organizationId, documentId);
+      if (!before) throw notFound();
+      const { status, sourceType } = before.document;
+      const allowed = status === 'failed' || (status === 'ready' && sourceType === 'url');
+      const revision = allowed
+        ? await requeueDocument(tx, actor.organizationId, documentId, status, clock())
+        : undefined;
+      if (revision === undefined) {
+        throw new AppError(400, 'INVALID_TRANSITION', documentsMessages.INVALID_TRANSITION);
+      }
+      await enqueue(tx, {
+        type: DOCUMENT_INGEST_JOB.type,
+        payload: { documentId, revision },
+        maxAttempts: DOCUMENT_INGEST_JOB.maxAttempts,
+      });
+      const after = await findDocument(tx, actor.organizationId, documentId);
+      if (!after) throw notFound();
+      return toDocumentResponse(after);
+    });
+
+  return { list, usage, get, listChunks, update, upload, remove, reprocess };
 };
 
 export type DocumentsService = ReturnType<typeof createDocumentsService>;
