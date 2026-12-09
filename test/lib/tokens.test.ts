@@ -5,7 +5,9 @@ import {
   formatRecoveryCode,
   generateRecoveryCodes,
   generateSessionToken,
+  generateVisitorToken,
   hashToken,
+  isVisitorToken,
   normalizeRecoveryCode,
   RECOVERY_CODE_ALPHABET,
 } from '../../src/lib/tokens.js';
@@ -21,6 +23,37 @@ describe('session tokens', () => {
     expect(token).not.toBe(generateSessionToken());
     expect(hashToken(token)).toBe(createHash('sha256').update(token).digest('hex'));
     expect(hashToken(token)).toHaveLength(64);
+  });
+});
+
+describe('visitor tokens', () => {
+  it('SEG-04 visitor token is vt_ plus 32 random bytes in base64url and is recognized by its shape', () => {
+    const token = generateVisitorToken();
+
+    expect(token.startsWith('vt_')).toBe(true);
+    expect(Buffer.from(token.slice(3), 'base64url')).toHaveLength(32);
+    expect(token).not.toBe(generateVisitorToken());
+    expect(isVisitorToken(token)).toBe(true);
+  });
+
+  it('RN-18 rejects anything that is not a visitor token', () => {
+    const token = generateVisitorToken();
+
+    for (const value of [
+      undefined,
+      null,
+      42,
+      '',
+      'vt_',
+      'vt_short',
+      token.slice(3),
+      `${token}A`,
+      `${token} `,
+      `${token.slice(0, -1)}+`,
+      generateSessionToken(),
+    ]) {
+      expect(isVisitorToken(value)).toBe(false);
+    }
   });
 });
 
