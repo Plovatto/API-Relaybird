@@ -11,7 +11,9 @@ export default tseslint.config(
     languageOptions: {
       globals: globals.node,
       parserOptions: {
-        projectService: { allowDefaultProject: ['eslint.config.js'] },
+        projectService: {
+          allowDefaultProject: ['eslint.config.js', 'test/fixtures/workers/*.mjs'],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
