@@ -135,6 +135,39 @@ describe('session revocation drops sockets', () => {
     await waitUntil(() => !client.connected);
   });
 
+  it('SEG-04 password change drops the sockets of the revoked sessions', async () => {
+    const user = await signUp(server.app);
+    const current = await connected(user.cookie);
+    const other = await connected(await login(user));
+
+    const response = await withOrigin(
+      request(server.app).post('/api/me/password'),
+      user.cookie,
+    ).send({
+      currentPassword: TEST_PASSWORD,
+      newPassword: 'Another-Strong-Pass-77',
+    });
+
+    expect(response.status).toBe(200);
+    await waitUntil(() => !current.connected && !other.connected);
+  });
+
+  it('SEG-04 a rejected password change leaves the socket connected', async () => {
+    const user = await signUp(server.app);
+    const client = await connected(user.cookie);
+
+    const response = await withOrigin(
+      request(server.app).post('/api/me/password'),
+      user.cookie,
+    ).send({
+      currentPassword: 'not-the-password-1',
+      newPassword: 'Another-Strong-Pass-77',
+    });
+
+    expect(response.status).toBe(401);
+    expect(await staysConnected(client)).toBe(true);
+  });
+
   it('SEG-04 sockets of sessions evicted by the session limit are disconnected', async () => {
     const user = await signUp(server.app);
     const oldest = await connected(user.cookie);
