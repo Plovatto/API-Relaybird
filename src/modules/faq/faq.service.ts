@@ -1,5 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
-import { DOCUMENT_INGEST_JOB, FAQ_LIMITS, MANUAL_FAQ_TITLE } from '../../config/documents.js';
+import { FAQ_LIMITS, MANUAL_FAQ_TITLE } from '../../config/documents.js';
 import type { Database } from '../../database/client.js';
 import { bumpKbVersion } from '../../database/kb-version.js';
 import { lockOrganization } from '../../database/locks.js';
@@ -8,11 +8,11 @@ import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
 import { decodePositionCursor, encodePositionCursor } from '../../lib/pagination.js';
-import { enqueue } from '../../jobs/enqueue.js';
 import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { AuditService } from '../audit/index.js';
 import { assertWithinPlanLimits, planLimitReached } from '../documents/document-limits.js';
 import { publishDocumentQueued } from '../documents/document-status.js';
+import { enqueueDocumentIngestion } from '../documents/ingestion-queue.js';
 import {
   faqChunkContent,
   toFaqEntryResponse,
@@ -63,11 +63,7 @@ export const createFaqService = ({
     documentId: string,
   ): Promise<void> => {
     const revision = await queueFaqRevision(tx, organizationId, documentId, clock());
-    await enqueue(tx, {
-      type: DOCUMENT_INGEST_JOB.type,
-      payload: { documentId, revision },
-      maxAttempts: DOCUMENT_INGEST_JOB.maxAttempts,
-    });
+    await enqueueDocumentIngestion(tx, documentId, revision);
   };
 
   const list = async (
