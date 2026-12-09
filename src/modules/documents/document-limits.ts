@@ -5,14 +5,14 @@ import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
 import { sumDocumentTotals } from './documents.repository.js';
 
-export type PlanResource = 'documents' | 'storageBytes' | 'chunks';
+export type PlanResource = 'documents' | 'storageBytes' | 'chunks' | 'faqEntries';
 
 export interface PlanLimitChange {
   addedDocuments: number;
   addedBytes: number;
 }
 
-const planLimitReached = (resource: PlanResource, limit: number, used: number): AppError =>
+export const planLimitReached = (resource: PlanResource, limit: number, used: number): AppError =>
   new AppError(422, 'PLAN_LIMIT_REACHED', messages.PLAN_LIMIT_REACHED, { resource, limit, used });
 
 export const assertWithinPlanLimits = async (
