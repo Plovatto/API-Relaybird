@@ -19,6 +19,7 @@ const row = (overrides: Partial<VisitorMessageRow> = {}): VisitorMessageRow => (
   citations: [],
   offerHandoff: false,
   canRate: false,
+  feedback: null,
   ...overrides,
 });
 

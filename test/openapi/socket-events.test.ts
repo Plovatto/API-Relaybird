@@ -73,9 +73,15 @@ describe('socket events catalog', () => {
               payload: { required: ['content', 'clientId'] },
               ack: {},
             },
-            'message:new': { direction: 'server-to-client' },
+            'message:new': {
+              direction: 'server-to-client',
+              payload: { properties: { feedback: {} } },
+            },
             'message:delta': { direction: 'server-to-client' },
-            'message:done': { direction: 'server-to-client' },
+            'message:done': {
+              direction: 'server-to-client',
+              payload: { properties: { feedback: {} } },
+            },
             typing: {
               direction: 'both',
               payload: { required: ['isTyping', 'by'] },
