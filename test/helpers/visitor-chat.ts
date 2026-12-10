@@ -17,9 +17,10 @@ import type { Clock } from '../../src/lib/clock.js';
 import { FakeLlmProvider } from '../../src/llm/fake-provider.js';
 import type { LlmProvider } from '../../src/llm/types.js';
 import type { SendWidgetMessageResponse } from '../../src/modules/conversations/widget-messages.model.js';
-import { buildTestApp, sharedDb, webOrigin } from '../fixtures/app.js';
+import { buildTestApp, sharedDb } from '../fixtures/app.js';
 import { insertKnowledge, type KnowledgeEntry } from './assistant-knowledge.js';
 import { createRealtimeSpy } from './realtime-spy.js';
+import { asVisitor } from './visitor-requests.js';
 import { seedVisitorSession } from './widget-public-rows.js';
 import { buildConversation, buildMessage } from './widget-rows.js';
 
@@ -81,10 +82,7 @@ export const setupVisitorChat = async (options: VisitorChatOptions = {}) => {
   );
 
   const authorized = (token: string, call: request.Test): request.Test =>
-    call
-      .set('Origin', webOrigin)
-      .set('Authorization', `Bearer ${token}`)
-      .set('X-Relaybird-Key', seed.publicKey);
+    asVisitor(call, { token, publicKey: seed.publicKey });
 
   const sendAs = (
     token: string,
