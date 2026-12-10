@@ -4,7 +4,7 @@ import type { Socket } from 'socket.io-client';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { VISITOR_LIMITS } from '../../src/config/widget.js';
-import { visitors, widgetSettings } from '../../src/database/schema/index.js';
+import { organizations, visitors, widgetSettings } from '../../src/database/schema/index.js';
 import { generateVisitorToken } from '../../src/lib/tokens.js';
 import { DOCUMENT_STATUS_EVENT } from '../../src/sockets/contracts.js';
 import {
@@ -20,7 +20,7 @@ import {
 import { sharedDb, webOrigin } from '../fixtures/app.js';
 import { signUp, TEST_PASSWORD } from '../helpers/auth.js';
 import { only } from '../helpers/rows.js';
-import { handshakeCode, collect, emitWithAck } from '../helpers/socket-harness.js';
+import { collect, dropTransport, emitWithAck } from '../helpers/socket-harness.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
 import { pause, waitUntil } from '../helpers/waiting.js';
 import {
@@ -81,6 +81,34 @@ const messageBody = (overrides: Partial<VisitorMessage> = {}): VisitorMessage =>
 });
 
 const typingEvent = { isTyping: true, by: 'ai' };
+
+const missedEvent = { isTyping: false, by: 'ai' };
+
+const connectedOnceFree = async (auth: Record<string, unknown>) => {
+  let outcome = 'RATE_LIMITED';
+  for (let attempt = 0; attempt < 20 && outcome !== 'connected'; attempt += 1) {
+    await pause(25);
+    outcome = await server.settle(server.connectVisitor(auth));
+  }
+  expect(outcome).toBe('connected');
+};
+
+const droppedAfterEvent = async (visitor: Awaited<ReturnType<typeof seedVisitor>>) => {
+  const client = await connected(credentials(visitor));
+  const received = collect(client, VISITOR_EVENTS.typing);
+  server.hub.publishToVisitor(visitor.row.id, VISITOR_EVENTS.typing, typingEvent);
+  await waitUntil(() => received.length === 1);
+  await dropTransport(client);
+  server.hub.publishToVisitor(visitor.row.id, VISITOR_EVENTS.typing, missedEvent);
+  return { client, received };
+};
+
+const expectNotRecovered = async (client: Socket, received: unknown[]) => {
+  await pause(100);
+  expect(client.connected).toBe(false);
+  expect(client.recovered).toBe(false);
+  expect(received).toEqual([typingEvent]);
+};
 
 describe('/visitor handshake', () => {
   it('SEG-05 a handshake from another Origin or without one is refused', async () => {
@@ -165,12 +193,7 @@ describe('/visitor handshake', () => {
     await connected(credentials(other));
 
     first.close();
-    let reopened = 'RATE_LIMITED';
-    for (let attempt = 0; attempt < 20 && reopened !== 'connected'; attempt += 1) {
-      await pause(25);
-      reopened = await server.settle(server.connectVisitor(credentials(visitor)));
-    }
-    expect(reopened).toBe('connected');
+    await connectedOnceFree(credentials(visitor));
   });
 
   it('RF-WID-12 stores the page origin only when it matches the allowed domains', async () => {
@@ -311,47 +334,66 @@ describe('/visitor disconnections', () => {
     ).toBe('WIDGET_DISABLED');
   });
 
-  it('SEG-04 a recovered connection re-checks the token and an expired one is dropped', async () => {
+  it('SEG-04 a recovered connection keeps its room and receives the missed events', async () => {
     const visitor = await seedVisitor();
-    const client = await connected(credentials(visitor), { reconnection: true });
-    const received = collect(client, 'typing');
-    const errors: string[] = [];
-    client.on('connect_error', (error) => {
-      errors.push(handshakeCode(error));
-    });
+    const { client, received } = await droppedAfterEvent(visitor);
 
+    expect(await server.resume(client)).toBe('connected');
+
+    await waitUntil(() => received.length === 2);
+    expect(client.recovered).toBe(true);
+    expect(received).toEqual([typingEvent, missedEvent]);
+  });
+
+  it('RN-19 a key rotated while the socket was down refuses the recovery with WIDGET_DISABLED', async () => {
+    const visitor = await seedVisitor();
+    const { client, received } = await droppedAfterEvent(visitor);
+    await sharedDb()
+      .update(widgetSettings)
+      .set({ publicKey: buildPublicKey() })
+      .where(eq(widgetSettings.organizationId, visitor.organizationId));
+
+    expect(await server.resume(client)).toBe('WIDGET_DISABLED');
+
+    await expectNotRecovered(client, received);
+  });
+
+  it('RF-ORG-10 an organization deleted while the socket was down refuses the recovery', async () => {
+    const visitor = await seedVisitor();
+    const { client, received } = await droppedAfterEvent(visitor);
+    await sharedDb()
+      .update(organizations)
+      .set({ deletedAt: new Date() })
+      .where(eq(organizations.id, visitor.organizationId));
+
+    expect(await server.resume(client)).toBe('WIDGET_DISABLED');
+
+    await expectNotRecovered(client, received);
+  });
+
+  it('RN-18 a token expired while the socket was down refuses the recovery with VISITOR_SESSION_INVALID', async () => {
+    const visitor = await seedVisitor();
+    const { client, received } = await droppedAfterEvent(visitor);
     await sharedDb()
       .update(visitors)
       .set({ expiresAt: new Date(now.getTime() - 1000) })
       .where(eq(visitors.id, visitor.row.id));
-    client.io.engine.close();
-    await waitUntil(() => errors.length > 0);
-    server.hub.publishToVisitor(visitor.row.id, 'typing', typingEvent);
-    await pause(150);
 
-    expect(errors).toEqual(['VISITOR_SESSION_INVALID']);
-    expect(client.connected).toBe(false);
-    expect(received).toEqual([]);
+    expect(await server.resume(client)).toBe('VISITOR_SESSION_INVALID');
+
+    await expectNotRecovered(client, received);
   });
 
-  it('SEG-04 a recovered connection with a valid token keeps receiving its own events', async () => {
+  it('SEG-16 a recovery counts against the 3 connections per visitor', async () => {
     const visitor = await seedVisitor();
-    const client = await connected(credentials(visitor), { reconnection: true });
-    const received = collect(client, 'typing');
-    const reconnected = new Promise<void>((resolve) => {
-      client.once('disconnect', () => {
-        client.once('connect', () => {
-          resolve();
-        });
-      });
-    });
+    const { client, received } = await droppedAfterEvent(visitor);
+    await connected(credentials(visitor));
+    await connected(credentials(visitor));
+    await connectedOnceFree(credentials(visitor));
 
-    client.io.engine.close();
-    await reconnected;
-    server.hub.publishToVisitor(visitor.row.id, 'typing', typingEvent);
+    expect(await server.resume(client)).toBe('RATE_LIMITED');
 
-    await waitUntil(() => received.length === 1);
-    expect(client.recovered).toBe(true);
+    await expectNotRecovered(client, received);
   });
 
   it('SEG-16 a packet above the size limit closes the socket', async () => {

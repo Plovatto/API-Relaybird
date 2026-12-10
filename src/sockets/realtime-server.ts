@@ -82,7 +82,10 @@ export const createRealtimeServer = (
     pingInterval: SOCKET_PING_INTERVAL_MS,
     pingTimeout: SOCKET_PING_TIMEOUT_MS,
     maxHttpBufferSize: SOCKET_MAX_PAYLOAD_BYTES,
-    connectionStateRecovery: { maxDisconnectionDuration: SOCKET_RECOVERY_WINDOW_MS },
+    connectionStateRecovery: {
+      maxDisconnectionDuration: SOCKET_RECOVERY_WINDOW_MS,
+      skipMiddlewares: false,
+    },
   });
   const staff = io.of(STAFF_NAMESPACE);
   const visitorNamespace = io.of(VISITOR_NAMESPACE) as unknown as VisitorNamespace;

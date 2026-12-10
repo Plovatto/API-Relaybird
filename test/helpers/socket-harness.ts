@@ -25,6 +25,7 @@ export interface SocketTestServer {
   connect(cookie: string | undefined, options?: ClientOptions): Socket;
   connectVisitor(auth: Record<string, unknown> | undefined, options?: ClientOptions): Socket;
   settle(client: Socket): Promise<string>;
+  resume(client: Socket): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -115,13 +116,27 @@ export const startSocketServerOn = async (
       });
     });
 
+  const resume = (client: Socket) => {
+    const outcome = settle(client);
+    client.connect();
+    return outcome;
+  };
+
   const close = async (): Promise<void> => {
     for (const client of clients) client.close();
     await realtime.close();
   };
 
-  return { app, hub, url, visitorUrl, connect, connectVisitor, settle, close };
+  return { app, hub, url, visitorUrl, connect, connectVisitor, settle, resume, close };
 };
+
+export const dropTransport = (client: Socket): Promise<void> =>
+  new Promise((resolve) => {
+    client.once('disconnect', () => {
+      resolve();
+    });
+    client.io.engine.close();
+  });
 
 export const emitWithAck = (client: Socket, event: string, payload: unknown) =>
   new Promise<unknown>((resolve) => {
