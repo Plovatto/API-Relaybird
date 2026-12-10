@@ -251,10 +251,10 @@ describe('POST /api/widget/feedback', () => {
     );
 
     expect(responses.map(({ status }) => status)).toEqual([404, 404, 404]);
-    expect(responses.map(({ body }) => body)).toMatchObject([
-      { code: 'NOT_FOUND' },
-      { code: 'NOT_FOUND' },
-      { code: 'NOT_FOUND' },
+    expect(responses.map(({ body }) => (body as { code: string }).code)).toEqual([
+      'NOT_FOUND',
+      'NOT_FOUND',
+      'NOT_FOUND',
     ]);
     const stored = await chat.storedMessages();
     expect(stored.every((row) => row.feedback === null)).toBe(true);
@@ -475,8 +475,8 @@ describe('POST /api/widget/contact', () => {
     ]);
 
     expect(responses.map(({ status }) => status)).toEqual([400, 400, 400, 400, 400]);
-    expect(responses.map(({ body }) => body)).toMatchObject(
-      responses.map(() => ({ code: 'VALIDATION_FAILED' })),
+    expect(new Set(responses.map(({ body }) => (body as { code: string }).code))).toEqual(
+      new Set(['VALIDATION_FAILED']),
     );
     expect(await storedVisitor(chat)).toMatchObject({ name: null, email: null, consentAt: null });
   });
