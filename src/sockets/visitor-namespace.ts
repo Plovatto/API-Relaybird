@@ -1,13 +1,15 @@
 import type { Logger } from 'pino';
 import type { Namespace, Socket } from 'socket.io';
-import { VISITOR_SOCKET } from '../config/widget.js';
 import type { Env } from '../config/env.js';
+import { SOCKET_EVENT_RATE_LIMIT, type RateLimitConfig } from '../config/limits.js';
+import { VISITOR_SOCKET } from '../config/widget.js';
 import { AppError } from '../lib/app-error.js';
 import type { Clock } from '../lib/clock.js';
 import type { ResolveVisitor, VisitorContext } from '../modules/widget/index.js';
 import { visitorRoom } from './contracts.js';
+import { clientAddress } from './client-address.js';
 import { createConnectionLimiter, holdConnectionSlot } from './connection-limiter.js';
-import { createEventLimiter } from './event-limiter.js';
+import { createEventLimiter, createKeyedEventLimiter } from './event-limiter.js';
 import { asAck, handshakeError, type NoEvents, type ServerEvents } from './socket-types.js';
 import {
   VISITOR_EVENTS,
@@ -62,6 +64,7 @@ export interface VisitorSocketDeps {
   recordPageOrigin?: PageOriginRecorder;
   handleMessage?: VisitorMessageHandler;
   handleTyping?: VisitorTypingHandler;
+  handshakeRateLimit?: RateLimitConfig;
 }
 
 export interface VisitorHub {
@@ -70,7 +73,7 @@ export interface VisitorHub {
 }
 
 interface VisitorNamespaceContext extends VisitorSocketDeps {
-  env: Pick<Env, 'WEB_ORIGIN'>;
+  env: Pick<Env, 'WEB_ORIGIN' | 'TRUST_PROXY_HOPS'>;
   logger: Logger;
   clock: Clock;
 }
@@ -93,12 +96,18 @@ export const registerVisitorNamespace = (
     recordPageOrigin,
     handleMessage = rejectVisitorMessage,
     handleTyping = () => undefined,
+    handshakeRateLimit = VISITOR_SOCKET.handshakeRateLimit,
   }: VisitorNamespaceContext,
 ): VisitorHub => {
   const connections = createConnectionLimiter(VISITOR_SOCKET.maxConnectionsPerVisitor);
+  const handshakes = createKeyedEventLimiter(handshakeRateLimit, clock);
+  const messages = createKeyedEventLimiter(VISITOR_SOCKET.messageRateLimit, clock);
 
   const admit = async (socket: VisitorSocket): Promise<string | null> => {
     if (socket.handshake.headers.origin !== env.WEB_ORIGIN) return 'ORIGIN_NOT_ALLOWED';
+    if (!handshakes.allow(clientAddress(socket.handshake, env.TRUST_PROXY_HOPS))) {
+      return 'RATE_LIMITED';
+    }
     const auth = VisitorHandshakeAuthSchema.safeParse(socket.handshake.auth);
     if (!auth.success) return 'VISITOR_SESSION_INVALID';
     const visitor = await resolveVisitor({
@@ -162,19 +171,23 @@ export const registerVisitorNamespace = (
 
   namespace.on('connection', (socket) => {
     const { visitor } = socket.data;
-    const allowMessage = createEventLimiter(VISITOR_SOCKET.messageRateLimit, clock);
     const allowTyping = createEventLimiter(
       { windowMs: VISITOR_SOCKET.typingIntervalMs, limit: 1 },
       clock,
     );
+    const allowUnknown = createEventLimiter(SOCKET_EVENT_RATE_LIMIT, clock);
     void socket.join(visitorRoom(visitor.visitorId));
     socket.use(([event, ...args], next) => {
-      if (event === VISITOR_EVENTS.messageSend && !allowMessage()) {
-        asAck<VisitorMessageSendAck>(args[args.length - 1])({ ok: false, code: 'RATE_LIMITED' });
+      if (event === VISITOR_EVENTS.messageSend) {
+        if (messages.allow(visitor.visitorId)) next();
+        else asAck<VisitorMessageSendAck>(args[args.length - 1])({ ok: false, code: 'RATE_LIMITED' });
         return;
       }
-      if (event === VISITOR_EVENTS.typing && !allowTyping()) return;
-      next();
+      if (event === VISITOR_EVENTS.typing) {
+        if (allowTyping()) next();
+        return;
+      }
+      if (!allowUnknown()) socket.disconnect(true);
     });
     socket.on(VISITOR_EVENTS.messageSend, (payload, ack) => {
       sendMessage(visitor, payload, ack);

@@ -38,7 +38,7 @@ import {
 } from './visitor-namespace.js';
 
 export interface RealtimeServerDeps {
-  env: Pick<Env, 'WEB_ORIGIN'>;
+  env: Pick<Env, 'WEB_ORIGIN' | 'TRUST_PROXY_HOPS'>;
   logger: Logger;
   sessions: Pick<SessionService, 'resolve'>;
   resolveMembership: MembershipLookup;

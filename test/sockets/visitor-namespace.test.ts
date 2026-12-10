@@ -3,7 +3,7 @@ import request from 'supertest';
 import type { Socket } from 'socket.io-client';
 import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { VISITOR_LIMITS } from '../../src/config/widget.js';
+import { VISITOR_LIMITS, VISITOR_SOCKET } from '../../src/config/widget.js';
 import { organizations, visitors, widgetSettings } from '../../src/database/schema/index.js';
 import { generateVisitorToken } from '../../src/lib/tokens.js';
 import { createVisitorResolver } from '../../src/modules/widget/index.js';
@@ -39,6 +39,7 @@ let handshakeGate: { waiting: number; promise: Promise<void> } | undefined;
 beforeAll(async () => {
   const resolveVisitor = createVisitorResolver(sharedDb());
   server = await startSocketServer(() => now, {
+    handshakeRateLimit: { windowMs: 60_000, limit: 100_000 },
     resolveVisitor: async (input) => {
       if (handshakeGate) {
         handshakeGate.waiting += 1;
@@ -93,6 +94,8 @@ const messageBody = (overrides: Partial<VisitorMessage> = {}): VisitorMessage =>
 const typingEvent = { isTyping: true, by: 'ai' };
 
 const missedEvent = { isTyping: false, by: 'ai' };
+
+const rateLimited = { ok: false, code: 'RATE_LIMITED' };
 
 const holdHandshakes = () => {
   let open: () => void = () => undefined;
@@ -572,15 +575,20 @@ describe('message:send', () => {
     }
   });
 
-  it('SEG-16 more than 10 messages per minute on one socket answer RATE_LIMITED', async () => {
+  it('SEG-11 more than 10 messages per minute per visitor answer RATE_LIMITED across its sockets and reconnections', async () => {
     const visitor = await seedVisitor();
-    const client = await connected(credentials(visitor));
+    const first = await connected(credentials(visitor));
+    const second = await connected(credentials(visitor));
     const acks: unknown[] = [];
 
-    for (let index = 0; index < 11; index += 1) acks.push(await send(client, validPayload()));
+    for (let index = 0; index < 6; index += 1) acks.push(await send(first, validPayload()));
+    for (let index = 0; index < 4; index += 1) acks.push(await send(second, validPayload()));
+    first.close();
+    const reconnected = await connected(credentials(visitor));
 
-    expect(acks.slice(0, 10)).not.toContainEqual({ ok: false, code: 'RATE_LIMITED' });
-    expect(acks[10]).toEqual({ ok: false, code: 'RATE_LIMITED' });
+    expect(acks).not.toContainEqual(rateLimited);
+    expect(await send(reconnected, validPayload())).toEqual(rateLimited);
+    expect(await send(second, validPayload())).toEqual(rateLimited);
   });
 
   it('SEG-16 invalid messages count against the limit too', async () => {
@@ -589,7 +597,53 @@ describe('message:send', () => {
 
     for (let index = 0; index < 10; index += 1) await send(client, { content: '' });
 
-    expect(await send(client, validPayload())).toEqual({ ok: false, code: 'RATE_LIMITED' });
+    expect(await send(client, validPayload())).toEqual(rateLimited);
+  });
+});
+
+describe('unknown events', () => {
+  it('SEG-16 more than 30 unknown events per minute close the socket', async () => {
+    const visitor = await seedVisitor();
+    const client = await connected(credentials(visitor));
+    const probe = { orgId: visitor.organizationId };
+
+    for (let index = 0; index < 30; index += 1) client.emit('org:join', probe);
+    await pause(150);
+    expect(client.connected).toBe(true);
+    client.emit('org:join', probe);
+
+    await waitUntil(() => !client.connected);
+  });
+});
+
+describe('/visitor handshake rate limit', () => {
+  it('SEG-16 handshakes above the limit per IP answer RATE_LIMITED before the token lookup', async () => {
+    let clock = new Date();
+    const lookups: unknown[] = [];
+    const resolveVisitor = createVisitorResolver(sharedDb());
+    const limited = await startSocketServer(() => clock, {
+      handshakeRateLimit: { windowMs: 60_000, limit: 2 },
+      resolveVisitor: (input) => {
+        lookups.push(input);
+        return resolveVisitor(input);
+      },
+    });
+    const visitor = await seedVisitor();
+    const attempt = () => limited.settle(limited.connectVisitor(credentials(visitor)));
+
+    try {
+      expect([await attempt(), await attempt(), await attempt()]).toEqual([
+        'connected',
+        'connected',
+        'RATE_LIMITED',
+      ]);
+      expect(lookups).toHaveLength(2);
+      clock = new Date(clock.getTime() + 60_000);
+      expect(await attempt()).toBe('connected');
+    } finally {
+      await limited.close();
+    }
+    expect(VISITOR_SOCKET.handshakeRateLimit).toEqual({ windowMs: 60_000, limit: 30 });
   });
 });
 

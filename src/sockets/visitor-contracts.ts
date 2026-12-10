@@ -94,7 +94,7 @@ export const visitorEventContracts: SocketEventContracts = {
   [VISITOR_EVENTS.messageSend]: {
     direction: 'client-to-server',
     description:
-      'Sends one visitor message. The ack carries the stored message or an error code; RATE_LIMITED applies above 10 messages per minute per socket.',
+      'Sends one visitor message. The ack carries the stored message or an error code; RATE_LIMITED applies above 10 messages per minute per visitor, across its sockets and reconnections.',
     payload: VisitorMessageSendPayloadSchema,
     ack: VisitorMessageSendAckSchema,
   },
