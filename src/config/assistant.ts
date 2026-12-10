@@ -67,6 +67,8 @@ export const GENERATION = {
   totalTimeoutMs: 20 * SECOND_MS,
 } as const;
 
+export const QUERY_EMBEDDING_TIMEOUT_MS = 10 * SECOND_MS;
+
 export const ANSWER_OUTCOMES = [
   'answered',
   'cached',

@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ASSISTANT_DEFAULTS, GENERATION } from '../../../src/config/assistant.js';
+import {
+  ASSISTANT_DEFAULTS,
+  GENERATION,
+  QUERY_EMBEDDING_TIMEOUT_MS,
+} from '../../../src/config/assistant.js';
 import { createLogger } from '../../../src/config/logger.js';
 import type { Database } from '../../../src/database/client.js';
 import { bumpKbVersion } from '../../../src/database/kb-version.js';
@@ -714,6 +718,40 @@ describe('answer engine', { timeout: PGLITE_TIMEOUT_MS }, () => {
 
     expect(result.outcome).toBe('ai_unavailable');
     expect(spies.stream).not.toHaveBeenCalled();
+  });
+
+  it('RF-AI-03 a query embedding that hangs past its deadline gives ai_unavailable', async () => {
+    const fake = createFakeTimers();
+    const base = new FakeLlmProvider();
+    const { ask, spies, usedMessages } = await openHarness({
+      timers: fake.timers,
+      base: {
+        embed: () => new Promise<number[][]>(() => undefined),
+        complete: (messages, options) => base.complete(messages, options),
+        stream: (messages, options) => base.stream(messages, options),
+      },
+    });
+
+    const pending = ask();
+    await waitUntil(() => spies.embed.mock.calls.length === 1);
+    expect(fake.fire()).toBe(QUERY_EMBEDDING_TIMEOUT_MS);
+    const result = await pending;
+
+    expect(result).toMatchObject({ outcome: 'ai_unavailable', answer: FALLBACK_EN });
+    expect(spies.stream).not.toHaveBeenCalled();
+    expect(fake.active()).toEqual([]);
+    expect(await usedMessages()).toBe(0);
+  });
+
+  it('RF-AI-03 a query embedding that answers in time cancels its deadline', async () => {
+    const fake = createFakeTimers();
+    const { ask } = await openHarness({ timers: fake.timers });
+
+    const result = await ask();
+
+    expect(result.outcome).toBe('answered');
+    expect(fake.scheduledDelays()).toContain(QUERY_EMBEDDING_TIMEOUT_MS);
+    expect(fake.active()).toEqual([]);
   });
 
   it('RF-AI-06 an unexpected error is rethrown after the quota reservation is refunded', async () => {

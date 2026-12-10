@@ -1,5 +1,9 @@
 import type { Logger } from 'pino';
-import { GENERATION, type ANSWER_OUTCOMES } from '../../config/assistant.js';
+import {
+  GENERATION,
+  QUERY_EMBEDDING_TIMEOUT_MS,
+  type ANSWER_OUTCOMES,
+} from '../../config/assistant.js';
 import type { Database } from '../../database/client.js';
 import { getKbVersion } from '../../database/kb-version.js';
 import { systemTimers, type Timers } from '../../jobs/worker.js';
@@ -103,12 +107,35 @@ export const createAnswerEngine = (deps: AnswerEngineDeps) => {
     return { value, ms: Math.round(monotonic() - startedAt) };
   };
 
+  const embedQuery = async (question: string): Promise<number[] | undefined> => {
+    const deadline = new AbortController();
+    const cancelDeadline = timers.set(() => {
+      deadline.abort();
+    }, QUERY_EMBEDDING_TIMEOUT_MS);
+    const expired = new Promise<undefined>((resolve) => {
+      deadline.signal.addEventListener(
+        'abort',
+        () => {
+          resolve(undefined);
+        },
+        { once: true },
+      );
+    });
+    const embedded = llm.embed([question], { purpose: 'query' }).then(([embedding]) => embedding);
+    void embedded.catch(() => undefined);
+    try {
+      return await Promise.race([embedded, expired]);
+    } finally {
+      cancelDeadline();
+    }
+  };
+
   const retrieve = async (
     organizationId: string,
     question: string,
   ): Promise<ChunkMatch[] | undefined> => {
     try {
-      const [embedding] = await llm.embed([question], { purpose: 'query' });
+      const embedding = await embedQuery(question);
       if (embedding === undefined) return undefined;
       return await searchChunks(db, organizationId, embedding);
     } catch (error) {
