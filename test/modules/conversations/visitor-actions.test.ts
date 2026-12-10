@@ -509,3 +509,74 @@ describe('POST /api/widget/contact', () => {
     expect(capture.raw()).not.toContain('broken-email');
   });
 });
+
+describe('POST /api/widget/close', () => {
+  it('RF-WID-07 close ends the conversation and the next message opens a new one', async () => {
+    const chat = await setupVisitorChat({
+      assistant: HANDOFF_ON,
+      knowledge: [DELIVERY_KNOWLEDGE],
+    });
+    const first = await chat.reply(DELIVERY_ANSWER_TEXT);
+
+    const response = await chat.act('close');
+    const afterClose = await chat.readConversation();
+    const second = await chat.reply(DELIVERY_ANSWER_TEXT);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: 'closed' });
+    expect(afterClose.body).toEqual({ conversation: null });
+    expect(second.body.message.conversationId).not.toBe(first.body.message.conversationId);
+    expect(second.body.status).toBe('ai');
+    const found = await chat.storedConversations();
+    expect(found.find(({ id }) => id === first.body.message.conversationId)).toMatchObject({
+      status: 'closed',
+      closedBy: 'visitor',
+      closedAt: CHAT_NOW,
+    });
+    const closing = (await chat.storedMessages(first.body.message.conversationId)).at(-1);
+    expect(closing).toMatchObject({ authorType: 'system', content: 'closed_by_visitor' });
+    expect(chat.events('message:new')[1]).toMatchObject({
+      authorType: 'system',
+      content: 'closed_by_visitor',
+    });
+    expect(chat.events('conversation:status')).toEqual([{ status: 'closed' }]);
+  });
+
+  it('RF-WID-07 a visitor waiting for a person can close the conversation', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await chat.seedConversation({ status: 'waiting', handoffAt: CHAT_NOW });
+
+    const response = await chat.act('close');
+
+    expect(response.status).toBe(200);
+    expect(await chat.storedConversations()).toMatchObject([
+      { status: 'closed', closedBy: 'visitor' },
+    ]);
+  });
+
+  it('RN-16 close with nothing open answers CONVERSATION_CLOSED', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await chat.seedConversation();
+
+    const first = await chat.act('close');
+    const second = await chat.act('close');
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(409);
+    expect(second.body).toMatchObject({ code: 'CONVERSATION_CLOSED' });
+    expect(await chat.storedMessages()).toHaveLength(1);
+    expect(chat.events('conversation:status')).toEqual([{ status: 'closed' }]);
+  });
+
+  it('RN-18 visitor B cannot close visitor A conversation', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await chat.seedConversation();
+    const other = await addVisitorSession(chat.db, chat.organizationId, CHAT_NOW, { locale: 'en' });
+
+    const response = await chat.actAs(other.token, 'close');
+
+    expect(response.status).toBe(409);
+    expect(await chat.storedConversations()).toMatchObject([{ status: 'ai', closedAt: null }]);
+    expect(chat.events('conversation:status')).toEqual([]);
+  });
+});

@@ -12,7 +12,7 @@ import type { VisitorMessagesService } from './visitor-messages.service.js';
 
 export interface WidgetMessagesControllerDeps {
   service: Pick<VisitorMessagesService, 'submit'>;
-  actions: Pick<VisitorActionsService, 'getConversation' | 'rate' | 'requestHandoff' | 'saveContact'>;
+  actions: Pick<VisitorActionsService, 'getConversation' | 'rate' | 'requestHandoff' | 'saveContact' | 'close'>;
 }
 
 export const createWidgetMessagesController = ({
@@ -51,5 +51,9 @@ export const createWidgetMessagesController = ({
     res.json(await actions.saveContact(getVisitor(req), body));
   };
 
-  return { send, conversation, feedback, handoff, contact };
+  const close: RequestHandler = async (req, res) => {
+    res.json(await actions.close(getVisitor(req)));
+  };
+
+  return { send, conversation, feedback, handoff, contact, close };
 };

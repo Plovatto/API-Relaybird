@@ -22,6 +22,7 @@ import {
 } from './messages.repository.js';
 import { presentVisitorMessage } from './visitor-message.js';
 import type {
+  WidgetCloseResponse,
   WidgetContactBody,
   WidgetContactResponse,
   WidgetConversationResponse,
@@ -157,7 +158,32 @@ export const createVisitorActionsService = ({
     return { saved: true };
   };
 
-  return { getConversation, rate, requestHandoff, saveContact };
+  const close = async ({ organizationId, visitorId }: VisitorContext): Promise<WidgetCloseResponse> => {
+    const open = await conversations.findOpen(db, organizationId, visitorId);
+    if (!open) throw conversationClosed();
+    const announcement = await db.transaction(async (tx) => {
+      const status = await lockConversationStatus(tx, organizationId, open.id);
+      if (status === undefined || status === 'closed') throw conversationClosed();
+      await conversations.transition(tx, {
+        organizationId,
+        conversationId: open.id,
+        from: status,
+        to: 'closed',
+        closedBy: 'visitor',
+        handoffEnabled: false,
+      });
+      return conversations.recordSystemMessage(tx, organizationId, open.id, 'closed_by_visitor');
+    });
+    realtime.publishToVisitor(
+      visitorId,
+      VISITOR_EVENTS.messageNew,
+      presentVisitorMessage(announcement),
+    );
+    publishStatus(visitorId, 'closed');
+    return { status: 'closed' };
+  };
+
+  return { getConversation, rate, requestHandoff, saveContact, close };
 };
 
 export type VisitorActionsService = ReturnType<typeof createVisitorActionsService>;

@@ -5,6 +5,7 @@ import {
   SendWidgetMessageBodySchema,
   SendWidgetMessageResponseSchema,
   WidgetConversationResponseSchema,
+  WidgetCloseResponseSchema,
   WidgetContactBodySchema,
   WidgetContactResponseSchema,
   WidgetFeedbackBodySchema,
@@ -52,6 +53,8 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
 
   const contactBody = registry.register('WidgetContactBody', WidgetContactBodySchema);
   const contactResponse = registry.register('WidgetContactResponse', WidgetContactResponseSchema);
+
+  const closeResponse = registry.register('WidgetCloseResponse', WidgetCloseResponseSchema);
 
   registry.registerPath({
     method: 'get',
@@ -167,6 +170,25 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
       400: errorResponse(
         'CONSENT_REQUIRED: consent is not true. INVALID_TRANSITION: the conversation is not waiting. VALIDATION_FAILED: name empty or over 80 characters, or an email that is not valid or is over 254 characters.',
       ),
+      ...writeErrors,
+      409: errorResponse('CONVERSATION_CLOSED: the visitor has no open conversation.'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/widget/close',
+    summary: 'End the conversation',
+    description:
+      'Closes the open conversation of the visitor (closed by the visitor), stores the closed_by_visitor system message and sends message:new and conversation:status to the visitor. The next message of the visitor opens a new conversation.',
+    tags: ['widget'],
+    security: [{ VisitorToken: [] }],
+    request: { headers: KeyHeaderSchema },
+    responses: {
+      200: {
+        description: 'The conversation is closed.',
+        content: { 'application/json': { schema: closeResponse } },
+      },
       ...writeErrors,
       409: errorResponse('CONVERSATION_CLOSED: the visitor has no open conversation.'),
     },
