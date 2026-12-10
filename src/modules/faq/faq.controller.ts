@@ -1,7 +1,5 @@
-import type { Request, RequestHandler } from 'express';
-import { AppError } from '../../lib/app-error.js';
-import { messages } from '../../lib/messages.js';
-import { z } from '../../lib/zod.js';
+import type { RequestHandler } from 'express';
+import { idParamOf, memberActorOf, organizationOf } from '../../middleware/org-request.js';
 import {
   CreateFaqEntryBodySchema,
   FaqListQuerySchema,
@@ -13,37 +11,19 @@ export interface FaqControllerDeps {
   service: FaqService;
 }
 
-const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
-
-const organizationOf = (req: Request) => {
-  if (!req.membership) throw notFound();
-  return req.membership.organization;
-};
-
-const actorOf = (req: Request) => {
-  if (!req.membership || !req.auth) throw notFound();
-  return { userId: req.auth.userId, organization: req.membership.organization, ip: req.ip };
-};
-
-const entryIdOf = (req: Request): string => {
-  const parsed = z.uuid().safeParse(req.params['id']);
-  if (!parsed.success) throw notFound();
-  return parsed.data;
-};
-
 export const createFaqController = ({ service }: FaqControllerDeps) => {
   const list: RequestHandler = async (req, res) => {
     res.json(await service.list(organizationOf(req).id, FaqListQuerySchema.parse(req.query)));
   };
 
   const create: RequestHandler = async (req, res) => {
-    const actor = actorOf(req);
+    const actor = memberActorOf(req);
     res.status(201).json(await service.create(actor, CreateFaqEntryBodySchema.parse(req.body)));
   };
 
   const update: RequestHandler = async (req, res) => {
     const organizationId = organizationOf(req).id;
-    const entryId = entryIdOf(req);
+    const entryId = idParamOf(req);
     res.json(
       await service.update(organizationId, entryId, UpdateFaqEntryBodySchema.parse(req.body)),
     );
@@ -51,7 +31,7 @@ export const createFaqController = ({ service }: FaqControllerDeps) => {
 
   const remove: RequestHandler = async (req, res) => {
     const organizationId = organizationOf(req).id;
-    await service.remove(organizationId, entryIdOf(req));
+    await service.remove(organizationId, idParamOf(req));
     res.status(204).end();
   };
 
