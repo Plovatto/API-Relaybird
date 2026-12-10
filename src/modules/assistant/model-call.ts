@@ -1,5 +1,5 @@
 import { GENERATION } from '../../config/assistant.js';
-import type { Timers } from '../../jobs/worker.js';
+import type { Timers } from '../../lib/timers.js';
 import { LlmCallBudgetError, LlmProviderError, LlmRateLimitError } from '../../llm/errors.js';
 import type { LlmMessage } from '../../llm/types.js';
 import { estimateTokens } from '../retrieval/chunking.js';

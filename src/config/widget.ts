@@ -33,6 +33,13 @@ export const WIDGET_PUBLIC_KEY = {
   randomLength: 24,
 } as const;
 
+const PUBLIC_KEY_PATTERN = new RegExp(
+  `^${WIDGET_PUBLIC_KEY.prefix}[A-Za-z0-9]{${String(WIDGET_PUBLIC_KEY.randomLength)}}$`,
+);
+
+export const isPublicKey = (value: unknown): value is string =>
+  typeof value === 'string' && PUBLIC_KEY_PATTERN.test(value);
+
 export const WIDGET_LIMITS = {
   maxAllowedDomains: 10,
   launcherLabelMaxLength: 30,

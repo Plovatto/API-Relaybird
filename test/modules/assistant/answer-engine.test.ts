@@ -20,7 +20,7 @@ import {
   usageCounters,
   type NewAssistantSettings,
 } from '../../../src/database/schema/index.js';
-import type { Timers } from '../../../src/jobs/worker.js';
+import type { Timers } from '../../../src/lib/timers.js';
 import { ChatChain } from '../../../src/llm/chat-chain.js';
 import { LlmProviderError, LlmRateLimitError } from '../../../src/llm/errors.js';
 import { FakeLlmProvider } from '../../../src/llm/fake-provider.js';

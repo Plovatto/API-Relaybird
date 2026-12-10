@@ -1,13 +1,6 @@
-import { VISITOR_LIMITS, WIDGET_POSITIONS, WIDGET_PUBLIC_KEY } from '../../config/widget.js';
+import { VISITOR_LIMITS, WIDGET_POSITIONS } from '../../config/widget.js';
 import { LOCALES } from '../../database/schema/index.js';
 import { z } from '../../lib/zod.js';
-
-const PUBLIC_KEY_PATTERN = new RegExp(
-  `^${WIDGET_PUBLIC_KEY.prefix}[A-Za-z0-9]{${String(WIDGET_PUBLIC_KEY.randomLength)}}$`,
-);
-
-export const isPublicKey = (value: unknown): value is string =>
-  typeof value === 'string' && PUBLIC_KEY_PATTERN.test(value);
 
 const LocalizedTextSchema = z.object({ pt: z.string(), en: z.string() });
 

@@ -4,23 +4,11 @@ import type { Logger } from 'pino';
 import { JOB_QUEUE, type JobQueueConfig } from '../config/limits.js';
 import type { Database } from '../database/client.js';
 import { jobs, type Job } from '../database/schema/index.js';
+import { systemTimers, type Timers } from '../lib/timers.js';
 import { computeBackoffMs, type RandomSource } from './backoff.js';
 import { RetryLaterError, UnknownJobTypeError } from './errors.js';
 import type { HandlerRegistry } from './registry.js';
 import { onJobEnqueued } from './signal.js';
-
-export interface Timers {
-  set: (callback: () => void, delayMs: number) => () => void;
-}
-
-export const systemTimers: Timers = {
-  set: (callback, delayMs) => {
-    const handle = setTimeout(callback, delayMs);
-    return () => {
-      clearTimeout(handle);
-    };
-  },
-};
 
 export interface WorkerOptions {
   db: Database;

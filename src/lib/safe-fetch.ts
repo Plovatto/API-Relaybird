@@ -1,7 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
 import type { LookupFunction } from 'node:net';
-import { systemTimers, type Timers } from '../jobs/worker.js';
 import {
   hostnameOf,
   resolvePublicAddresses,
@@ -10,6 +9,7 @@ import {
   type HostResolver,
   type ResolvedAddress,
 } from './ssrf-guard.js';
+import { systemTimers, type Timers } from './timers.js';
 import { ResponseTooLargeError, UrlBlockedError, UrlUnreachableError } from './url-errors.js';
 
 export const SAFE_FETCH_TIMEOUT_MS = 10_000;

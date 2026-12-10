@@ -1,4 +1,4 @@
-import type { Timers } from '../../src/jobs/worker.js';
+import type { Timers } from '../../src/lib/timers.js';
 
 interface Entry {
   delayMs: number;

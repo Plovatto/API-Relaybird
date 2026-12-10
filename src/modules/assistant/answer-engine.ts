@@ -6,9 +6,9 @@ import {
 } from '../../config/assistant.js';
 import type { Database } from '../../database/client.js';
 import { getKbVersion } from '../../database/kb-version.js';
-import { systemTimers, type Timers } from '../../jobs/worker.js';
 import type { Locale } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
+import { systemTimers, type Timers } from '../../lib/timers.js';
 import { hasLlmCapacity, reserveLlmCall } from '../../llm/platform-guard.js';
 import type { LlmMessage, LlmProvider } from '../../llm/types.js';
 import { searchChunks, type ChunkMatch } from '../retrieval/search.js';

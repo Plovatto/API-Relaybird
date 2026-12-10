@@ -1,5 +1,5 @@
 import { CHAT } from '../config/llm.js';
-import { systemTimers, type Timers } from '../jobs/worker.js';
+import { systemTimers, type Timers } from '../lib/timers.js';
 import { collectText, reserveModelAttempt, resolveChatOptions } from './chat-stream.js';
 import { LlmProviderError, LlmRateLimitError } from './errors.js';
 import type { ChatOptions, LlmMessage, LlmProvider } from './types.js';
