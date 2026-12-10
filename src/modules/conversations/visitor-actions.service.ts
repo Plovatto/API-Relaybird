@@ -1,13 +1,17 @@
 import { VISITOR_CONVERSATION_MESSAGES } from '../../config/widget.js';
 import type { Database } from '../../database/client.js';
-import type { Conversation } from '../../database/schema/index.js';
+import type { Conversation, ConversationStatus } from '../../database/schema/index.js';
 import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
 import type { RealtimeHub } from '../../sockets/realtime-hub.js';
+import { VISITOR_EVENTS } from '../../sockets/visitor-contracts.js';
 import { getAssistantSettings } from '../assistant/assistant.service.js';
 import type { VisitorContext } from '../widget/visitor-auth.js';
+import { widgetPublicMessages } from '../widget/widget-public.messages.js';
 import { isFallback, isRateable } from './answer-outcomes.js';
 import { listCitationsForMessages } from './citations.repository.js';
+import { invalidTransition } from './conversation.state.js';
+import { lockConversationStatus } from './conversations.repository.js';
 import type { ConversationsService } from './conversations.service.js';
 import {
   listVisitorConversationMessages,
@@ -19,6 +23,8 @@ import type {
   WidgetConversationResponse,
   WidgetFeedbackBody,
   WidgetFeedbackResponse,
+  WidgetHandoffBody,
+  WidgetHandoffResponse,
 } from './widget-messages.model.js';
 
 export interface VisitorActionsDeps {
@@ -26,6 +32,9 @@ export interface VisitorActionsDeps {
   conversations: ConversationsService;
   realtime: Pick<RealtimeHub, 'publishToVisitor' | 'countOrganizationSockets'>;
 }
+
+const conversationClosed = (): AppError =>
+  new AppError(409, 'CONVERSATION_CLOSED', widgetPublicMessages.CONVERSATION_CLOSED);
 
 const lastFallbackAnswerId = (rows: readonly VisitorConversationMessage[]): string | undefined => {
   const answers = rows.filter(({ message }) => message.authorType === 'ai');
@@ -35,7 +44,15 @@ const lastFallbackAnswerId = (rows: readonly VisitorConversationMessage[]): stri
   return isFallback(last.outcome) && isFallback(previous?.outcome ?? null) ? last.id : undefined;
 };
 
-export const createVisitorActionsService = ({ db, conversations }: VisitorActionsDeps) => {
+export const createVisitorActionsService = ({
+  db,
+  conversations,
+  realtime,
+}: VisitorActionsDeps) => {
+  const publishStatus = (visitorId: string, status: ConversationStatus): void => {
+    realtime.publishToVisitor(visitorId, VISITOR_EVENTS.conversationStatus, { status });
+  };
+
   const offeredHandoffId = async (
     conversation: Conversation,
     rows: readonly VisitorConversationMessage[],
@@ -89,7 +106,37 @@ export const createVisitorActionsService = ({ db, conversations }: VisitorAction
     return { messageId, value: row.feedback };
   };
 
-  return { getConversation, rate };
+  const requestHandoff = async (
+    { organizationId, visitorId }: VisitorContext,
+    { reason }: WidgetHandoffBody,
+  ): Promise<WidgetHandoffResponse> => {
+    const open = await conversations.findOpen(db, organizationId, visitorId);
+    if (!open) throw conversationClosed();
+    const { handoffEnabled } = await getAssistantSettings(db, organizationId);
+    const announcement = await db.transaction(async (tx) => {
+      const status = await lockConversationStatus(tx, organizationId, open.id);
+      if (status === undefined || status === 'closed') throw conversationClosed();
+      if (status !== 'ai') throw invalidTransition();
+      await conversations.transition(tx, {
+        organizationId,
+        conversationId: open.id,
+        from: 'ai',
+        to: 'waiting',
+        reason,
+        handoffEnabled,
+      });
+      return conversations.recordSystemMessage(tx, organizationId, open.id, 'handoff_requested');
+    });
+    realtime.publishToVisitor(
+      visitorId,
+      VISITOR_EVENTS.messageNew,
+      presentVisitorMessage(announcement),
+    );
+    publishStatus(visitorId, 'waiting');
+    return { status: 'waiting', agentsOnline: realtime.countOrganizationSockets(organizationId) > 0 };
+  };
+
+  return { getConversation, rate, requestHandoff };
 };
 
 export type VisitorActionsService = ReturnType<typeof createVisitorActionsService>;

@@ -9,6 +9,7 @@ import {
   type NewMessage,
 } from '../../../src/database/schema/index.js';
 import type { WidgetConversationResponse } from '../../../src/modules/conversations/widget-messages.model.js';
+import { widgetPublicMessages } from '../../../src/modules/widget/widget-public.messages.js';
 import { buildMembership, buildUser } from '../../helpers/identity-rows.js';
 import {
   CHAT_NOW,
@@ -285,5 +286,112 @@ describe('POST /api/widget/feedback', () => {
     expect([badId, badValue, missingValue].map(({ status }) => status)).toEqual([400, 400, 400]);
     expect(badId.body).toMatchObject({ code: 'VALIDATION_FAILED' });
     expect(anonymous.status).toBe(401);
+  });
+});
+
+describe('POST /api/widget/handoff', () => {
+  it('RF-AI-09 handoff moves the conversation to waiting and reports agentsOnline', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+    const open = await chat.seedConversation();
+
+    const response = await chat.act('handoff');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: 'waiting', agentsOnline: false });
+    expect(await chat.storedConversations()).toMatchObject([
+      { id: open.id, status: 'waiting', handoffReason: 'visitor_request', handoffAt: CHAT_NOW },
+    ]);
+    expect(await chat.storedMessages()).toMatchObject([
+      { authorType: 'system', content: 'handoff_requested', conversationId: open.id },
+    ]);
+    expect(chat.events('message:new')).toMatchObject([
+      { authorType: 'system', content: 'handoff_requested' },
+    ]);
+    expect(chat.events('conversation:status')).toEqual([{ status: 'waiting' }]);
+  });
+
+  it('RF-AI-09 accepts the two_fallbacks reason and rejects an unknown one', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await chat.seedConversation();
+
+    const rejected = await chat.act('handoff', { reason: 'quota' });
+    const accepted = await chat.act('handoff', { reason: 'two_fallbacks' });
+
+    expect(rejected.status).toBe(400);
+    expect(rejected.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(accepted.status).toBe(200);
+    expect(await chat.storedConversations()).toMatchObject([
+      { status: 'waiting', handoffReason: 'two_fallbacks' },
+    ]);
+  });
+
+  it('RF-WID-06 agentsOnline is false with no staff socket and true with one', async () => {
+    const offline = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await offline.seedConversation();
+    const online = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await online.seedConversation();
+    online.spy.setStaffSockets(1);
+
+    const withoutStaff = await offline.act('handoff');
+    const withStaff = await online.act('handoff', {});
+
+    expect(withoutStaff.body).toMatchObject({ agentsOnline: false });
+    expect(withStaff.body).toMatchObject({ agentsOnline: true });
+  });
+
+  it('RF-AI-09 handoff with handoff disabled answers INVALID_TRANSITION and changes nothing', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_OFF });
+    await chat.seedConversation();
+
+    const response = await chat.act('handoff');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code: 'INVALID_TRANSITION' });
+    expect(await chat.storedConversations()).toMatchObject([{ status: 'ai', handoffAt: null }]);
+    expect(await chat.storedMessages()).toEqual([]);
+    expect(chat.events('conversation:status')).toEqual([]);
+  });
+
+  it('RF-AI-09 a conversation that is not with the assistant answers INVALID_TRANSITION', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await chat.seedConversation({ status: 'waiting', handoffAt: CHAT_NOW });
+
+    const response = await chat.act('handoff');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code: 'INVALID_TRANSITION' });
+    expect(await chat.storedMessages()).toEqual([]);
+  });
+
+  it('RN-16 handoff with no open conversation answers CONVERSATION_CLOSED', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await chat.seedConversation({ status: 'closed', closedAt: CHAT_NOW, closedBy: 'visitor' });
+
+    const response = await chat.act('handoff');
+
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({ code: 'CONVERSATION_CLOSED' });
+  });
+
+  it('CONVERSATION_CLOSED has a pt and an en message', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+
+    const pt = await chat.act('handoff').set('Accept-Language', 'pt-BR');
+    const en = await chat.act('handoff').set('Accept-Language', 'en-US');
+
+    expect(pt.body).toMatchObject({ message: widgetPublicMessages.CONVERSATION_CLOSED.pt });
+    expect(en.body).toMatchObject({ message: widgetPublicMessages.CONVERSATION_CLOSED.en });
+  });
+
+  it('RN-18 visitor B cannot hand off visitor A conversation', async () => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await chat.seedConversation();
+    const other = await addVisitorSession(chat.db, chat.organizationId, CHAT_NOW, { locale: 'en' });
+
+    const response = await chat.actAs(other.token, 'handoff');
+
+    expect(response.status).toBe(409);
+    expect(await chat.storedConversations()).toMatchObject([{ status: 'ai' }]);
+    expect(chat.events('conversation:status')).toEqual([]);
   });
 });

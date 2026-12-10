@@ -32,5 +32,6 @@ export const createWidgetMessagesRouter = ({
   router.get('/api/widget/conversation', requireVisitor, controller.conversation);
   router.post('/api/widget/messages', requireVisitor, limitPerVisitor, controller.send);
   router.post('/api/widget/feedback', requireVisitor, controller.feedback);
+  router.post('/api/widget/handoff', requireVisitor, controller.handoff);
   return router;
 };

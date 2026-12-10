@@ -60,4 +60,21 @@ describe('widget messages OpenAPI', () => {
       expect.arrayContaining(['WidgetFeedbackBody', 'WidgetFeedbackResponse']) as string[],
     );
   });
+
+  it('documents POST /api/widget/handoff with its optional body and error codes', async () => {
+    const response = await request(buildTestApp()).get('/docs/openapi.json');
+    const document = response.body as OpenApiDocument;
+    const path = document.paths['/api/widget/handoff'];
+
+    expect(Object.keys(path ?? {})).toEqual(['post']);
+    expect(path?.['post']).toMatchObject({
+      security: [{ VisitorToken: [] }],
+      parameters: [{ name: 'X-Relaybird-Key', in: 'header', required: true }],
+      requestBody: { required: false },
+      responses: { '200': {}, '400': {}, '401': {}, '403': {}, '404': {}, '409': {} },
+    });
+    expect(Object.keys(document.components.schemas)).toEqual(
+      expect.arrayContaining(['WidgetHandoffBody', 'WidgetHandoffResponse']) as string[],
+    );
+  });
 });

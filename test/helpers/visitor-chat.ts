@@ -106,8 +106,10 @@ export const setupVisitorChat = async (options: VisitorChatOptions = {}) => {
   const readConversationAs = (token: string) =>
     authorized(token, request(app).get('/api/widget/conversation'));
 
-  const actAs = (token: string, action: string, body: object = {}) =>
-    authorized(token, request(app).post(`/api/widget/${action}`).send(body));
+  const actAs = (token: string, action: string, body?: object) => {
+    const call = request(app).post(`/api/widget/${action}`);
+    return authorized(token, body === undefined ? call : call.send(body));
+  };
 
   const reply = async (content: string, sendOptions: SendOptions = {}) => {
     const response = await send(content, sendOptions);
@@ -167,7 +169,7 @@ export const setupVisitorChat = async (options: VisitorChatOptions = {}) => {
     sendAs,
     readConversation: () => readConversationAs(seed.token),
     readConversationAs,
-    act: (action: string, body: object = {}) => actAs(seed.token, action, body),
+    act: (action: string, body?: object) => actAs(seed.token, action, body),
     actAs,
     reply,
     events,

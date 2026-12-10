@@ -9,4 +9,8 @@ export const widgetPublicMessages = {
     pt: 'A sessão do visitante não é válida. Inicie uma nova conversa.',
     en: 'The visitor session is not valid. Start a new conversation.',
   },
+  CONVERSATION_CLOSED: {
+    pt: 'Esta conversa já foi encerrada.',
+    en: 'This conversation is already closed.',
+  },
 } as const satisfies Record<string, LocalizedMessage>;

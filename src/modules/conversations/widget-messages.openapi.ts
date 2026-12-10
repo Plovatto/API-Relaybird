@@ -7,6 +7,8 @@ import {
   WidgetConversationResponseSchema,
   WidgetFeedbackBodySchema,
   WidgetFeedbackResponseSchema,
+  WidgetHandoffBodySchema,
+  WidgetHandoffResponseSchema,
 } from './widget-messages.model.js';
 
 const KeyHeaderSchema = z.object({
@@ -42,6 +44,9 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
     'WidgetFeedbackResponse',
     WidgetFeedbackResponseSchema,
   );
+
+  const handoffBody = registry.register('WidgetHandoffBody', WidgetHandoffBodySchema);
+  const handoffResponse = registry.register('WidgetHandoffResponse', WidgetHandoffResponseSchema);
 
   registry.registerPath({
     method: 'get',
@@ -109,6 +114,31 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
       404: errorResponse(
         'NOT_FOUND: the message is not an answered or cached AI answer of a conversation of this visitor. WIDGET_DISABLED: the public key was rotated or the organization deleted.',
       ),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/widget/handoff',
+    summary: 'Ask for a person',
+    description:
+      'Moves the open conversation from the assistant to waiting, stores the handoff_requested system message and sends message:new and conversation:status to the visitor. agentsOnline is true when at least one staff socket of the organization is connected. The body is optional; reason is visitor_request unless the widget accepted the offer made after two fallbacks (two_fallbacks).',
+    tags: ['widget'],
+    security: [{ VisitorToken: [] }],
+    request: {
+      headers: KeyHeaderSchema,
+      body: { required: false, content: { 'application/json': { schema: handoffBody } } },
+    },
+    responses: {
+      200: {
+        description: 'The conversation is waiting for a person.',
+        content: { 'application/json': { schema: handoffResponse } },
+      },
+      400: errorResponse(
+        'INVALID_TRANSITION: the assistant does not own the conversation (already waiting or assigned) or the handoff is disabled in the assistant settings. VALIDATION_FAILED: unknown reason.',
+      ),
+      ...writeErrors,
+      409: errorResponse('CONVERSATION_CLOSED: the visitor has no open conversation.'),
     },
   });
 };
