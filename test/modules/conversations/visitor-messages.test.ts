@@ -5,8 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { ASSISTANT_DEFAULTS } from '../../../src/config/assistant.js';
 import { createLogger } from '../../../src/config/logger.js';
 import { VISITOR_LIMITS } from '../../../src/config/widget.js';
-import { conversations, messages, usageCounters } from '../../../src/database/schema/index.js';
+import {
+  conversations,
+  documents,
+  messages,
+  usageCounters,
+} from '../../../src/database/schema/index.js';
 import { LlmProviderError } from '../../../src/llm/errors.js';
+import { FakeLlmProvider } from '../../../src/llm/fake-provider.js';
 import type { LlmProvider } from '../../../src/llm/types.js';
 import { getUsage } from '../../../src/modules/assistant/quota.js';
 import { webOrigin } from '../../fixtures/app.js';
@@ -130,6 +136,37 @@ describe('POST /api/widget/messages', () => {
     ]);
     expect(await chat.storedUnanswered()).toEqual([]);
     expect((await getUsage(chat.db, chat.organizationId, CHAT_NOW)).used).toBe(1);
+  });
+
+  it('RF-WID-05 a document deleted while the answer streams keeps the citation snapshot without its ids', async () => {
+    const base = new FakeLlmProvider();
+    let deleteKnowledge = (): Promise<unknown> => Promise.resolve();
+    const chat = await setupVisitorChat({
+      knowledge: [DELIVERY_KNOWLEDGE],
+      llm: {
+        embed: (texts) => base.embed(texts),
+        complete: (messages, options) => base.complete(messages, options),
+        async *stream(messages, options) {
+          await deleteKnowledge();
+          yield* base.stream(messages, options);
+        },
+      },
+    });
+    deleteKnowledge = () =>
+      chat.db.delete(documents).where(eq(documents.organizationId, chat.organizationId));
+
+    const { response, body } = await chat.reply(QUESTION);
+
+    expect(response.status).toBe(200);
+    expect(body.answer).toMatchObject({
+      canRate: true,
+      citations: [{ ordinal: 1, documentTitle: 'Delivery policy', snippet: DELIVERY_ANSWER_TEXT }],
+    });
+    expect(await chat.storedCitations()).toMatchObject([
+      { documentId: null, chunkId: null, documentTitle: 'Delivery policy', ordinal: 1 },
+    ]);
+    const aiRow = (await chat.storedMessages()).find((row) => row.authorType === 'ai');
+    expect(aiRow).toMatchObject({ status: 'final', outcome: 'answered' });
   });
 
   it('RN-17 the visitor payloads expose no chunk ids, scores, outcome or staff data', async () => {
