@@ -2,6 +2,17 @@ export interface ConnectionLimiter {
   acquire(key: string): (() => void) | null;
 }
 
+export interface SlotSocket {
+  readonly conn: {
+    readonly readyState: string;
+    once(event: 'close', listener: () => void): unknown;
+    off(event: 'close', listener: () => void): unknown;
+  };
+  once(event: 'disconnect', listener: () => void): unknown;
+}
+
+export type SlotOutcome = 'held' | 'full' | 'closed';
+
 export const createConnectionLimiter = (maxPerKey: number): ConnectionLimiter => {
   const open = new Map<string, number>();
   return {
@@ -19,4 +30,25 @@ export const createConnectionLimiter = (maxPerKey: number): ConnectionLimiter =>
       };
     },
   };
+};
+
+export const holdConnectionSlot = (
+  limiter: ConnectionLimiter,
+  key: string,
+  socket: SlotSocket,
+): SlotOutcome => {
+  const release = limiter.acquire(key);
+  if (!release) return 'full';
+  const { conn } = socket;
+  if (conn.readyState !== 'open') {
+    release();
+    return 'closed';
+  }
+  const free = () => {
+    conn.off('close', free);
+    release();
+  };
+  conn.once('close', free);
+  socket.once('disconnect', free);
+  return 'held';
 };

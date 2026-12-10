@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { VISITOR_LIMITS } from '../../src/config/widget.js';
 import { organizations, visitors, widgetSettings } from '../../src/database/schema/index.js';
 import { generateVisitorToken } from '../../src/lib/tokens.js';
+import { createVisitorResolver } from '../../src/modules/widget/index.js';
 import { DOCUMENT_STATUS_EVENT } from '../../src/sockets/contracts.js';
 import {
   rejectVisitorMessage,
@@ -33,9 +34,18 @@ let now = new Date();
 let server: SocketTestServer;
 let messageHandler: VisitorMessageHandler = rejectVisitorMessage;
 const typingInputs: VisitorTypingInput[] = [];
+let handshakeGate: { waiting: number; promise: Promise<void> } | undefined;
 
 beforeAll(async () => {
+  const resolveVisitor = createVisitorResolver(sharedDb());
   server = await startSocketServer(() => now, {
+    resolveVisitor: async (input) => {
+      if (handshakeGate) {
+        handshakeGate.waiting += 1;
+        await handshakeGate.promise;
+      }
+      return resolveVisitor(input);
+    },
     handleMessage: (input) => messageHandler(input),
     handleTyping: (input) => {
       typingInputs.push(input);
@@ -83,6 +93,24 @@ const messageBody = (overrides: Partial<VisitorMessage> = {}): VisitorMessage =>
 const typingEvent = { isTyping: true, by: 'ai' };
 
 const missedEvent = { isTyping: false, by: 'ai' };
+
+const holdHandshakes = () => {
+  let open: () => void = () => undefined;
+  const gate = {
+    waiting: 0,
+    promise: new Promise<void>((resolve) => {
+      open = resolve;
+    }),
+  };
+  handshakeGate = gate;
+  return {
+    gate,
+    release: () => {
+      handshakeGate = undefined;
+      open();
+    },
+  };
+};
 
 const connectedOnceFree = async (auth: Record<string, unknown>) => {
   let outcome = 'RATE_LIMITED';
@@ -194,6 +222,25 @@ describe('/visitor handshake', () => {
 
     first.close();
     await connectedOnceFree(credentials(visitor));
+  });
+
+  it('SEG-16 a handshake abandoned while it was checked does not keep a connection slot', async () => {
+    const visitor = await seedVisitor();
+    const { gate, release } = holdHandshakes();
+
+    try {
+      const abandoned = Array.from({ length: 3 }, () =>
+        server.connectVisitor(credentials(visitor)),
+      );
+      await waitUntil(() => gate.waiting === 3);
+      for (const client of abandoned) client.close();
+      await pause(100);
+    } finally {
+      release();
+    }
+    await pause(100);
+
+    for (let index = 0; index < 3; index += 1) await connected(credentials(visitor));
   });
 
   it('RF-WID-12 stores the page origin only when it matches the allowed domains', async () => {

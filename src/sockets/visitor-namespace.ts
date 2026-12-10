@@ -6,7 +6,7 @@ import { AppError } from '../lib/app-error.js';
 import type { Clock } from '../lib/clock.js';
 import type { ResolveVisitor, VisitorContext } from '../modules/widget/index.js';
 import { visitorRoom } from './contracts.js';
-import { createConnectionLimiter } from './connection-limiter.js';
+import { createConnectionLimiter, holdConnectionSlot } from './connection-limiter.js';
 import { createEventLimiter } from './event-limiter.js';
 import { asAck, handshakeError, type NoEvents, type ServerEvents } from './socket-types.js';
 import {
@@ -109,12 +109,7 @@ export const registerVisitorNamespace = (
     const room = visitorRoom(visitor.visitorId);
     const foreignRoom = [...socket.rooms].some((name) => name !== socket.id && name !== room);
     if (socket.recovered && foreignRoom) return 'VISITOR_SESSION_INVALID';
-    const release = connections.acquire(visitor.visitorId);
-    if (!release) return 'RATE_LIMITED';
-    socket.on('disconnect', () => {
-      if (!socket.connected) release();
-    });
-    socket.conn.once('close', release);
+    if (holdConnectionSlot(connections, visitor.visitorId, socket) !== 'held') return 'RATE_LIMITED';
     socket.data.visitor = visitor;
     if (auth.data.pageOrigin !== undefined && recordPageOrigin) {
       await recordPageOrigin(visitor, auth.data.pageOrigin).catch((error: unknown) => {

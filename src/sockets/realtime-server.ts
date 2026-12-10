@@ -26,6 +26,7 @@ import {
   type SocketAck,
   type SocketAckErrorCode,
 } from './contracts.js';
+import { createConnectionLimiter, holdConnectionSlot } from './connection-limiter.js';
 import { createEventLimiter } from './event-limiter.js';
 import { createNamespaceRealtimeHub, type RealtimeHub } from './realtime-hub.js';
 import { asAck, handshakeError, type NoEvents, type ServerEvents } from './socket-types.js';
@@ -95,7 +96,7 @@ export const createRealtimeServer = (
     logger,
     clock,
   });
-  const connectionsByUser = new Map<string, number>();
+  const connectionsByUser = createConnectionLimiter(SOCKET_MAX_CONNECTIONS_PER_USER);
 
   staff.use((socket, next) => {
     const { origin, cookie } = socket.handshake.headers;
@@ -114,17 +115,10 @@ export const createRealtimeServer = (
           next(handshakeError('UNAUTHENTICATED'));
           return;
         }
-        const open = connectionsByUser.get(auth.userId) ?? 0;
-        if (open >= SOCKET_MAX_CONNECTIONS_PER_USER) {
+        if (holdConnectionSlot(connectionsByUser, auth.userId, socket) !== 'held') {
           next(handshakeError('RATE_LIMITED'));
           return;
         }
-        connectionsByUser.set(auth.userId, open + 1);
-        socket.once('disconnect', () => {
-          const remaining = (connectionsByUser.get(auth.userId) ?? 1) - 1;
-          if (remaining > 0) connectionsByUser.set(auth.userId, remaining);
-          else connectionsByUser.delete(auth.userId);
-        });
         socket.data.auth = auth;
         next();
       },
