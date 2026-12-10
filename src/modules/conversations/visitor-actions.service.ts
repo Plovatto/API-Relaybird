@@ -3,10 +3,12 @@ import type { Database } from '../../database/client.js';
 import type { Conversation, ConversationStatus } from '../../database/schema/index.js';
 import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
+import type { Clock } from '../../lib/clock.js';
 import type { RealtimeHub } from '../../sockets/realtime-hub.js';
 import { VISITOR_EVENTS } from '../../sockets/visitor-contracts.js';
 import { getAssistantSettings } from '../assistant/assistant.service.js';
 import type { VisitorContext } from '../widget/visitor-auth.js';
+import { saveVisitorContact } from '../widget/visitor.repository.js';
 import { widgetPublicMessages } from '../widget/widget-public.messages.js';
 import { isFallback, isRateable } from './answer-outcomes.js';
 import { listCitationsForMessages } from './citations.repository.js';
@@ -20,6 +22,8 @@ import {
 } from './messages.repository.js';
 import { presentVisitorMessage } from './visitor-message.js';
 import type {
+  WidgetContactBody,
+  WidgetContactResponse,
   WidgetConversationResponse,
   WidgetFeedbackBody,
   WidgetFeedbackResponse,
@@ -29,12 +33,16 @@ import type {
 
 export interface VisitorActionsDeps {
   db: Database;
+  clock: Clock;
   conversations: ConversationsService;
   realtime: Pick<RealtimeHub, 'publishToVisitor' | 'countOrganizationSockets'>;
 }
 
 const conversationClosed = (): AppError =>
   new AppError(409, 'CONVERSATION_CLOSED', widgetPublicMessages.CONVERSATION_CLOSED);
+
+const consentRequired = (): AppError =>
+  new AppError(400, 'CONSENT_REQUIRED', widgetPublicMessages.CONSENT_REQUIRED);
 
 const lastFallbackAnswerId = (rows: readonly VisitorConversationMessage[]): string | undefined => {
   const answers = rows.filter(({ message }) => message.authorType === 'ai');
@@ -46,6 +54,7 @@ const lastFallbackAnswerId = (rows: readonly VisitorConversationMessage[]): stri
 
 export const createVisitorActionsService = ({
   db,
+  clock,
   conversations,
   realtime,
 }: VisitorActionsDeps) => {
@@ -136,7 +145,19 @@ export const createVisitorActionsService = ({
     return { status: 'waiting', agentsOnline: realtime.countOrganizationSockets(organizationId) > 0 };
   };
 
-  return { getConversation, rate, requestHandoff };
+  const saveContact = async (
+    { organizationId, visitorId }: VisitorContext,
+    { name, email, consent }: WidgetContactBody,
+  ): Promise<WidgetContactResponse> => {
+    if (!consent) throw consentRequired();
+    const open = await conversations.findOpen(db, organizationId, visitorId);
+    if (!open) throw conversationClosed();
+    if (open.status !== 'waiting') throw invalidTransition();
+    await saveVisitorContact(db, organizationId, visitorId, { name, email, consentAt: clock() });
+    return { saved: true };
+  };
+
+  return { getConversation, rate, requestHandoff, saveContact };
 };
 
 export type VisitorActionsService = ReturnType<typeof createVisitorActionsService>;

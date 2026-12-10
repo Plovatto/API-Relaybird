@@ -52,7 +52,7 @@ export const createVisitorMessagingModule = ({
     conversations,
     limits: createVisitorMessageLimits({ db, clock }),
   });
-  const actions = createVisitorActionsService({ db, conversations, realtime });
+  const actions = createVisitorActionsService({ db, clock, conversations, realtime });
   port.bind(service.handleSocketMessage);
   return {
     router: createWidgetMessagesRouter({

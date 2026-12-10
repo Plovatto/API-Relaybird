@@ -6,11 +6,14 @@ import {
   memberships,
   messages,
   users,
+  visitors,
   type NewMessage,
 } from '../../../src/database/schema/index.js';
 import type { WidgetConversationResponse } from '../../../src/modules/conversations/widget-messages.model.js';
+import { createLogger } from '../../../src/config/logger.js';
 import { widgetPublicMessages } from '../../../src/modules/widget/widget-public.messages.js';
 import { buildMembership, buildUser } from '../../helpers/identity-rows.js';
+import { captureLines } from '../../helpers/log-capture.js';
 import {
   CHAT_NOW,
   DELIVERY_ANSWER_TEXT,
@@ -393,5 +396,116 @@ describe('POST /api/widget/handoff', () => {
     expect(response.status).toBe(409);
     expect(await chat.storedConversations()).toMatchObject([{ status: 'ai' }]);
     expect(chat.events('conversation:status')).toEqual([]);
+  });
+});
+
+describe('POST /api/widget/contact', () => {
+  const CONTACT = { name: 'Maria Silva', email: 'Maria@Example.com', consent: true };
+
+  const storedVisitor = async (chat: Awaited<ReturnType<typeof setupVisitorChat>>) => {
+    const [row] = await chat.db.select().from(visitors).where(eq(visitors.id, chat.visitorId));
+    return row;
+  };
+
+  const waitingChat = async (options: Parameters<typeof setupVisitorChat>[0] = {}) => {
+    const chat = await setupVisitorChat({ assistant: HANDOFF_ON, ...options });
+    await chat.seedConversation({ status: 'waiting', handoffAt: CHAT_NOW });
+    return chat;
+  };
+
+  it('RN-27 contact without consent answers CONSENT_REQUIRED and stores nothing', async () => {
+    const chat = await waitingChat();
+
+    const refused = await chat.act('contact', { ...CONTACT, consent: false });
+    const missing = await chat.act('contact', { name: CONTACT.name, email: CONTACT.email });
+
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ code: 'CONSENT_REQUIRED' });
+    expect(missing.status).toBe(400);
+    expect(missing.body).toMatchObject({ code: 'CONSENT_REQUIRED' });
+    expect(await storedVisitor(chat)).toMatchObject({ name: null, email: null, consentAt: null });
+  });
+
+  it('CONSENT_REQUIRED has a pt and an en message', async () => {
+    const chat = await waitingChat();
+    const body = { ...CONTACT, consent: false };
+
+    const pt = await chat.act('contact', body).set('Accept-Language', 'pt-BR');
+    const en = await chat.act('contact', body).set('Accept-Language', 'en-US');
+
+    expect(pt.body).toMatchObject({ message: widgetPublicMessages.CONSENT_REQUIRED.pt });
+    expect(en.body).toMatchObject({ message: widgetPublicMessages.CONSENT_REQUIRED.en });
+  });
+
+  it('RN-27 contact with consent saves the name, the email and the consent time', async () => {
+    const chat = await waitingChat();
+
+    const response = await chat.act('contact', CONTACT);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ saved: true });
+    expect(await storedVisitor(chat)).toMatchObject({
+      name: 'Maria Silva',
+      email: 'maria@example.com',
+      consentAt: CHAT_NOW,
+    });
+  });
+
+  it('RN-27 a bad name or email answers VALIDATION_FAILED and stores nothing', async () => {
+    const chat = await waitingChat();
+    const longEmail = `${'a'.repeat(250)}@example.com`;
+
+    const responses = await Promise.all([
+      chat.act('contact', { ...CONTACT, email: 'not-an-email' }),
+      chat.act('contact', { ...CONTACT, email: longEmail }),
+      chat.act('contact', { ...CONTACT, name: '   ' }),
+      chat.act('contact', { ...CONTACT, name: 'a'.repeat(81) }),
+      chat.act('contact', { ...CONTACT, consent: 'yes' }),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([400, 400, 400, 400, 400]);
+    expect(responses.map(({ body }) => body)).toMatchObject(
+      responses.map(() => ({ code: 'VALIDATION_FAILED' })),
+    );
+    expect(await storedVisitor(chat)).toMatchObject({ name: null, email: null, consentAt: null });
+  });
+
+  it('RN-27 the contact needs a waiting conversation', async () => {
+    const withAssistant = await setupVisitorChat({ assistant: HANDOFF_ON });
+    await withAssistant.seedConversation();
+    const withoutConversation = await setupVisitorChat({ assistant: HANDOFF_ON });
+
+    const notWaiting = await withAssistant.act('contact', CONTACT);
+    const none = await withoutConversation.act('contact', CONTACT);
+
+    expect(notWaiting.status).toBe(400);
+    expect(notWaiting.body).toMatchObject({ code: 'INVALID_TRANSITION' });
+    expect(none.status).toBe(409);
+    expect(none.body).toMatchObject({ code: 'CONVERSATION_CLOSED' });
+    expect(await storedVisitor(withAssistant)).toMatchObject({ email: null, consentAt: null });
+  });
+
+  it('RN-18 visitor B leaving a contact never touches visitor A', async () => {
+    const chat = await waitingChat();
+    const other = await addVisitorSession(chat.db, chat.organizationId, CHAT_NOW, { locale: 'en' });
+
+    const response = await chat.actAs(other.token, 'contact', CONTACT);
+
+    expect(response.status).toBe(409);
+    expect(await storedVisitor(chat)).toMatchObject({ name: null, email: null, consentAt: null });
+  });
+
+  it('PRIV-03 the contact details never reach the logs', async () => {
+    const capture = captureLines();
+    const chat = await waitingChat({
+      logger: createLogger({ level: 'debug', destination: capture.destination }),
+    });
+
+    await chat.act('contact', CONTACT);
+    await chat.act('contact', { ...CONTACT, email: 'broken-email@' });
+
+    expect(capture.raw()).not.toContain('Maria');
+    expect(capture.raw().toLowerCase()).not.toContain('example.com');
+    expect(capture.raw()).not.toContain('broken-email');
   });
 });

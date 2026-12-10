@@ -66,6 +66,21 @@ export const renewVisitorSession = async (
   return renewed.length > 0;
 };
 
+export interface VisitorContact {
+  name: string;
+  email: string;
+  consentAt: Date;
+}
+
+export const saveVisitorContact = async (
+  db: Database,
+  organizationId: string,
+  visitorId: string,
+  contact: VisitorContact,
+): Promise<void> => {
+  await scoped(db, organizationId).update(visitors, contact, eq(visitors.id, visitorId));
+};
+
 export const updateVisitorOrigin = async (
   db: Database,
   organizationId: string,

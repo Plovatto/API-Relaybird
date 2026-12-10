@@ -5,6 +5,8 @@ import {
   SendWidgetMessageBodySchema,
   SendWidgetMessageResponseSchema,
   WidgetConversationResponseSchema,
+  WidgetContactBodySchema,
+  WidgetContactResponseSchema,
   WidgetFeedbackBodySchema,
   WidgetFeedbackResponseSchema,
   WidgetHandoffBodySchema,
@@ -47,6 +49,9 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
 
   const handoffBody = registry.register('WidgetHandoffBody', WidgetHandoffBodySchema);
   const handoffResponse = registry.register('WidgetHandoffResponse', WidgetHandoffResponseSchema);
+
+  const contactBody = registry.register('WidgetContactBody', WidgetContactBodySchema);
+  const contactResponse = registry.register('WidgetContactResponse', WidgetContactResponseSchema);
 
   registry.registerPath({
     method: 'get',
@@ -136,6 +141,31 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
       },
       400: errorResponse(
         'INVALID_TRANSITION: the assistant does not own the conversation (already waiting or assigned) or the handoff is disabled in the assistant settings. VALIDATION_FAILED: unknown reason.',
+      ),
+      ...writeErrors,
+      409: errorResponse('CONVERSATION_CLOSED: the visitor has no open conversation.'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/widget/contact',
+    summary: 'Leave a contact while waiting for a person',
+    description:
+      'Saves the name, the email and the consent time on the visitor, only when consent is true (RN-27). Without consent nothing is stored. Needs a conversation in waiting.',
+    tags: ['widget'],
+    security: [{ VisitorToken: [] }],
+    request: {
+      headers: KeyHeaderSchema,
+      body: { content: { 'application/json': { schema: contactBody } } },
+    },
+    responses: {
+      200: {
+        description: 'The contact was saved.',
+        content: { 'application/json': { schema: contactResponse } },
+      },
+      400: errorResponse(
+        'CONSENT_REQUIRED: consent is not true. INVALID_TRANSITION: the conversation is not waiting. VALIDATION_FAILED: name empty or over 80 characters, or an email that is not valid or is over 254 characters.',
       ),
       ...writeErrors,
       409: errorResponse('CONVERSATION_CLOSED: the visitor has no open conversation.'),

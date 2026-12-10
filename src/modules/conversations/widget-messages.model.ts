@@ -1,3 +1,4 @@
+import { VISITOR_LIMITS } from '../../config/widget.js';
 import { CONVERSATION_STATUSES } from '../../database/schema/conversations.js';
 import { MESSAGE_FEEDBACK_VALUES } from '../../database/schema/messages.js';
 import { z } from '../../lib/zod.js';
@@ -42,9 +43,19 @@ export const WidgetHandoffResponseSchema = z.object({
   agentsOnline: z.boolean(),
 });
 
+export const WidgetContactBodySchema = z.object({
+  name: z.string().trim().min(1).max(VISITOR_LIMITS.contactNameMaxLength),
+  email: z.string().trim().toLowerCase().check(z.email()).max(VISITOR_LIMITS.contactEmailMaxLength),
+  consent: z.boolean().default(false),
+});
+
+export const WidgetContactResponseSchema = z.object({ saved: z.literal(true) });
+
 export type SendWidgetMessageBody = z.infer<typeof SendWidgetMessageBodySchema>;
 export type SendWidgetMessageResponse = z.infer<typeof SendWidgetMessageResponseSchema>;
 export type WidgetConversationResponse = z.infer<typeof WidgetConversationResponseSchema>;
+export type WidgetContactBody = z.infer<typeof WidgetContactBodySchema>;
+export type WidgetContactResponse = z.infer<typeof WidgetContactResponseSchema>;
 export type WidgetHandoffBody = z.infer<typeof WidgetHandoffBodySchema>;
 export type WidgetHandoffResponse = z.infer<typeof WidgetHandoffResponseSchema>;
 export type WidgetFeedbackBody = z.infer<typeof WidgetFeedbackBodySchema>;

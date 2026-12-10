@@ -42,6 +42,7 @@ export const WIDGET_LIMITS = {
 export const VISITOR_LIMITS = {
   messageMaxLength: 1000,
   contactNameMaxLength: 80,
+  contactEmailMaxLength: 254,
   pageUrlMaxLength: 2000,
 } as const;
 
