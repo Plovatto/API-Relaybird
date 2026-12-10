@@ -21,6 +21,7 @@ import type { VisitorMessageHandler } from '../../sockets/visitor-namespace.js';
 import type { AnswerEngine, AnswerResult } from '../assistant/answer-engine.js';
 import { getAssistantSettings } from '../assistant/assistant.service.js';
 import { normalizeQuestion } from '../assistant/normalize-question.js';
+import { refundAiMessage } from '../assistant/quota.js';
 import type { HistoryMessage } from '../assistant/prompt.js';
 import type { VisitorContext } from '../widget/visitor-auth.js';
 import { createDeltaGate } from './answer-stream.js';
@@ -73,6 +74,11 @@ export interface SentVisitorMessage {
 type VisitorMessageExtras = Partial<
   Pick<VisitorMessageRow, 'citations' | 'offerHandoff' | 'canRate'>
 >;
+
+type SettledAnswer = Pick<
+  AnswerResult,
+  'outcome' | 'answer' | 'citations' | 'tokensIn' | 'tokensOut'
+> & { latencyMs: number };
 
 interface StoredVisitorMessage {
   conversation: Conversation;
@@ -277,10 +283,18 @@ export const createVisitorMessagesService = ({
     return { answer: null, status: moved ? 'waiting' : job.conversation.status };
   };
 
+  const refundQuietly = async (organizationId: string): Promise<void> => {
+    try {
+      await refundAiMessage(db, organizationId, clock());
+    } catch (error) {
+      logger.error({ errorName: errorNameOf(error) }, 'visitor answer refund failed');
+    }
+  };
+
   const settleAnswer = async (
     job: AnswerJob,
     streamingId: string,
-    result: AnswerResult,
+    result: SettledAnswer,
     handoffEnabled: boolean,
   ): Promise<VisitorReply> => {
     const { visitor, conversation, question } = job;
@@ -298,7 +312,7 @@ export const createVisitorMessagesService = ({
         outcome: result.outcome,
         tokensIn: result.tokensIn,
         tokensOut: result.tokensOut,
-        latencyMs: result.timings.totalMs,
+        latencyMs: result.latencyMs,
       });
       const citations = await insertCitations(tx, organizationId, row.id, result.citations);
       if (unanswered) {
@@ -334,7 +348,10 @@ export const createVisitorMessagesService = ({
     if (current?.id !== conversation.id) return { answer: null, status: 'closed' };
     if (current.status !== 'ai') return { answer: null, status: current.status };
     const settings = await getAssistantSettings(db, organizationId);
+    const settling: AnswerJob = { ...job, conversation: current };
+    const startedAt = clock().getTime();
     let streamingId: string | undefined;
+    let result: AnswerResult | undefined;
     publish(visitorId, VISITOR_EVENTS.typing, { isTyping: true, by: 'ai' });
     try {
       const streaming = await insertStreamingAiMessage(
@@ -354,7 +371,7 @@ export const createVisitorMessagesService = ({
         question.id,
         VISITOR_HISTORY_MESSAGES,
       );
-      const result = await engine.answer({
+      result = await engine.answer({
         organizationId,
         question: question.content,
         history: history.map(toHistory),
@@ -362,15 +379,36 @@ export const createVisitorMessagesService = ({
         useCache: true,
         onDelta: gate.push,
       });
-      const settling: AnswerJob = { ...job, conversation: current };
       return result.outcome === 'handoff_requested'
         ? await settleHandoffRequest(settling, streaming.id)
-        : await settleAnswer(settling, streaming.id, result, settings.handoffEnabled);
+        : await settleAnswer(
+            settling,
+            streaming.id,
+            { ...result, latencyMs: result.timings.totalMs },
+            settings.handoffEnabled,
+          );
     } catch (error) {
-      if (streamingId !== undefined) {
+      if (streamingId === undefined) throw error;
+      logger.error({ errorName: errorNameOf(error) }, 'visitor answer failed');
+      if (result?.outcome === 'answered') await refundQuietly(organizationId);
+      try {
+        return await settleAnswer(
+          settling,
+          streamingId,
+          {
+            outcome: 'ai_unavailable',
+            answer: settings.fallback[conversation.locale],
+            citations: [],
+            tokensIn: 0,
+            tokensOut: 0,
+            latencyMs: clock().getTime() - startedAt,
+          },
+          settings.handoffEnabled,
+        );
+      } catch (fallbackError) {
         await deleteStreamingMessage(db, organizationId, streamingId).catch(() => undefined);
+        throw fallbackError;
       }
-      throw error;
     } finally {
       publish(visitorId, VISITOR_EVENTS.typing, { isTyping: false, by: 'ai' });
     }

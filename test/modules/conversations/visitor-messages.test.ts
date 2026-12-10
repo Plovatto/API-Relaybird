@@ -42,6 +42,18 @@ const unavailableProvider = (failure: Error): LlmProvider => ({
   },
 });
 
+const streamThenFail = (parts: readonly string[], failure: Error): AsyncIterable<string> => ({
+  [Symbol.asyncIterator]: () => {
+    const pending = [...parts];
+    return {
+      next: (): Promise<IteratorResult<string>> => {
+        const value = pending.shift();
+        return value === undefined ? Promise.reject(failure) : Promise.resolve({ value, done: false });
+      },
+    };
+  },
+});
+
 describe('POST /api/widget/messages', () => {
   it('RF-WID-05 a visitor message is answered with deltas and a final message with citations', async () => {
     const chat = await setupVisitorChat({ knowledge: [DELIVERY_KNOWLEDGE] });
@@ -523,24 +535,40 @@ describe('POST /api/widget/messages', () => {
     expect(JSON.stringify(chat.spy.visitorEvents)).not.toContain('private note');
   });
 
-  it('answers a failure with INTERNAL_ERROR, drops the streaming row and keeps content out of the logs', async () => {
+  it('RN-13 a failure after deltas answers 200 with the fallback and keeps content out of the logs', async () => {
     const capture = captureLines();
     const marker = 'zebra-marker-7731';
+    const base = new FakeLlmProvider();
     const chat = await setupVisitorChat({
       logger: createLogger({ level: 'debug', destination: capture.destination }),
-      llm: unavailableProvider(new Error(`provider exploded on ${marker}`)),
+      knowledge: [DELIVERY_KNOWLEDGE],
+      llm: {
+        embed: (texts) => base.embed(texts),
+        complete: (messages, options) => base.complete(messages, options),
+        stream: () => streamThenFail(['Delivery '], new TypeError(`stream broke on ${marker}`)),
+      },
     });
 
-    const failed = await chat.send(`How do I ship ${marker}?`);
+    const { response, body } = await chat.reply(QUESTION);
 
-    expect(failed.status).toBe(500);
-    expect(failed.body).toMatchObject({ code: 'INTERNAL_ERROR' });
-    expect((await chat.storedMessages()).map((row) => row.authorType)).toEqual(['visitor']);
-    expect(chat.events('typing')).toEqual([
-      { isTyping: true, by: 'ai' },
-      { isTyping: false, by: 'ai' },
+    expect(response.status).toBe(200);
+    expect(body.status).toBe('waiting');
+    expect(body.answer).toMatchObject({
+      authorType: 'ai',
+      status: 'final',
+      content: FALLBACK_EN,
+      canRate: false,
+    });
+    expect(deltaText(chat.events('message:delta'))).toBe('Delivery ');
+    expect(chat.events('message:done')).toEqual([body.answer]);
+    expect(chat.events('conversation:status')).toEqual([{ status: 'waiting' }]);
+    const aiRow = (await chat.storedMessages()).find((row) => row.authorType === 'ai');
+    expect(aiRow).toMatchObject({ id: body.answer?.id, outcome: 'ai_unavailable' });
+    expect(await chat.storedConversations()).toMatchObject([
+      { status: 'waiting', handoffReason: 'ai_unavailable' },
     ]);
-    expect(capture.raw()).toContain('visitor message failed');
+    expect((await getUsage(chat.db, chat.organizationId, CHAT_NOW)).used).toBe(0);
+    expect(capture.raw()).toContain('visitor answer failed');
     expect(capture.raw()).not.toContain(marker);
   });
 

@@ -1,8 +1,15 @@
 import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it, vi } from 'vitest';
+import { ASSISTANT_DEFAULTS } from '../../../src/config/assistant.js';
 import { createLogger } from '../../../src/config/logger.js';
-import { conversations, messages } from '../../../src/database/schema/index.js';
+import {
+  citations,
+  conversations,
+  messages,
+  usageCounters,
+} from '../../../src/database/schema/index.js';
+import { getUsage } from '../../../src/modules/assistant/quota.js';
 import {
   createConversationsService,
   type ConversationsService,
@@ -14,6 +21,7 @@ import type {
   AnswerResult,
 } from '../../../src/modules/assistant/answer-engine.js';
 import { sharedDb } from '../../fixtures/app.js';
+import { buildUsageCounter } from '../../helpers/assistant-rows.js';
 import { captureLines } from '../../helpers/log-capture.js';
 import { createRealtimeSpy } from '../../helpers/realtime-spy.js';
 import { pause, waitUntil } from '../../helpers/waiting.js';
@@ -331,18 +339,88 @@ describe('visitor messages service', () => {
     expect(JSON.stringify(chat.spy.visitorEvents)).not.toContain('private note');
   });
 
-  it('removes the streaming row and reports INTERNAL_ERROR when the engine throws', async () => {
-    const chat = await setup(() => Promise.reject(new Error('engine failure')));
+  it('RN-13 an engine failure after deltas sends the fallback in message:done over the socket', async () => {
+    const chat = await setup((request) => {
+      request.onDelta?.('Partial ');
+      return Promise.reject(new TypeError('engine failure near 10.0.0.5'));
+    });
+    const events = (event: string) => chat.spy.visitorEventsOf(chat.seed.row.id, event);
 
-    const sent = await chat.send('hello');
+    const acked = await chat.service.handleSocketMessage({
+      visitor: chat.visitor,
+      address: '203.0.113.9',
+      message: { content: 'hello', clientId: 'socket-failure' },
+    });
+    await waitUntil(() => events('message:done').length === 1);
 
-    await expect(sent.reply).rejects.toMatchObject({ code: 'INTERNAL_ERROR', status: 500 });
-    const stored = await chat.rows(sent.message.conversationId);
-    expect(stored.map((row) => row.authorType)).toEqual(['visitor']);
-    expect(chat.spy.visitorEventsOf(chat.seed.row.id, 'typing')).toEqual([
+    if (!acked.ok) throw new Error('expected the message to be acked');
+    const { conversationId } = acked.message;
+    const [done] = events('message:done');
+    expect(done).toMatchObject({
+      authorType: 'ai',
+      status: 'final',
+      content: ASSISTANT_DEFAULTS.fallback.en,
+      canRate: false,
+      citations: [],
+    });
+    const { id } = done as { id: string };
+    expect(events('message:delta')).toEqual([{ messageId: id, text: 'Partial ' }]);
+    expect(events('conversation:status')).toEqual([{ status: 'waiting' }]);
+    expect(
+      await chat.db.select().from(conversations).where(eq(conversations.id, conversationId)),
+    ).toMatchObject([{ status: 'waiting', handoffReason: 'ai_unavailable' }]);
+    const stored = await chat.rows(conversationId);
+    expect(stored.map(({ authorType, status, outcome }) => [authorType, status, outcome])).toEqual([
+      ['visitor', 'final', null],
+      ['ai', 'final', 'ai_unavailable'],
+    ]);
+    expect(events('typing')).toEqual([
       { isTyping: true, by: 'ai' },
       { isTyping: false, by: 'ai' },
     ]);
+    expect(chat.capture.raw()).toContain('visitor answer failed');
+    expect(chat.capture.raw()).toContain('TypeError');
+    expect(chat.capture.raw()).not.toContain('10.0.0.5');
+  });
+
+  it('RN-12 an answered result that fails to settle is refunded and replaced by the fallback', async () => {
+    const chat = await setup(() =>
+      Promise.resolve(
+        answerResult({
+          citations: [
+            {
+              ordinal: Number.NaN,
+              chunkId: uuidv7(),
+              documentId: uuidv7(),
+              title: 'Delivery policy',
+              sourceUrl: null,
+              snippet: 'Three days',
+              score: 0.9,
+            },
+          ],
+        }),
+      ),
+    );
+    await chat.db
+      .insert(usageCounters)
+      .values(buildUsageCounter(chat.seed.organizationId, { period: '2026-06', aiMessages: 1 }));
+
+    const sent = await chat.send('hello');
+    const reply = await sent.reply;
+
+    expect(reply.answer).toMatchObject({ content: ASSISTANT_DEFAULTS.fallback.en, canRate: false });
+    expect((await getUsage(chat.db, chat.seed.organizationId, NOW)).used).toBe(0);
+    const stored = await chat.rows(sent.message.conversationId);
+    expect(stored.map(({ status, outcome }) => [status, outcome])).toEqual([
+      ['final', null],
+      ['final', 'ai_unavailable'],
+    ]);
+    expect(
+      await chat.db
+        .select()
+        .from(citations)
+        .where(eq(citations.organizationId, chat.seed.organizationId)),
+    ).toEqual([]);
   });
 
   it('the socket handler acks the stored message', async () => {
