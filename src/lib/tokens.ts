@@ -6,6 +6,7 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
+import { VISITOR_TOKEN } from '../config/widget.js';
 
 export const SESSION_TOKEN_BYTES = 32;
 export const RECOVERY_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -20,6 +21,18 @@ export const generateSessionToken = (): string =>
 
 export const hashToken = (token: string): string =>
   createHash('sha256').update(token).digest('hex');
+
+const VISITOR_TOKEN_BODY_LENGTH = Math.ceil((VISITOR_TOKEN.randomBytes * 4) / 3);
+
+const VISITOR_TOKEN_PATTERN = new RegExp(
+  `^${VISITOR_TOKEN.prefix}[A-Za-z0-9_-]{${String(VISITOR_TOKEN_BODY_LENGTH)}}$`,
+);
+
+export const generateVisitorToken = (): string =>
+  `${VISITOR_TOKEN.prefix}${randomBytes(VISITOR_TOKEN.randomBytes).toString('base64url')}`;
+
+export const isVisitorToken = (value: unknown): value is string =>
+  typeof value === 'string' && VISITOR_TOKEN_PATTERN.test(value);
 
 const generateRecoveryCode = (): string =>
   Array.from({ length: RECOVERY_CODE_LENGTH }, () =>

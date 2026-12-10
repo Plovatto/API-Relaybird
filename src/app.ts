@@ -8,6 +8,7 @@ import {
   USER_RATE_LIMIT,
   type RateLimitConfig,
 } from './config/limits.js';
+import { VISITOR_SESSION_RATE_LIMIT, WIDGET_CONFIG_RATE_LIMIT } from './config/widget.js';
 import type { Env } from './config/env.js';
 import type { Database } from './database/client.js';
 import type { LlmProvider } from './llm/types.js';
@@ -26,7 +27,7 @@ import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
 import { createMembersModule } from './modules/members/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
-import { createWidgetSettingsModule } from './modules/widget/index.js';
+import { createWidgetPublicModule, createWidgetSettingsModule } from './modules/widget/index.js';
 import { corsPolicy } from './middleware/cors.js';
 import { globalRateLimit } from './middleware/rate-limit.js';
 import { originCheck } from './middleware/origin-check.js';
@@ -45,6 +46,8 @@ export interface AppDeps {
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;
+  widgetConfigRateLimit?: RateLimitConfig;
+  visitorSessionRateLimit?: RateLimitConfig;
   urlResolver?: HostResolver;
 }
 
@@ -60,6 +63,8 @@ export const createApp = ({
   rateLimit = globalRateLimitFor(env.GLOBAL_RATE_LIMIT_PER_MINUTE),
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
+  widgetConfigRateLimit = WIDGET_CONFIG_RATE_LIMIT,
+  visitorSessionRateLimit = VISITOR_SESSION_RATE_LIMIT,
   urlResolver,
 }: AppDeps): Express => {
   const app = express();
@@ -67,6 +72,13 @@ export const createApp = ({
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.use(createHttpLogger(logger));
   app.use(securityHeaders());
+  const widget = createWidgetPublicModule({
+    db,
+    clock,
+    configRateLimit: widgetConfigRateLimit,
+    sessionRateLimit: visitorSessionRateLimit,
+  });
+  app.use(widget.configRouter);
   app.use(corsPolicy(env.WEB_ORIGIN));
   app.use(createHealthRouter(db, storage));
   app.use(globalRateLimit(rateLimit));
@@ -131,6 +143,7 @@ export const createApp = ({
       previewRateLimit: invitePreviewRateLimit,
     }).router,
   );
+  app.use(widget.sessionsRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

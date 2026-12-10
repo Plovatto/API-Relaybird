@@ -15,6 +15,9 @@ const sensitiveKeys = [
 const redactPaths = [
   'req.headers.cookie',
   'req.headers.authorization',
+  'req.headers["x-forwarded-for"]',
+  'req.headers["x-real-ip"]',
+  'req.headers.forwarded',
   'res.headers["set-cookie"]',
   ...sensitiveKeys,
   ...sensitiveKeys.map((key) => `*.${key}`),
@@ -28,10 +31,16 @@ export interface LoggerOptions {
 export const createLogger = ({ level, destination }: LoggerOptions): Logger =>
   pino({ level, redact: { paths: redactPaths, censor: '[REDACTED]' } }, destination);
 
+const CLIENT_ADDRESS_KEYS = new Set(['remoteAddress', 'remotePort']);
+
+const withoutClientAddress = (serialized: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(serialized).filter(([key]) => !CLIENT_ADDRESS_KEYS.has(key)));
+
 export const createHttpLogger = (logger: Logger) =>
   pinoHttp({
     logger,
     quietReqLogger: true,
+    serializers: { req: withoutClientAddress },
     customAttributeKeys: { reqId: 'requestId' },
     genReqId: (_req, res) => {
       const id = randomUUID();

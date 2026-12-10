@@ -8,3 +8,6 @@ export const corsPolicy = (webOrigin: string): RequestHandler =>
     },
     credentials: true,
   });
+
+export const publicCorsPolicy = (): RequestHandler =>
+  cors({ origin: '*', methods: ['GET'], credentials: false });

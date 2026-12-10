@@ -9,7 +9,10 @@ import { HealthResponseSchema } from '../modules/health/index.js';
 import { registerInvitesOpenApi } from '../modules/invites/index.js';
 import { registerMembersOpenApi } from '../modules/members/index.js';
 import { registerOrganizationsOpenApi } from '../modules/organizations/index.js';
-import { registerWidgetSettingsOpenApi } from '../modules/widget/index.js';
+import {
+  registerWidgetPublicOpenApi,
+  registerWidgetSettingsOpenApi,
+} from '../modules/widget/index.js';
 
 export const ErrorBodySchema = z.object({
   code: z.string(),
@@ -48,6 +51,7 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerFaqOpenApi(registry);
   registerAssistantOpenApi(registry);
   registerWidgetSettingsOpenApi(registry);
+  registerWidgetPublicOpenApi(registry);
 
   return registry;
 };
