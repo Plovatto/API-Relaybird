@@ -20,6 +20,11 @@ export const agentFirstName = (displayName: string | null): string | null => {
   return FIRST_NAME_PATTERN.test(first) ? first : null;
 };
 
+const httpsOnly = (sourceUrl: string | null): string | null => {
+  if (sourceUrl === null || !URL.canParse(sourceUrl)) return null;
+  return new URL(sourceUrl).protocol === 'https:' ? sourceUrl : null;
+};
+
 export const toVisitorMessage = (row: VisitorMessageRow): VisitorMessage | null => {
   if (row.isInternalNote) return null;
   return {
@@ -33,7 +38,7 @@ export const toVisitorMessage = (row: VisitorMessageRow): VisitorMessage | null 
       ordinal,
       documentTitle,
       snippet,
-      sourceUrl,
+      sourceUrl: httpsOnly(sourceUrl),
     })),
     offerHandoff: row.offerHandoff,
     canRate: row.canRate,
