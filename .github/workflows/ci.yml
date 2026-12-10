@@ -51,6 +51,12 @@ jobs:
         run: npm run format:check
       - name: Lint
         run: npm run lint
+      - name: Dead code
+        run: npm run check:dead
+      - name: Copied code
+        run: npm run check:dupes
+      - name: Architecture rules
+        run: npm run check:arch
       - name: Typecheck
         run: npm run typecheck
       - name: Unit and route tests
