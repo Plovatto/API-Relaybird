@@ -9,6 +9,7 @@ import {
   organizations,
   recoveryCodes,
   users,
+  widgetSettings,
 } from '../../src/database/schema/index.js';
 import { FakeLlmProvider } from '../../src/llm/fake-provider.js';
 import type { PasswordHasher } from '../../src/lib/password.js';
@@ -49,8 +50,14 @@ const buildSeedDeps = (db: Database, overrides: Partial<SeedDeps> = {}): SeedDep
   logger: createLogger({ level: 'silent' }),
   passwordHasher: createFastPasswordHasher(),
   embedDailyLimit: 100_000,
+  webOrigin: 'http://localhost:3000',
   ...overrides,
 });
+
+const widgetRow = async (db: Database, organizationId: string) =>
+  only(
+    await db.select().from(widgetSettings).where(eq(widgetSettings.organizationId, organizationId)),
+  );
 
 const organizationRows = (db: Database, slug: string) =>
   db.select().from(organizations).where(eq(organizations.slug, slug));
@@ -211,6 +218,84 @@ describe('demo organization seed', () => {
       expect(output).toContain('demo organization seeded');
       expect(output).not.toContain(DEMO_OWNER_EMAIL);
       expect(output).not.toContain('Alder Street');
+      for (const password of recorder.passwords) {
+        expect(output).not.toContain(password);
+      }
+    },
+    SEED_TIMEOUT_MS,
+  );
+
+  it(
+    'RF-WID-08 the seed allows the WEB_ORIGIN host with test mode only for localhost',
+    async () => {
+      const db = sharedDb();
+      const local = await seedDemoOrganization(
+        buildSeedDeps(db, { slug: 'demo-widget-local', webOrigin: 'http://localhost:3000' }),
+      );
+      const remote = await seedDemoOrganization(
+        buildSeedDeps(db, {
+          slug: 'demo-widget-remote',
+          webOrigin: 'https://relaybird.example.com',
+        }),
+      );
+
+      expect(await widgetRow(db, local.organizationId)).toMatchObject({
+        allowedDomains: ['localhost:3000'],
+        testMode: true,
+      });
+      expect(await widgetRow(db, remote.organizationId)).toMatchObject({
+        allowedDomains: ['relaybird.example.com'],
+        testMode: false,
+      });
+    },
+    SEED_TIMEOUT_MS * 2,
+  );
+
+  it(
+    'RF-WID-08 a fixed widget public key is used',
+    async () => {
+      const db = sharedDb();
+      const key = 'pk_live_fixedDemoKey0123456789';
+      const result = await seedDemoOrganization(
+        buildSeedDeps(db, { slug: 'demo-widget-fixed', widgetPublicKey: key }),
+      );
+
+      expect(result.widgetPublicKey).toBe(key);
+      expect((await widgetRow(db, result.organizationId)).publicKey).toBe(key);
+    },
+    SEED_TIMEOUT_MS,
+  );
+
+  it(
+    'RF-WID-08 running the seed twice keeps the same widget public key',
+    async () => {
+      const db = sharedDb();
+      const deps = buildSeedDeps(db, { slug: 'demo-widget-twice' });
+      const first = await seedDemoOrganization(deps);
+      const second = await seedDemoOrganization(deps);
+
+      expect(first.widgetPublicKey).toMatch(/^pk_live_[0-9A-Za-z]{24}$/);
+      expect(second.widgetPublicKey).toBe(first.widgetPublicKey);
+      expect((await widgetRow(db, first.organizationId)).publicKey).toBe(first.widgetPublicKey);
+    },
+    SEED_TIMEOUT_MS,
+  );
+
+  it(
+    'SEG-18 the seed summary prints the widget public key and no secret',
+    async () => {
+      const recorder = recordingHasher();
+      const lines = captureLines();
+      const result = await seedDemoOrganization(
+        buildSeedDeps(sharedDb(), {
+          slug: 'demo-widget-summary',
+          passwordHasher: recorder.hasher,
+          logger: createLogger({ level: 'info', destination: lines.destination }),
+        }),
+      );
+
+      const output = lines.raw();
+      expect(output).toContain(result.widgetPublicKey);
       for (const password of recorder.passwords) {
         expect(output).not.toContain(password);
       }
