@@ -29,7 +29,7 @@ jobs:
       - name: Create placeholder env file
         run: |
           sudo mkdir -p /etc/relaybird
-          sudo touch /etc/relaybird/api.env
+          sudo touch /etc/relaybird/api.env /etc/relaybird/tunnel.env
 
       - name: Validate compose file
         run: docker compose -f deploy/compose.yaml config --quiet
