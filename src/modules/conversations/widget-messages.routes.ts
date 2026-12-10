@@ -29,6 +29,11 @@ export const createWidgetMessagesRouter = ({
   };
 
   const router = Router();
+  router.get('/api/widget/conversation', requireVisitor, controller.conversation);
   router.post('/api/widget/messages', requireVisitor, limitPerVisitor, controller.send);
+  router.post('/api/widget/feedback', requireVisitor, controller.feedback);
+  router.post('/api/widget/handoff', requireVisitor, controller.handoff);
+  router.post('/api/widget/contact', requireVisitor, controller.contact);
+  router.post('/api/widget/close', requireVisitor, controller.close);
   return router;
 };

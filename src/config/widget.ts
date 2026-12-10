@@ -42,6 +42,7 @@ export const WIDGET_LIMITS = {
 export const VISITOR_LIMITS = {
   messageMaxLength: 1000,
   contactNameMaxLength: 80,
+  contactEmailMaxLength: 254,
   pageUrlMaxLength: 2000,
 } as const;
 
@@ -53,6 +54,8 @@ export const VISITOR_TOKEN = {
 } as const;
 
 export const VISITOR_HISTORY_MESSAGES = 6;
+
+export const VISITOR_CONVERSATION_MESSAGES = 200;
 
 export const VISITOR_MESSAGE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 10 };
 

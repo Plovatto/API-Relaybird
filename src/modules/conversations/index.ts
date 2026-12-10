@@ -10,6 +10,7 @@ import {
   type ConversationsServiceDeps,
 } from './conversations.service.js';
 import { createVisitorMessageLimits } from './visitor-message-limits.js';
+import { createVisitorActionsService } from './visitor-actions.service.js';
 import { createVisitorMessagesService } from './visitor-messages.service.js';
 import type { VisitorMessagingPort } from './visitor-messaging-port.js';
 import { createWidgetMessagesRouter } from './widget-messages.routes.js';
@@ -41,19 +42,22 @@ export const createVisitorMessagingModule = ({
   port,
   realtime = noopRealtimeHub,
 }: VisitorMessagingModuleDeps): { router: Router } => {
+  const conversations = createConversationsService({ clock });
   const service = createVisitorMessagesService({
     db,
     clock,
     logger,
     engine,
     realtime,
-    conversations: createConversationsService({ clock }),
+    conversations,
     limits: createVisitorMessageLimits({ db, clock }),
   });
+  const actions = createVisitorActionsService({ db, clock, conversations, realtime });
   port.bind(service.handleSocketMessage);
   return {
     router: createWidgetMessagesRouter({
       service,
+      actions,
       requireVisitor,
       messageLimiter: port.messageLimiter,
     }),

@@ -53,3 +53,16 @@ export const insertCitations = async (
     })),
   );
 };
+
+export const listCitationsForMessages = async (
+  db: Database,
+  organizationId: string,
+  messageIds: readonly string[],
+): Promise<Citation[]> => {
+  if (messageIds.length === 0) return [];
+  const rows = await scoped(db, organizationId).select(
+    citations,
+    inArray(citations.messageId, [...messageIds]),
+  );
+  return rows.sort((first, second) => first.ordinal - second.ordinal);
+};

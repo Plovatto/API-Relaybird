@@ -45,3 +45,23 @@ export const toVisitorMessage = (row: VisitorMessageRow): VisitorMessage | null 
     createdAt: row.createdAt.toISOString(),
   };
 };
+
+export type VisitorMessageExtras = Partial<
+  Pick<VisitorMessageRow, 'agentDisplayName' | 'citations' | 'offerHandoff' | 'canRate'>
+>;
+
+export const presentVisitorMessage = (
+  row: Message,
+  extras: VisitorMessageExtras = {},
+): VisitorMessage => {
+  const view = toVisitorMessage({
+    ...row,
+    agentDisplayName: null,
+    citations: [],
+    offerHandoff: false,
+    canRate: false,
+    ...extras,
+  });
+  if (!view) throw new Error('An internal note reached the visitor serializer');
+  return view;
+};

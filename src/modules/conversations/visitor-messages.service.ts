@@ -24,6 +24,7 @@ import { normalizeQuestion } from '../assistant/normalize-question.js';
 import { refundAiMessage } from '../assistant/quota.js';
 import type { HistoryMessage } from '../assistant/prompt.js';
 import type { VisitorContext } from '../widget/visitor-auth.js';
+import { isFallback, isRateable } from './answer-outcomes.js';
 import { createDeltaGate } from './answer-stream.js';
 import { insertCitations } from './citations.repository.js';
 import { createConversationQueue } from './conversation-queue.js';
@@ -41,7 +42,7 @@ import {
 } from './messages.repository.js';
 import { insertUnansweredQuestion } from './unanswered.repository.js';
 import type { VisitorMessageLimits } from './visitor-message-limits.js';
-import { toVisitorMessage, type VisitorMessageRow } from './visitor-message.js';
+import { presentVisitorMessage as present } from './visitor-message.js';
 
 export interface VisitorMessagesDeps {
   db: Database;
@@ -71,10 +72,6 @@ export interface SentVisitorMessage {
   reply: Promise<VisitorReply>;
 }
 
-type VisitorMessageExtras = Partial<
-  Pick<VisitorMessageRow, 'citations' | 'offerHandoff' | 'canRate'>
->;
-
 type SettledAnswer = Pick<
   AnswerResult,
   'outcome' | 'answer' | 'citations' | 'tokensIn' | 'tokensOut'
@@ -92,15 +89,10 @@ interface AnswerJob {
   question: Message;
 }
 
-const FALLBACK_OUTCOMES: readonly MessageOutcome[] = ['no_match', 'fallback'];
-const RATEABLE_OUTCOMES: readonly MessageOutcome[] = ['answered', 'cached'];
 const ESCALATION_REASONS: Partial<Record<MessageOutcome, HandoffReason>> = {
   quota_exceeded: 'quota',
   ai_unavailable: 'ai_unavailable',
 };
-
-const isFallback = (outcome: MessageOutcome | null): boolean =>
-  outcome !== null && FALLBACK_OUTCOMES.includes(outcome);
 
 const errorNameOf = (error: unknown): string => (error instanceof Error ? error.name : 'unknown');
 
@@ -108,19 +100,6 @@ const toHistory = ({ authorType, content }: ConversationTurn): HistoryMessage =>
   role: authorType === 'visitor' ? 'user' : 'assistant',
   content,
 });
-
-const present = (row: Message, extras: VisitorMessageExtras = {}): VisitorMessage => {
-  const view = toVisitorMessage({
-    ...row,
-    agentDisplayName: null,
-    citations: [],
-    offerHandoff: false,
-    canRate: false,
-    ...extras,
-  });
-  if (!view) throw new Error('An internal note reached the visitor serializer');
-  return view;
-};
 
 const socketFailure = (error: unknown): VisitorMessageSendAck => {
   if (error instanceof AppError) {
@@ -330,7 +309,7 @@ export const createVisitorMessagesService = ({
     const answer = present(stored.row, {
       citations: stored.citations,
       offerHandoff: handoffEnabled && unanswered && isFallback(previous),
-      canRate: RATEABLE_OUTCOMES.includes(result.outcome),
+      canRate: isRateable(result.outcome),
     });
     publish(visitor.visitorId, VISITOR_EVENTS.messageDone, answer);
     const reason = ESCALATION_REASONS[result.outcome];
