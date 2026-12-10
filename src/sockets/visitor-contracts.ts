@@ -19,7 +19,7 @@ export const VISITOR_EVENTS = {
   conversationStatus: 'conversation:status',
 } as const;
 
-const FIRST_NAME_PATTERN = /^\S{1,40}$/;
+export const FIRST_NAME_PATTERN = /^[\p{L}\p{M}'’-]{1,40}$/u;
 
 export const VisitorHandshakeAuthSchema = z.object({
   token: z.string().max(256).optional(),
@@ -46,6 +46,8 @@ export const VisitorCitationSchema = z.strictObject({
   snippet: z.string(),
   sourceUrl: z.string().nullable(),
 });
+
+export type VisitorCitation = z.infer<typeof VisitorCitationSchema>;
 
 export const VisitorMessageSchema = z.strictObject({
   id: z.uuid(),

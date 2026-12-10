@@ -69,9 +69,17 @@ describe('visitor message contract', () => {
     expect(
       VisitorMessageSchema.safeParse(visitorMessage({ authorName: 'Ana Souza' })).success,
     ).toBe(false);
+    for (const authorName of ['ana@example.com', 'ana@example.com extra', 'Ana1', 'a'.repeat(41)]) {
+      expect(VisitorMessageSchema.safeParse(visitorMessage({ authorName })).success).toBe(false);
+    }
     expect(
-      VisitorMessageSchema.safeParse(visitorMessage({ authorName: 'ana@example.com extra' }))
-        .success,
+      VisitorMessageSchema.safeParse(visitorMessage({ authorName: "Jean-Luc's" })).success,
+    ).toBe(true);
+    expect(
+      VisitorConversationStatusPayloadSchema.safeParse({
+        status: 'assigned',
+        agentName: 'ana@example.com',
+      }).success,
     ).toBe(false);
     expect(
       VisitorConversationStatusPayloadSchema.safeParse({ status: 'assigned', agentName: 'Ana S.' })
