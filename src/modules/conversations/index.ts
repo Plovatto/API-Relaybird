@@ -60,6 +60,7 @@ export const createVisitorMessagingModule = ({
       actions,
       requireVisitor,
       messageLimiter: port.messageLimiter,
+      actionLimiter: port.actionLimiter,
     }),
   };
 };
