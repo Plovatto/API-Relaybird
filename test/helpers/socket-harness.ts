@@ -8,7 +8,12 @@ import { createLogger } from '../../src/config/logger.js';
 import type { Database } from '../../src/database/client.js';
 import { createSessionService } from '../../src/modules/auth/session.service.js';
 import { createOrganizationsService } from '../../src/modules/organizations/organizations.service.js';
-import { createLateBoundRealtimeHub, createRealtimeServer } from '../../src/sockets/index.js';
+import { createVisitorSocketAccess } from '../../src/modules/widget/index.js';
+import {
+  createLateBoundRealtimeHub,
+  createRealtimeServer,
+  type VisitorSocketDeps,
+} from '../../src/sockets/index.js';
 import { validEnvSource } from '../fixtures/env.js';
 import { buildAppOn, webOrigin } from './build-app.js';
 
@@ -16,7 +21,9 @@ export interface SocketTestServer {
   app: Express;
   hub: ReturnType<typeof createLateBoundRealtimeHub>;
   url: string;
+  visitorUrl: string;
   connect(cookie: string | undefined, options?: ClientOptions): Socket;
+  connectVisitor(auth: Record<string, unknown> | undefined, options?: ClientOptions): Socket;
   settle(client: Socket): Promise<string>;
   close(): Promise<void>;
 }
@@ -26,7 +33,12 @@ export interface ClientOptions {
   reconnection?: boolean;
 }
 
-const handshakeCode = (error: Error): string => {
+interface ClientCredentials {
+  cookie?: string | undefined;
+  auth?: Record<string, unknown> | undefined;
+}
+
+export const handshakeCode = (error: Error): string => {
   const { data } = error as Error & { data?: { code?: unknown } };
   return typeof data?.code === 'string' ? data.code : error.message;
 };
@@ -42,6 +54,7 @@ export const startSocketServerOn = async (
   db: Database,
   clock: () => Date = () => new Date(),
   appOverrides: Partial<Omit<AppDeps, 'env' | 'clock' | 'realtime'>> = {},
+  visitorOverrides: Partial<VisitorSocketDeps> = {},
 ): Promise<SocketTestServer> => {
   const hub = createLateBoundRealtimeHub();
   const app = buildAppOn(db, { ...appOverrides, clock, realtime: hub });
@@ -51,14 +64,21 @@ export const startSocketServerOn = async (
     logger: createLogger({ level: 'silent' }),
     sessions: createSessionService({ db, clock }),
     resolveMembership: createOrganizationsService({ db }).resolveMembership,
+    visitors: { ...createVisitorSocketAccess(db), ...visitorOverrides },
     clock,
   });
   hub.bind(realtime.hub);
   const port = await listenOnRandomPort(httpServer);
-  const url = `http://127.0.0.1:${String(port)}/staff`;
+  const baseUrl = `http://127.0.0.1:${String(port)}`;
+  const url = `${baseUrl}/staff`;
+  const visitorUrl = `${baseUrl}/visitor`;
   const clients: Socket[] = [];
 
-  const connect = (cookie: string | undefined, options: ClientOptions = {}): Socket => {
+  const open = (
+    namespaceUrl: string,
+    { cookie, auth }: ClientCredentials,
+    options: ClientOptions,
+  ): Socket => {
     const origin = options.origin === undefined ? webOrigin : options.origin;
     const extraHeaders: Record<string, string> = {};
     if (cookie) extraHeaders['cookie'] = cookie;
@@ -70,11 +90,20 @@ export const startSocketServerOn = async (
       reconnection: options.reconnection ?? false,
       reconnectionDelay: 20,
       reconnectionDelayMax: 50,
+      ...(auth ? { auth } : {}),
     };
-    const client = io(url, settings);
+    const client = io(namespaceUrl, settings);
     clients.push(client);
     return client;
   };
+
+  const connect = (cookie: string | undefined, options: ClientOptions = {}): Socket =>
+    open(url, { cookie }, options);
+
+  const connectVisitor = (
+    auth: Record<string, unknown> | undefined,
+    options: ClientOptions = {},
+  ): Socket => open(visitorUrl, { auth }, options);
 
   const settle = (client: Socket) =>
     new Promise<string>((resolve) => {
@@ -91,7 +120,7 @@ export const startSocketServerOn = async (
     await realtime.close();
   };
 
-  return { app, hub, url, connect, settle, close };
+  return { app, hub, url, visitorUrl, connect, connectVisitor, settle, close };
 };
 
 export const emitWithAck = (client: Socket, event: string, payload: unknown) =>

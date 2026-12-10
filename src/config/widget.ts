@@ -1,5 +1,6 @@
 import {
   SOCKET_PING_INTERVAL_MS,
+  SOCKET_PING_TIMEOUT_MS,
   SOCKET_RECOVERY_WINDOW_MS,
   type RateLimitConfig,
 } from './limits.js';
@@ -71,7 +72,7 @@ export const WIDGET_CONFIG_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, 
 export const VISITOR_SOCKET = {
   maxConnectionsPerVisitor: 3,
   pingIntervalMs: SOCKET_PING_INTERVAL_MS,
-  pingTimeoutMs: 25 * SECOND_MS,
+  pingTimeoutMs: SOCKET_PING_TIMEOUT_MS,
   recoveryWindowMs: SOCKET_RECOVERY_WINDOW_MS,
   messageRateLimit: VISITOR_MESSAGE_RATE_LIMIT,
   typingIntervalMs: 2 * SECOND_MS,
