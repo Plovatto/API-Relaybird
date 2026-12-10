@@ -12,7 +12,7 @@ import {
 } from '../../lib/pagination.js';
 import { z } from '../../lib/zod.js';
 
-export const DOCUMENT_SEARCH_MAX_LENGTH = 100;
+const DOCUMENT_SEARCH_MAX_LENGTH = 100;
 
 export const DocumentsOrganizationParamsSchema = z.object({ orgId: z.uuid() });
 
@@ -72,7 +72,7 @@ export const DocumentSchema = z.object({
 
 export const DocumentListResponseSchema = pageResponseSchema(DocumentSchema);
 
-export const DocumentChunkSchema = z.object({
+const DocumentChunkSchema = z.object({
   id: z.uuid(),
   position: z.number().int(),
   content: z.string(),
@@ -91,7 +91,6 @@ export const DocumentUsageSchema = z.object({
 
 export type DocumentResponse = z.infer<typeof DocumentSchema>;
 export type DocumentListResponse = z.infer<typeof DocumentListResponseSchema>;
-export type DocumentChunkResponse = z.infer<typeof DocumentChunkSchema>;
 export type DocumentChunkListResponse = z.infer<typeof DocumentChunkListResponseSchema>;
 export type DocumentUsageResponse = z.infer<typeof DocumentUsageSchema>;
 export type DocumentListQuery = z.infer<typeof DocumentListQuerySchema>;

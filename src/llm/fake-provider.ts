@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { collectText, reserveModelAttempt } from './chat-stream.js';
+import { reserveModelAttempt, StreamingChat } from './chat-stream.js';
 import {
   EMBEDDING_DIMENSIONS,
   type ChatOptions,
@@ -55,10 +55,11 @@ const respondTo = (messages: LlmMessage[]): string => {
 
 const splitChunks = (answer: string): string[] => answer.match(/\S+\s*|\s+/g) ?? [];
 
-export class FakeLlmProvider implements LlmProvider {
+export class FakeLlmProvider extends StreamingChat implements LlmProvider {
   private readonly answers: string[];
 
   constructor(answers: string[] = []) {
+    super();
     this.answers = [...answers];
   }
 
@@ -66,11 +67,7 @@ export class FakeLlmProvider implements LlmProvider {
     return Promise.resolve(texts.map(embedText));
   }
 
-  complete(messages: LlmMessage[], options?: ChatOptions): Promise<string> {
-    return collectText(this.stream(messages, options));
-  }
-
-  async *stream(messages: LlmMessage[], options?: ChatOptions): AsyncGenerator<string> {
+  override async *stream(messages: LlmMessage[], options?: ChatOptions): AsyncGenerator<string> {
     await reserveModelAttempt(options);
     yield* splitChunks(this.nextAnswer(messages));
   }

@@ -1,5 +1,5 @@
 import { GENERATION, REWRITE } from '../../config/assistant.js';
-import type { Timers } from '../../jobs/worker.js';
+import type { Timers } from '../../lib/timers.js';
 import type { Locale } from '../../lib/app-error.js';
 import type { LlmProvider } from '../../llm/types.js';
 import { estimateUsage, runModelCall } from './model-call.js';

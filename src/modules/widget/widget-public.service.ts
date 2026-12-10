@@ -1,16 +1,15 @@
 import { v7 as uuidv7 } from 'uuid';
-import { VISITOR_TOKEN } from '../../config/widget.js';
+import { isPublicKey, VISITOR_TOKEN } from '../../config/widget.js';
 import type { Database } from '../../database/client.js';
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { generateVisitorToken, hashToken } from '../../lib/tokens.js';
 import { getAssistantSettings } from '../assistant/index.js';
 import { installationOrigin } from './allowed-domains.js';
-import {
-  isPublicKey,
-  type CreateVisitorSessionBody,
-  type PublicWidgetConfig,
-  type VisitorSessionResponse,
+import type {
+  CreateVisitorSessionBody,
+  PublicWidgetConfig,
+  VisitorSessionResponse,
 } from './widget-public.model.js';
 import { widgetPublicMessages } from './widget-public.messages.js';
 import { findPublicWidgetByKey, type PublicWidgetRecord } from './widget-public.repository.js';

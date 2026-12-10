@@ -19,7 +19,7 @@ export interface AssistantPromptSettings {
   extraInstructions: string;
 }
 
-export interface PromptSource {
+interface PromptSource {
   ordinal: number;
   title: string;
   content: string;

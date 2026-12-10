@@ -13,6 +13,7 @@ import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
 import type { PasswordHasher } from '../../lib/password.js';
 import { authMessages } from './auth.messages.js';
+import { findUserById } from './auth.repository.js';
 import {
   deleteLoginFailuresBefore,
   insertLoginFailure,
@@ -106,7 +107,17 @@ export const createLoginAttempts = ({ db, clock, passwordHasher }: LoginAttempts
       passwordHash: user.passwordHash,
     });
 
-  return { assertAllowed, recordFailure, attempt, confirmPassword };
+  const confirmUserPassword = async (
+    userId: string,
+    password: string,
+    ip: string | undefined,
+  ): Promise<void> => {
+    const user = await findUserById(db, userId);
+    if (!user) throw new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
+    await confirmPassword(user, password, ip);
+  };
+
+  return { assertAllowed, recordFailure, attempt, confirmPassword, confirmUserPassword };
 };
 
 export type LoginAttempts = ReturnType<typeof createLoginAttempts>;

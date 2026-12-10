@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/modules/documents/extraction/extraction.worker.ts",
+    "scripts/*.ts",
+    "test/**/*.test.ts",
+    "test-pg/**/*.test.ts"
+  ],
+  "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "test-pg/**/*.ts", "*.config.ts"],
+  "ignoreIssues": {
+    "src/modules/conversations/widget-messages.model.ts": ["duplicates"]
+  }
+}

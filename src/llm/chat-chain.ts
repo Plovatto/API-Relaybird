@@ -1,6 +1,6 @@
 import { CHAT } from '../config/llm.js';
-import { systemTimers, type Timers } from '../jobs/worker.js';
-import { collectText, reserveModelAttempt, resolveChatOptions } from './chat-stream.js';
+import { systemTimers, type Timers } from '../lib/timers.js';
+import { reserveModelAttempt, resolveChatOptions, StreamingChat } from './chat-stream.js';
 import { LlmProviderError, LlmRateLimitError } from './errors.js';
 import type { ChatOptions, LlmMessage, LlmProvider } from './types.js';
 
@@ -36,7 +36,7 @@ const toProviderFailure = (error: unknown): LlmProviderError => {
   return new LlmProviderError(error instanceof LlmRateLimitError ? RATE_LIMIT_STATUS : undefined);
 };
 
-export class ChatChain implements Pick<LlmProvider, 'complete' | 'stream'> {
+export class ChatChain extends StreamingChat {
   private readonly timers: Timers;
   private readonly firstTokenTimeoutMs: number;
 
@@ -44,15 +44,12 @@ export class ChatChain implements Pick<LlmProvider, 'complete' | 'stream'> {
     private readonly candidates: ChatCandidate[],
     config: ChatChainConfig = {},
   ) {
+    super();
     this.timers = config.timers ?? systemTimers;
     this.firstTokenTimeoutMs = config.firstTokenTimeoutMs ?? CHAT.firstTokenTimeoutMs;
   }
 
-  complete(messages: LlmMessage[], options?: ChatOptions): Promise<string> {
-    return collectText(this.stream(messages, options));
-  }
-
-  async *stream(messages: LlmMessage[], options?: ChatOptions): AsyncGenerator<string> {
+  override async *stream(messages: LlmMessage[], options?: ChatOptions): AsyncGenerator<string> {
     const resolved = resolveChatOptions(options);
     let lastFailure = new LlmProviderError(undefined);
     for (const candidate of this.candidates) {

@@ -33,6 +33,13 @@ export const WIDGET_PUBLIC_KEY = {
   randomLength: 24,
 } as const;
 
+const PUBLIC_KEY_PATTERN = new RegExp(
+  `^${WIDGET_PUBLIC_KEY.prefix}[A-Za-z0-9]{${String(WIDGET_PUBLIC_KEY.randomLength)}}$`,
+);
+
+export const isPublicKey = (value: unknown): value is string =>
+  typeof value === 'string' && PUBLIC_KEY_PATTERN.test(value);
+
 export const WIDGET_LIMITS = {
   maxAllowedDomains: 10,
   launcherLabelMaxLength: 30,
@@ -61,7 +68,7 @@ export const VISITOR_MESSAGE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS
 
 export const VISITOR_ACTION_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 20 };
 
-export const VISITOR_HANDSHAKE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 30 };
+const VISITOR_HANDSHAKE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 30 };
 
 export const VISITOR_DAILY_MESSAGE_LIMIT = 100;
 

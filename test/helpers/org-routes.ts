@@ -5,11 +5,11 @@ import { permissionGuardedBy } from '../../src/middleware/org-access.js';
 import { buildOpenApiDocument } from '../../src/openapi/openapi.js';
 import { webOrigin } from '../fixtures/app.js';
 
-export const ORG_PATH_PREFIX = '/api/orgs/{orgId}';
+const ORG_PATH_PREFIX = '/api/orgs/{orgId}';
 
-export const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
-export type HttpMethod = (typeof HTTP_METHODS)[number];
+type HttpMethod = (typeof HTTP_METHODS)[number];
 
 export interface OrgOperation {
   key: string;
@@ -28,8 +28,7 @@ export interface CallSpec {
 
 type Layer = Express['router']['stack'][number];
 
-export const operationKey = (method: string, path: string): string =>
-  `${method.toUpperCase()} ${path}`;
+const operationKey = (method: string, path: string): string => `${method.toUpperCase()} ${path}`;
 
 const isOrgPath = (path: string): boolean =>
   path === ORG_PATH_PREFIX || path.startsWith(`${ORG_PATH_PREFIX}/`);
@@ -100,7 +99,7 @@ export const keysWithoutOperation = (
   caseKeys: readonly string[],
 ): string[] => caseKeys.filter((key) => !operations.some((operation) => operation.key === key));
 
-export const urlFor = (path: string, orgId: string, params: Record<string, string>): string =>
+const urlFor = (path: string, orgId: string, params: Record<string, string>): string =>
   path.replace(/\{(\w+)\}/g, (_match, name: string) => {
     const value = name === 'orgId' ? orgId : params[name];
     if (value === undefined) {

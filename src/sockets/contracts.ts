@@ -17,9 +17,7 @@ export const SOCKET_ACK_ERROR_CODES = [
 
 export const OrgJoinPayloadSchema = z.object({ orgId: z.uuid() });
 
-export const MemberRemovedPayloadSchema = z.object({ orgId: z.uuid() });
-
-export type OrgJoinPayload = z.infer<typeof OrgJoinPayloadSchema>;
+const MemberRemovedPayloadSchema = z.object({ orgId: z.uuid() });
 
 export const DocumentStatusPayloadSchema = z.object({
   documentId: z.uuid(),
@@ -30,7 +28,7 @@ export const DocumentStatusPayloadSchema = z.object({
 
 export type DocumentStatusPayload = z.infer<typeof DocumentStatusPayloadSchema>;
 
-export const SocketAckSchema = z.discriminatedUnion('ok', [
+const SocketAckSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true) }),
   z.object({ ok: z.literal(false), code: z.enum(SOCKET_ACK_ERROR_CODES) }),
 ]);

@@ -3,7 +3,7 @@ import type { Database } from './client.js';
 import { kbVersions } from './schema/kb-versions.js';
 import { scoped } from './scoped.js';
 
-export const NO_KB_VERSION = 0;
+const NO_KB_VERSION = 0;
 
 export const bumpKbVersion = async (tx: Database, organizationId: string): Promise<number> => {
   const rows = await tx

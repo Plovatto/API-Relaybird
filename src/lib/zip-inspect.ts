@@ -11,7 +11,7 @@ const ENCRYPTED_FLAG = 0x0001;
 const STRONG_ENCRYPTION_FLAG = 0x0040;
 const ZIP64_EXTRA_FIELD_ID = 0x0001;
 
-export interface ZipEntry {
+interface ZipEntry {
   name: string;
   compressedSize: number;
   uncompressedSize: number;
@@ -19,7 +19,7 @@ export interface ZipEntry {
   zip64: boolean;
 }
 
-export type ZipRefusalReason = 'not_zip' | 'truncated' | 'malformed';
+type ZipRefusalReason = 'not_zip' | 'truncated' | 'malformed';
 
 export type ZipInspection =
   | {

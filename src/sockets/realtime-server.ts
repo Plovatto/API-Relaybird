@@ -55,13 +55,13 @@ interface StaffSocketData {
   auth: AuthContext;
 }
 
-export interface StaffClientEvents {
+interface StaffClientEvents {
   'org:join': (payload: unknown, ack?: unknown) => void;
 }
 
-export type StaffServerEvents = ServerEvents;
+type StaffServerEvents = ServerEvents;
 
-export type StaffServer = Server<StaffClientEvents, StaffServerEvents, NoEvents, StaffSocketData>;
+type StaffServer = Server<StaffClientEvents, StaffServerEvents, NoEvents, StaffSocketData>;
 
 export type StaffNamespace = ReturnType<StaffServer['of']>;
 

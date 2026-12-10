@@ -98,7 +98,7 @@ export type PlaygroundResponse = z.infer<typeof PlaygroundResponseSchema>;
 export type AssistantSettingsResponse = z.infer<typeof AssistantSettingsSchema>;
 export type UpdateAssistantSettingsBody = AssistantSettingsResponse;
 
-export const ASSISTANT_SETTINGS_FIELDS = [
+const ASSISTANT_SETTINGS_FIELDS = [
   'name',
   'tone',
   'welcome',

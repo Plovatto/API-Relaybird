@@ -43,7 +43,7 @@ export interface KnowledgeBaseOptions {
   urlResolver?: HostResolver;
 }
 
-export const openKnowledgeBase = async ({ fetchPage, urlResolver }: KnowledgeBaseOptions = {}) => {
+const openKnowledgeBase = async ({ fetchPage, urlResolver }: KnowledgeBaseOptions = {}) => {
   const pg = await createPgTestDb();
   const db = pg.connect(POOL_SIZE);
   const storage = new MemoryStorage();

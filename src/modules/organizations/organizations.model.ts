@@ -6,7 +6,6 @@ import {
   OrganizationSummarySchema,
 } from '../auth/auth.model.js';
 
-export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
 export const MAX_OWNED_ORGANIZATIONS = 3;
 export const MAX_JOINED_ORGANIZATIONS = 10;
 

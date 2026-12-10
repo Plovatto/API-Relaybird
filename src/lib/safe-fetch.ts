@@ -1,7 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
 import type { LookupFunction } from 'node:net';
-import { systemTimers, type Timers } from '../jobs/worker.js';
 import {
   hostnameOf,
   resolvePublicAddresses,
@@ -10,10 +9,11 @@ import {
   type HostResolver,
   type ResolvedAddress,
 } from './ssrf-guard.js';
+import { systemTimers, type Timers } from './timers.js';
 import { ResponseTooLargeError, UrlBlockedError, UrlUnreachableError } from './url-errors.js';
 
 export const SAFE_FETCH_TIMEOUT_MS = 10_000;
-export const SAFE_FETCH_MAX_REDIRECTS = 3;
+const SAFE_FETCH_MAX_REDIRECTS = 3;
 export const SAFE_FETCH_MAX_BYTES = 2 * 1024 * 1024;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -28,7 +28,7 @@ const REQUEST_HEADERS: Record<string, string> = {
 
 type ResponseHeaders = Readonly<Record<string, string | string[] | undefined>>;
 
-export interface PinnedRequest {
+interface PinnedRequest {
   url: URL;
   address: ResolvedAddress;
   headers: Record<string, string>;

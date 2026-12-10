@@ -10,7 +10,6 @@ import {
   deleteUserSessions,
   ownsActiveOrganization,
 } from './account-deletion.repository.js';
-import { findUserById } from './auth.repository.js';
 import type { LoginAttempts } from './login-attempts.service.js';
 
 export interface AccountDeletionServiceDeps {
@@ -31,11 +30,7 @@ export const createAccountDeletionService = ({
     password: string,
     ip: string | undefined,
   ): Promise<void> => {
-    const user = await findUserById(db, userId);
-    if (!user) {
-      throw new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
-    }
-    await loginAttempts.confirmPassword(user, password, ip);
+    await loginAttempts.confirmUserPassword(userId, password, ip);
     const droppedSessionIds = await db.transaction(async (tx) => {
       if (await ownsActiveOrganization(tx, userId)) {
         throw new AppError(403, 'OWNER_REQUIRED', messages.OWNER_REQUIRED);

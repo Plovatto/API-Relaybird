@@ -9,10 +9,10 @@ export interface FaqPair {
   answer: string;
 }
 
-export type FaqRowErrorReason =
+type FaqRowErrorReason =
   'missing_column' | 'empty' | 'too_long' | 'too_many_rows' | 'no_rows' | 'malformed';
 
-export interface FaqRowError {
+interface FaqRowError {
   row: number;
   column: 'question' | 'answer' | 'file';
   reason: FaqRowErrorReason;

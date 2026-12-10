@@ -9,12 +9,12 @@ export interface UploadFixture {
   contentType?: string;
 }
 
-export const uniquePdf = (): Buffer => Buffer.from(`%PDF-1.4\n% ${uuidv7()}\n%%EOF\n`);
+const uniquePdf = (): Buffer => Buffer.from(`%PDF-1.4\n% ${uuidv7()}\n%%EOF\n`);
 
 export const uniqueText = (label = 'Delivery policy'): Buffer =>
   Buffer.from(`${label} ${uuidv7()}\n`);
 
-export const uniqueDocx = (): Buffer =>
+const uniqueDocx = (): Buffer =>
   Buffer.from(buildDocx([{ name: 'unique.txt', content: uuidv7() }]));
 
 export const pdfFixture = (fileName = 'policy.pdf'): UploadFixture => ({

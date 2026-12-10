@@ -32,7 +32,7 @@ export const WidgetSettingsBodySchema = z
     });
   });
 
-export const WidgetInstallationSchema = z.object({
+const WidgetInstallationSchema = z.object({
   origin: z.string(),
   lastSeenAt: z.iso.datetime(),
 });
@@ -52,7 +52,7 @@ export type WidgetSettingsBody = z.infer<typeof WidgetSettingsBodySchema>;
 export type WidgetInstallation = z.infer<typeof WidgetInstallationSchema>;
 export type WidgetSettingsResponse = z.infer<typeof WidgetSettingsResponseSchema>;
 
-export const WIDGET_SETTINGS_FIELDS = [
+const WIDGET_SETTINGS_FIELDS = [
   'color',
   'position',
   'launcherLabel',

@@ -1,10 +1,10 @@
-export interface HeadingBlock {
+interface HeadingBlock {
   kind: 'heading';
   level: number;
   text: string;
 }
 
-export interface ParagraphBlock {
+interface ParagraphBlock {
   kind: 'paragraph';
   text: string;
 }

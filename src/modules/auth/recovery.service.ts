@@ -3,7 +3,6 @@ import type { Database } from '../../database/client.js';
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { isCommonPassword } from '../../lib/common-passwords.js';
-import { messages } from '../../lib/messages.js';
 import type { PasswordHasher } from '../../lib/password.js';
 import {
   formatRecoveryCode,
@@ -13,7 +12,7 @@ import {
 import type { ClientContext } from './auth.model.js';
 import { authMessages } from './auth.messages.js';
 import { toUserProfile } from './auth.service.js';
-import { findActiveUserByEmail, findUserById, insertRecoveryCodes } from './auth.repository.js';
+import { findActiveUserByEmail, insertRecoveryCodes } from './auth.repository.js';
 import type { LoginAttempts } from './login-attempts.service.js';
 import type {
   RecoverBody,
@@ -101,9 +100,7 @@ export const createRecoveryService = ({
     password: string,
     ip: string | undefined,
   ): Promise<RegenerateRecoveryCodesResponse> => {
-    const user = await findUserById(db, userId);
-    if (!user) throw new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
-    await loginAttempts.confirmPassword(user, password, ip);
+    await loginAttempts.confirmUserPassword(userId, password, ip);
     const codes = generateRecoveryCodes();
     await db.transaction(async (tx) => {
       await deleteRecoveryCodes(tx, userId);

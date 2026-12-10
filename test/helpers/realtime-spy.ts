@@ -7,7 +7,7 @@ export interface PublishedEvent {
   payload: unknown;
 }
 
-export interface PublishedVisitorEvent {
+interface PublishedVisitorEvent {
   visitorId: string;
   event: string;
   payload: unknown;

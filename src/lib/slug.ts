@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
 
-export const SLUG_MAX_LENGTH = 48;
-export const SLUG_FALLBACK = 'org';
-export const SLUG_SUFFIX_LENGTH = 6;
+const SLUG_MAX_LENGTH = 48;
+const SLUG_FALLBACK = 'org';
+const SLUG_SUFFIX_LENGTH = 6;
 export const SLUG_MAX_RETRIES = 5;
 
 const SLUG_HEAD_MAX_LENGTH = SLUG_MAX_LENGTH - SLUG_SUFFIX_LENGTH - 1;

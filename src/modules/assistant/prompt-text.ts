@@ -4,7 +4,7 @@ export type AssistantTone = 'friendly' | 'neutral' | 'formal';
 
 export const HISTORY_LIMIT = 6;
 export const NO_ANSWER_TOKEN = 'NO_ANSWER';
-export const TARGET_WORDS = 180;
+const TARGET_WORDS = 180;
 
 export const TONE_LINES: Record<AssistantTone, string> = {
   friendly: 'Use a warm, friendly and approachable tone.',
