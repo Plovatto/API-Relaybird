@@ -56,3 +56,12 @@ export const getUsage = async (
   ]);
   return { used: totals.aiMessages, limit };
 };
+
+export const hasAiMessageQuota = async (
+  db: Database,
+  organizationId: string,
+  now: Date,
+): Promise<boolean> => {
+  const { used, limit } = await getUsage(db, organizationId, now);
+  return used < limit;
+};

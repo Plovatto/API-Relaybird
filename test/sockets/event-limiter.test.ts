@@ -31,4 +31,16 @@ describe('socket event limiter', () => {
     expect(limiter.size()).toBe(1);
     expect(limiter.allow('a')).toBe(true);
   });
+
+  it('SEG-11 tells how many seconds remain until the window of a key ends', () => {
+    let now = new Date('2026-01-01T00:00:00Z');
+    const limiter = createKeyedEventLimiter({ windowMs: 60_000, limit: 1 }, () => now);
+
+    expect(limiter.retryAfterSeconds('a')).toBe(1);
+
+    limiter.allow('a');
+    now = new Date(now.getTime() + 20_500);
+
+    expect(limiter.retryAfterSeconds('a')).toBe(40);
+  });
 });

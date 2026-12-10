@@ -66,4 +66,34 @@ describe('visitor message mapper', () => {
     ]);
     expect(VisitorMessageSchema.safeParse(message).success).toBe(true);
   });
+
+  it('SEG-06 a citation exposes its source URL only when it uses https', () => {
+    const cited = (ordinal: number, sourceUrl: string | null) => ({
+      ordinal,
+      documentTitle: 'Delivery policy',
+      snippet: 'Three days',
+      sourceUrl,
+    });
+
+    const message = toVisitorMessage(
+      row({
+        authorType: 'ai',
+        citations: [
+          cited(1, 'https://shop.example/delivery'),
+          cited(2, 'http://shop.example/delivery'),
+          cited(3, 'javascript:alert(1)'),
+          cited(4, 'not a url'),
+          cited(5, null),
+        ],
+      }),
+    );
+
+    expect(message?.citations.map(({ sourceUrl }) => sourceUrl)).toEqual([
+      'https://shop.example/delivery',
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
 });

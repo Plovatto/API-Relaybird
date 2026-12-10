@@ -11,6 +11,7 @@ import { createPasswordHasher } from './lib/password.js';
 import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
+import { createVisitorMessagingPort } from './modules/conversations/index.js';
 import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
@@ -61,6 +62,7 @@ try {
 
 const storage = createStorage(env);
 const realtimeHub = createLateBoundRealtimeHub();
+const visitorMessaging = createVisitorMessagingPort(systemClock);
 
 const app = createApp({
   env,
@@ -70,6 +72,7 @@ const app = createApp({
   storage,
   passwordHasher: createPasswordHasher(),
   realtime: realtimeHub,
+  visitorMessaging,
 });
 
 const httpServer = createServer(app);
@@ -79,7 +82,11 @@ const realtime = createRealtimeServer(httpServer, {
   logger,
   sessions: createSessionService({ db, clock: systemClock }),
   resolveMembership: createOrganizationsService({ db }).resolveMembership,
-  visitors: createVisitorSocketAccess(db),
+  visitors: {
+    ...createVisitorSocketAccess(db),
+    handleMessage: visitorMessaging.handleMessage,
+    messageLimiter: visitorMessaging.messageLimiter,
+  },
 });
 
 realtimeHub.bind(realtime.hub);

@@ -9,7 +9,11 @@ import type { ResolveVisitor, VisitorContext } from '../modules/widget/index.js'
 import { visitorRoom } from './contracts.js';
 import { clientAddress } from './client-address.js';
 import { createConnectionLimiter, holdConnectionSlot } from './connection-limiter.js';
-import { createEventLimiter, createKeyedEventLimiter } from './event-limiter.js';
+import {
+  createEventLimiter,
+  createKeyedEventLimiter,
+  type KeyedEventLimiter,
+} from './event-limiter.js';
 import { asAck, handshakeError, type NoEvents, type ServerEvents } from './socket-types.js';
 import {
   VISITOR_EVENTS,
@@ -29,6 +33,7 @@ export interface VisitorClientEvents {
 
 export interface VisitorSocketData {
   visitor: VisitorContext;
+  address: string;
   handshakeSequence: number;
 }
 
@@ -43,6 +48,7 @@ type VisitorSocket = Socket<VisitorClientEvents, ServerEvents, NoEvents, Visitor
 
 export interface VisitorMessageInput {
   visitor: VisitorContext;
+  address: string;
   message: VisitorMessageSendPayload;
 }
 
@@ -65,6 +71,7 @@ export interface VisitorSocketDeps {
   recordPageOrigin?: PageOriginRecorder;
   handleMessage?: VisitorMessageHandler;
   handleTyping?: VisitorTypingHandler;
+  messageLimiter?: KeyedEventLimiter;
   handshakeRateLimit?: RateLimitConfig;
 }
 
@@ -97,21 +104,20 @@ export const registerVisitorNamespace = (
     recordPageOrigin,
     handleMessage = rejectVisitorMessage,
     handleTyping = () => undefined,
+    messageLimiter = createKeyedEventLimiter(VISITOR_SOCKET.messageRateLimit, clock),
     handshakeRateLimit = VISITOR_SOCKET.handshakeRateLimit,
   }: VisitorNamespaceContext,
 ): VisitorHub => {
   const connections = createConnectionLimiter(VISITOR_SOCKET.maxConnectionsPerVisitor);
   const handshakes = createKeyedEventLimiter(handshakeRateLimit, clock);
-  const messages = createKeyedEventLimiter(VISITOR_SOCKET.messageRateLimit, clock);
   const revokedAt = new Map<string, number>();
   let revocations = 0;
 
   const admit = async (socket: VisitorSocket): Promise<string | null> => {
     socket.data.handshakeSequence = revocations;
     if (socket.handshake.headers.origin !== env.WEB_ORIGIN) return 'ORIGIN_NOT_ALLOWED';
-    if (!handshakes.allow(clientAddress(socket.handshake, env.TRUST_PROXY_HOPS))) {
-      return 'RATE_LIMITED';
-    }
+    socket.data.address = clientAddress(socket.handshake, env.TRUST_PROXY_HOPS);
+    if (!handshakes.allow(socket.data.address)) return 'RATE_LIMITED';
     const auth = VisitorHandshakeAuthSchema.safeParse(socket.handshake.auth);
     if (!auth.success) return 'VISITOR_SESSION_INVALID';
     const visitor = await resolveVisitor({
@@ -151,14 +157,19 @@ export const registerVisitorNamespace = (
     );
   });
 
-  const sendMessage = (visitor: VisitorContext, payload: unknown, ack: unknown): void => {
+  const sendMessage = (
+    visitor: VisitorContext,
+    address: string,
+    payload: unknown,
+    ack: unknown,
+  ): void => {
     const reply = asAck(ack);
     const message = VisitorMessageSendPayloadSchema.safeParse(payload);
     if (!message.success) {
       reply({ ok: false, code: 'VALIDATION_FAILED' });
       return;
     }
-    handleMessage({ visitor, message: message.data })
+    handleMessage({ visitor, address, message: message.data })
       .then((result) => {
         const checked = VisitorMessageSendAckSchema.safeParse(result);
         if (checked.success) {
@@ -175,7 +186,7 @@ export const registerVisitorNamespace = (
   };
 
   namespace.on('connection', (socket) => {
-    const { visitor, handshakeSequence } = socket.data;
+    const { visitor, address, handshakeSequence } = socket.data;
     if ((revokedAt.get(visitor.organizationId) ?? 0) > handshakeSequence) {
       socket.disconnect(true);
       return;
@@ -188,8 +199,15 @@ export const registerVisitorNamespace = (
     void socket.join(visitorRoom(visitor.visitorId));
     socket.use(([event, ...args], next) => {
       if (event === VISITOR_EVENTS.messageSend) {
-        if (messages.allow(visitor.visitorId)) next();
-        else asAck(args[args.length - 1])({ ok: false, code: 'RATE_LIMITED' });
+        if (messageLimiter.allow(visitor.visitorId)) {
+          next();
+          return;
+        }
+        asAck(args[args.length - 1])({
+          ok: false,
+          code: 'RATE_LIMITED',
+          retryAfterSeconds: messageLimiter.retryAfterSeconds(visitor.visitorId),
+        });
         return;
       }
       if (event === VISITOR_EVENTS.typing) {
@@ -199,7 +217,7 @@ export const registerVisitorNamespace = (
       if (!allowUnknown()) socket.disconnect(true);
     });
     socket.on(VISITOR_EVENTS.messageSend, (payload, ack) => {
-      sendMessage(visitor, payload, ack);
+      sendMessage(visitor, address, payload, ack);
     });
     socket.on(VISITOR_EVENTS.typing, (payload) => {
       const typing = VisitorTypingClientPayloadSchema.safeParse(payload);
