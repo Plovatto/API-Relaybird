@@ -19,7 +19,16 @@ describe('answer delta gate', () => {
 
   it('releases everything held at once when the answer stops being a prefix', () => {
     expect(stream(['NO', ' idea', ' about it'])).toEqual(['NO idea', ' about it']);
-    expect(stream(['NO_ANSWER', ' but more'])).toEqual(['NO_ANSWER but more']);
+  });
+
+  it('RN-10 emits nothing more once the answer starts with NO_ANSWER', () => {
+    expect(stream(['NO_ANSWER', ' but more'])).toEqual([]);
+    expect(stream(['NO_ANSWER.'])).toEqual([]);
+    expect(stream(['NO_ANS', 'WER', '\n'])).toEqual([]);
+    expect(stream(['NO_ANSWER\n', 'Sorry, I do not know.'])).toEqual([]);
+    expect(stream(['NO_ANSWER - sorry'])).toEqual([]);
+    expect(stream(['\n  ', 'no_answer', '.'])).toEqual([]);
+    expect(stream([' \t', 'NO_ANSWER'])).toEqual([]);
   });
 
   it('passes an ordinary answer through part by part', () => {
