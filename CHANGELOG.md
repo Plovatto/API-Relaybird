@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Quality gates in the required `Verify` CI job, after lint and before the tests: `npm run check:dead` (knip: unused files, exports, types and dependencies), `npm run check:dupes` (jscpd: any copied block of 6 lines or 50 tokens in `src/`, Drizzle table definitions excepted) and `npm run check:arch` (dependency-cruiser: no circular runtime imports, no orphan files, `src` never imports the test folders or a dev dependency, `lib`, `config` and `database` never import feature code, and a repository, model, service or controller never imports a layer above it); existing dead exports, unused declarations and copied blocks were removed or shared with no behavior change (#166).
+- The image published to `ghcr.io/plovatto/relaybird-api` is now multi-arch (`linux/amd64` and `linux/arm64`, the ARM build through QEMU), so ARM virtual machines pull it directly (#168).
 
 ## [0.4.0] - 2026-12-10
 
