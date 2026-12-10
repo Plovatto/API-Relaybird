@@ -115,7 +115,10 @@ describe('GET /api/widget/conversation', () => {
     const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
     const conversation = await chat.seedConversation();
     const at = (seconds: number, overrides: Partial<NewMessage>) =>
-      chat.seedMessage(conversation.id, { createdAt: secondsAfterChatStart(seconds), ...overrides });
+      chat.seedMessage(conversation.id, {
+        createdAt: secondsAfterChatStart(seconds),
+        ...overrides,
+      });
     await at(1, {});
     const first = await at(2, { authorType: 'ai', outcome: 'no_match', content: 'Sorry' });
     await at(3, {});
@@ -124,11 +127,17 @@ describe('GET /api/widget/conversation', () => {
     const response = await chat.readConversation();
 
     const body = response.body as WidgetConversationResponse;
-    const offers = body.conversation?.messages.map(({ id, offerHandoff }) => ({ id, offerHandoff }));
+    const offers = body.conversation?.messages.map(({ id, offerHandoff }) => ({
+      id,
+      offerHandoff,
+    }));
     expect(offers?.filter(({ offerHandoff }) => offerHandoff)).toEqual([
       { id: second.id, offerHandoff: true },
     ]);
-    expect(offers?.find(({ id }) => id === first.id)).toEqual({ id: first.id, offerHandoff: false });
+    expect(offers?.find(({ id }) => id === first.id)).toEqual({
+      id: first.id,
+      offerHandoff: false,
+    });
     await at(5, {});
     const afterNewQuestion = (await chat.readConversation()).body as WidgetConversationResponse;
     expect(afterNewQuestion.conversation?.messages.some(({ offerHandoff }) => offerHandoff)).toBe(
@@ -232,7 +241,9 @@ describe('POST /api/widget/feedback', () => {
       outcome: 'fallback',
       content: 'Sorry',
     });
-    const visitorMessage = (await chat.storedMessages()).find((row) => row.authorType === 'visitor');
+    const visitorMessage = (await chat.storedMessages()).find(
+      (row) => row.authorType === 'visitor',
+    );
 
     const targets = [fallback.id, visitorMessage?.id ?? '', uuidv7()];
     const responses = await Promise.all(

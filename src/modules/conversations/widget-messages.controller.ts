@@ -12,7 +12,10 @@ import type { VisitorMessagesService } from './visitor-messages.service.js';
 
 export interface WidgetMessagesControllerDeps {
   service: Pick<VisitorMessagesService, 'submit'>;
-  actions: Pick<VisitorActionsService, 'getConversation' | 'rate' | 'requestHandoff' | 'saveContact' | 'close'>;
+  actions: Pick<
+    VisitorActionsService,
+    'getConversation' | 'rate' | 'requestHandoff' | 'saveContact' | 'close'
+  >;
 }
 
 export const createWidgetMessagesController = ({

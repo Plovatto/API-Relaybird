@@ -143,7 +143,10 @@ export const createVisitorActionsService = ({
       presentVisitorMessage(announcement),
     );
     publishStatus(visitorId, 'waiting');
-    return { status: 'waiting', agentsOnline: realtime.countOrganizationSockets(organizationId) > 0 };
+    return {
+      status: 'waiting',
+      agentsOnline: realtime.countOrganizationSockets(organizationId) > 0,
+    };
   };
 
   const saveContact = async (
@@ -158,7 +161,10 @@ export const createVisitorActionsService = ({
     return { saved: true };
   };
 
-  const close = async ({ organizationId, visitorId }: VisitorContext): Promise<WidgetCloseResponse> => {
+  const close = async ({
+    organizationId,
+    visitorId,
+  }: VisitorContext): Promise<WidgetCloseResponse> => {
     const open = await conversations.findOpen(db, organizationId, visitorId);
     if (!open) throw conversationClosed();
     const announcement = await db.transaction(async (tx) => {
