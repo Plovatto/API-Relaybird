@@ -41,11 +41,12 @@ beforeAll(async () => {
   server = await startSocketServer(() => now, {
     handshakeRateLimit: { windowMs: 60_000, limit: 100_000 },
     resolveVisitor: async (input) => {
+      const visitor = await resolveVisitor(input);
       if (handshakeGate) {
         handshakeGate.waiting += 1;
         await handshakeGate.promise;
       }
-      return resolveVisitor(input);
+      return visitor;
     },
     handleMessage: (input) => messageHandler(input),
     handleTyping: (input) => {
@@ -354,6 +355,29 @@ describe('/visitor disconnections', () => {
         server.connectVisitor({ token: visitor.token, publicKey: settings.publicKey }),
       ),
     ).toBe('WIDGET_DISABLED');
+  });
+
+  it('RF-WID-09 a handshake that passed the key check before a rotation is dropped once it connects', async () => {
+    const visitor = await seedVisitor();
+    const { gate, release } = holdHandshakes();
+    const client = server.connectVisitor(credentials(visitor));
+    const received = collect(client, VISITOR_EVENTS.typing);
+
+    try {
+      await waitUntil(() => gate.waiting === 1);
+      server.hub.disconnectVisitors(visitor.organizationId);
+    } finally {
+      release();
+    }
+    await pause(150);
+    server.hub.publishToVisitor(visitor.row.id, VISITOR_EVENTS.typing, typingEvent);
+    await pause(100);
+
+    expect(client.connected).toBe(false);
+    expect(received).toEqual([]);
+    const later = await connected(credentials(visitor));
+    await pause(100);
+    expect(later.connected).toBe(true);
   });
 
   it('RF-ORG-10 organization deletion disconnects its visitors', async () => {

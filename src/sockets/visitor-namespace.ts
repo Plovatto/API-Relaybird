@@ -29,6 +29,7 @@ export interface VisitorClientEvents {
 
 export interface VisitorSocketData {
   visitor: VisitorContext;
+  handshakeSequence: number;
 }
 
 export type VisitorNamespace = Namespace<
@@ -102,8 +103,11 @@ export const registerVisitorNamespace = (
   const connections = createConnectionLimiter(VISITOR_SOCKET.maxConnectionsPerVisitor);
   const handshakes = createKeyedEventLimiter(handshakeRateLimit, clock);
   const messages = createKeyedEventLimiter(VISITOR_SOCKET.messageRateLimit, clock);
+  const revokedAt = new Map<string, number>();
+  let revocations = 0;
 
   const admit = async (socket: VisitorSocket): Promise<string | null> => {
+    socket.data.handshakeSequence = revocations;
     if (socket.handshake.headers.origin !== env.WEB_ORIGIN) return 'ORIGIN_NOT_ALLOWED';
     if (!handshakes.allow(clientAddress(socket.handshake, env.TRUST_PROXY_HOPS))) {
       return 'RATE_LIMITED';
@@ -170,7 +174,11 @@ export const registerVisitorNamespace = (
   };
 
   namespace.on('connection', (socket) => {
-    const { visitor } = socket.data;
+    const { visitor, handshakeSequence } = socket.data;
+    if ((revokedAt.get(visitor.organizationId) ?? 0) > handshakeSequence) {
+      socket.disconnect(true);
+      return;
+    }
     const allowTyping = createEventLimiter(
       { windowMs: VISITOR_SOCKET.typingIntervalMs, limit: 1 },
       clock,
@@ -217,6 +225,8 @@ export const registerVisitorNamespace = (
       namespace.to(visitorRoom(visitorId)).emit(event, parsed.data);
     },
     disconnectVisitors: (orgId) => {
+      revocations += 1;
+      revokedAt.set(orgId, revocations);
       for (const socket of namespace.sockets.values()) {
         if (socket.data.visitor.organizationId === orgId) socket.disconnect(true);
       }
