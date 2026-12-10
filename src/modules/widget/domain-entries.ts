@@ -28,7 +28,7 @@ export const DOMAIN_ENTRY_MESSAGES: Readonly<Record<DomainEntryProblem, string>>
   wildcard: 'a wildcard is not allowed on localhost or 127.0.0.1',
 };
 
-const WILDCARD_PREFIX = '*.';
+export const WILDCARD_PREFIX = '*.';
 const MAX_HOST_LENGTH = 253;
 const MAX_PORT = 65_535;
 const HOST_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;

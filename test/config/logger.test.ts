@@ -34,6 +34,45 @@ describe('logger', () => {
     expect(output).not.toContain('plain-refresh');
   });
 
+  it('PRIV-03 request logs carry no client IP', async () => {
+    const { destination, raw } = captureLines();
+    const app = buildTestApp({ logger: createLogger({ level: 'info', destination }) });
+
+    await request(app)
+      .get('/nope')
+      .set('X-Forwarded-For', '203.0.113.77, 198.51.100.8')
+      .set('X-Real-IP', '203.0.113.78')
+      .set('Forwarded', 'for=203.0.113.79');
+    await flush();
+
+    const output = raw();
+    expect(output.length).toBeGreaterThan(0);
+    expect(output).not.toContain('203.0.113.7');
+    expect(output).not.toContain('198.51.100.8');
+    expect(output).not.toContain('remoteAddress');
+    expect(output).not.toContain('remotePort');
+    expect(output).toContain('[REDACTED]');
+  });
+
+  it('PRIV-03 keeps the useful request fields in the log line', async () => {
+    const { destination, raw } = captureLines();
+    const app = buildTestApp({ logger: createLogger({ level: 'info', destination }) });
+
+    await request(app).get('/nope').set('User-Agent', 'logger-test');
+    await flush();
+
+    const lines = raw()
+      .split('\n')
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(lines.some((line) => line.req !== undefined && line.res !== undefined)).toBe(true);
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        req: expect.objectContaining({ method: 'GET', url: '/nope' }) as unknown,
+      }),
+    );
+  });
+
   it('includes requestId in every request log line', async () => {
     const { destination, raw } = captureLines();
     const app = buildTestApp({ logger: createLogger({ level: 'info', destination }) });
