@@ -87,9 +87,8 @@ describe('GET /api/widget/conversation', () => {
     const rated = await chat.readConversation();
 
     const feedbackOf = (body: unknown): unknown[] =>
-      (body as WidgetConversationResponse).conversation?.messages.map(
-        ({ feedback }) => feedback,
-      ) ?? [];
+      (body as WidgetConversationResponse).conversation?.messages.map(({ feedback }) => feedback) ??
+      [];
     expect(feedbackOf(unrated.body)).toEqual([null, null]);
     expect(feedbackOf(rated.body)).toEqual([null, 'not_helpful']);
   });
