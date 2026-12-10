@@ -14,6 +14,7 @@ import type { LlmProvider } from './llm/types.js';
 import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
+import { createVisitorSocketAccess } from './modules/widget/index.js';
 import { createLateBoundRealtimeHub, createRealtimeServer } from './sockets/index.js';
 import { createStorage } from './storage/index.js';
 
@@ -78,6 +79,7 @@ const realtime = createRealtimeServer(httpServer, {
   logger,
   sessions: createSessionService({ db, clock: systemClock }),
   resolveMembership: createOrganizationsService({ db }).resolveMembership,
+  visitors: createVisitorSocketAccess(db),
 });
 
 realtimeHub.bind(realtime.hub);

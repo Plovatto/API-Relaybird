@@ -6,6 +6,7 @@ import {
   widgetSettings,
   type NewVisitor,
 } from '../../database/schema/index.js';
+import { scoped } from '../../database/scoped.js';
 import type { Locale } from '../../lib/app-error.js';
 
 export interface StoredVisitorSession {
@@ -63,4 +64,17 @@ export const renewVisitorSession = async (
     .where(and(eq(visitors.id, visitorId), lte(visitors.lastSeenAt, seenBefore)))
     .returning({ id: visitors.id });
   return renewed.length > 0;
+};
+
+export const updateVisitorOrigin = async (
+  db: Database,
+  organizationId: string,
+  visitorId: string,
+  origin: string,
+): Promise<void> => {
+  await scoped(db, organizationId).update(
+    visitors,
+    { lastOrigin: origin },
+    eq(visitors.id, visitorId),
+  );
 };

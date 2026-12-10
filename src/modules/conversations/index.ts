@@ -15,3 +15,4 @@ export const createConversationsModule = (
 export { assertTransition, canTransition, CONVERSATION_TRANSITIONS } from './conversation.state.js';
 export type { ConversationsService, ConversationTransition } from './conversations.service.js';
 export { SYSTEM_MESSAGE_KEYS, type SystemMessageKey } from './system-messages.js';
+export { agentFirstName, toVisitorMessage, type VisitorMessageRow } from './visitor-message.js';

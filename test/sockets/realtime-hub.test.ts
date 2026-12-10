@@ -43,3 +43,30 @@ describe('late-bound realtime hub', () => {
     expect(disconnectVisitors).toHaveBeenCalledExactlyOnceWith('org-1');
   });
 });
+
+describe('late-bound realtime hub visitor and presence operations', () => {
+  it('RF-WID-06 counts no organization sockets until a target is bound', () => {
+    const hub = createLateBoundRealtimeHub();
+    const countOrganizationSockets = vi.fn(() => 3);
+
+    expect(hub.countOrganizationSockets('org-1')).toBe(0);
+    hub.bind({ ...noopRealtimeHub, countOrganizationSockets });
+
+    expect(hub.countOrganizationSockets('org-1')).toBe(3);
+    expect(countOrganizationSockets).toHaveBeenCalledExactlyOnceWith('org-1');
+  });
+
+  it('RN-18 delegates events for one visitor to the bound target', () => {
+    const hub = createLateBoundRealtimeHub();
+    const publishToVisitor = vi.fn();
+
+    hub.publishToVisitor('visitor-0', 'typing', { isTyping: true });
+    hub.bind({ ...noopRealtimeHub, publishToVisitor });
+    hub.publishToVisitor('visitor-1', 'typing', { isTyping: true, by: 'ai' });
+
+    expect(publishToVisitor).toHaveBeenCalledExactlyOnceWith('visitor-1', 'typing', {
+      isTyping: true,
+      by: 'ai',
+    });
+  });
+});

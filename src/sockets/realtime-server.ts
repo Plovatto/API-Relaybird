@@ -5,6 +5,7 @@ import type { Env } from '../config/env.js';
 import {
   SOCKET_EVENT_RATE_LIMIT,
   SOCKET_MAX_CONNECTIONS_PER_USER,
+  SOCKET_MAX_PAYLOAD_BYTES,
   SOCKET_PING_INTERVAL_MS,
   SOCKET_PING_TIMEOUT_MS,
   SOCKET_RECOVERY_WINDOW_MS,
@@ -25,14 +26,23 @@ import {
   type SocketAck,
   type SocketAckErrorCode,
 } from './contracts.js';
+import { createConnectionLimiter, holdConnectionSlot } from './connection-limiter.js';
 import { createEventLimiter } from './event-limiter.js';
 import { createNamespaceRealtimeHub, type RealtimeHub } from './realtime-hub.js';
+import { asAck, handshakeError, type NoEvents, type ServerEvents } from './socket-types.js';
+import { VISITOR_NAMESPACE } from './visitor-contracts.js';
+import {
+  registerVisitorNamespace,
+  type VisitorNamespace,
+  type VisitorSocketDeps,
+} from './visitor-namespace.js';
 
 export interface RealtimeServerDeps {
-  env: Pick<Env, 'WEB_ORIGIN'>;
+  env: Pick<Env, 'WEB_ORIGIN' | 'TRUST_PROXY_HOPS'>;
   logger: Logger;
   sessions: Pick<SessionService, 'resolve'>;
   resolveMembership: MembershipLookup;
+  visitors: VisitorSocketDeps;
   clock?: Clock;
 }
 
@@ -49,9 +59,7 @@ export interface StaffClientEvents {
   'org:join': (payload: unknown, ack?: unknown) => void;
 }
 
-export type StaffServerEvents = Record<string, (...args: unknown[]) => void>;
-
-type NoEvents = Record<string, never>;
+export type StaffServerEvents = ServerEvents;
 
 export type StaffServer = Server<StaffClientEvents, StaffServerEvents, NoEvents, StaffSocketData>;
 
@@ -61,28 +69,34 @@ type StaffSocket = Socket<StaffClientEvents, StaffServerEvents, NoEvents, StaffS
 
 type AckCallback = (ack: SocketAck) => void;
 
-const handshakeError = (code: string): Error => Object.assign(new Error(code), { data: { code } });
-
 const fail = (code: SocketAckErrorCode): SocketAck => ({ ok: false, code });
-
-const asAck = (candidate: unknown): AckCallback =>
-  typeof candidate === 'function' ? (candidate as AckCallback) : () => undefined;
 
 const organizationRooms = (socket: StaffSocket): string[] =>
   [...socket.rooms].filter((room) => room.startsWith(ORGANIZATION_ROOM_PREFIX));
 
 export const createRealtimeServer = (
   httpServer: HttpServer,
-  { env, logger, sessions, resolveMembership, clock = systemClock }: RealtimeServerDeps,
+  { env, logger, sessions, resolveMembership, visitors, clock = systemClock }: RealtimeServerDeps,
 ): RealtimeServer => {
   const io: StaffServer = new Server(httpServer, {
     cors: { origin: env.WEB_ORIGIN, credentials: true },
     pingInterval: SOCKET_PING_INTERVAL_MS,
     pingTimeout: SOCKET_PING_TIMEOUT_MS,
-    connectionStateRecovery: { maxDisconnectionDuration: SOCKET_RECOVERY_WINDOW_MS },
+    maxHttpBufferSize: SOCKET_MAX_PAYLOAD_BYTES,
+    connectionStateRecovery: {
+      maxDisconnectionDuration: SOCKET_RECOVERY_WINDOW_MS,
+      skipMiddlewares: false,
+    },
   });
   const staff = io.of(STAFF_NAMESPACE);
-  const connectionsByUser = new Map<string, number>();
+  const visitorNamespace = io.of(VISITOR_NAMESPACE) as unknown as VisitorNamespace;
+  const visitorHub = registerVisitorNamespace(visitorNamespace, {
+    ...visitors,
+    env,
+    logger,
+    clock,
+  });
+  const connectionsByUser = createConnectionLimiter(SOCKET_MAX_CONNECTIONS_PER_USER);
 
   staff.use((socket, next) => {
     const { origin, cookie } = socket.handshake.headers;
@@ -101,17 +115,10 @@ export const createRealtimeServer = (
           next(handshakeError('UNAUTHENTICATED'));
           return;
         }
-        const open = connectionsByUser.get(auth.userId) ?? 0;
-        if (open >= SOCKET_MAX_CONNECTIONS_PER_USER) {
+        if (holdConnectionSlot(connectionsByUser, auth.userId, socket) !== 'held') {
           next(handshakeError('RATE_LIMITED'));
           return;
         }
-        connectionsByUser.set(auth.userId, open + 1);
-        socket.once('disconnect', () => {
-          const remaining = (connectionsByUser.get(auth.userId) ?? 1) - 1;
-          if (remaining > 0) connectionsByUser.set(auth.userId, remaining);
-          else connectionsByUser.delete(auth.userId);
-        });
         socket.data.auth = auth;
         next();
       },
@@ -177,7 +184,7 @@ export const createRealtimeServer = (
   });
 
   return {
-    hub: createNamespaceRealtimeHub(staff),
+    hub: createNamespaceRealtimeHub(staff, visitorHub),
     close: () => io.close(),
   };
 };

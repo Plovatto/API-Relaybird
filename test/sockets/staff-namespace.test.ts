@@ -8,7 +8,7 @@ import { sharedDb, webOrigin } from '../fixtures/app.js';
 import { signUp } from '../helpers/auth.js';
 import { buildMembership, buildOrganization } from '../helpers/identity-rows.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
-import { collect, emitWithAck } from '../helpers/socket-harness.js';
+import { collect, dropTransport, emitWithAck } from '../helpers/socket-harness.js';
 import { pause, waitUntil } from '../helpers/waiting.js';
 
 type Actor = Awaited<ReturnType<typeof signUp>>;
@@ -219,6 +219,29 @@ describe('org:join', () => {
     await pause(150);
 
     expect(client.recovered).toBe(true);
+    expect(events).toEqual([{ n: 1 }]);
+  });
+
+  it('SEG-04 a recovered connection re-checks the session and an expired one is refused', async () => {
+    const owner = await signUp(server.app);
+    const orgId = owner.body.organization.id;
+    const client = await connected(owner.cookie);
+    const events = collect(client, 'probe');
+    await join(client, orgId);
+    server.hub.publishToOrganization(orgId, 'probe', { n: 1 });
+    await waitUntil(() => events.length === 1);
+    await dropTransport(client);
+    const original = now;
+    now = new Date(original.getTime() + SESSION_ABSOLUTE_TTL_MS + 1000);
+
+    try {
+      server.hub.publishToOrganization(orgId, 'probe', { n: 2 });
+      expect(await server.resume(client)).toBe('UNAUTHENTICATED');
+    } finally {
+      now = original;
+    }
+    await pause(100);
+    expect(client.connected).toBe(false);
     expect(events).toEqual([{ n: 1 }]);
   });
 });

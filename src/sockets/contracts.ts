@@ -45,19 +45,22 @@ export const userRoom = (userId: string): string => `user:${userId}`;
 
 export const sessionRoom = (sessionId: string): string => `session:${sessionId}`;
 
+export const visitorRoom = (visitorId: string): string => `visitor:${visitorId}`;
+
 export const ORGANIZATION_ROOM_PREFIX = 'org:';
 
 export interface SocketEventContract {
-  namespace: string;
-  direction: 'client-to-server' | 'server-to-client';
+  direction: 'client-to-server' | 'server-to-client' | 'both';
   description: string;
   payload: z.ZodType;
+  clientPayload?: z.ZodType;
   ack?: z.ZodType;
 }
 
-export const socketEventContracts: Readonly<Record<string, SocketEventContract>> = {
+export type SocketEventContracts = Readonly<Record<string, SocketEventContract>>;
+
+export const staffEventContracts: SocketEventContracts = {
   [ORG_JOIN_EVENT]: {
-    namespace: STAFF_NAMESPACE,
     direction: 'client-to-server',
     description:
       'Joins the room of one organization the user belongs to and leaves the previous one. Answers NOT_FOUND for a non-member or deleted organization.',
@@ -65,14 +68,12 @@ export const socketEventContracts: Readonly<Record<string, SocketEventContract>>
     ack: SocketAckSchema,
   },
   [MEMBER_REMOVED_EVENT]: {
-    namespace: STAFF_NAMESPACE,
     direction: 'server-to-client',
     description:
       'Sent to every socket of a user who was removed from an organization or left it. The sockets are removed from that organization room right after.',
     payload: MemberRemovedPayloadSchema,
   },
   [DOCUMENT_STATUS_EVENT]: {
-    namespace: STAFF_NAMESPACE,
     direction: 'server-to-client',
     description:
       'Sent to the organization room when a document is queued, starts processing, advances in whole 10 % steps while embedding, becomes ready or fails. errorCode is set only when the status is failed.',
