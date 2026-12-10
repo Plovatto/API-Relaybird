@@ -1,0 +1,33 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { buildTestApp } from '../../fixtures/app.js';
+
+interface OpenApiDocument {
+  paths: Record<string, Record<string, unknown>>;
+  components: { schemas: Record<string, unknown> };
+}
+
+describe('widget messages OpenAPI', () => {
+  it('documents POST /api/widget/messages with the visitor token, the key header and the error codes', async () => {
+    const response = await request(buildTestApp()).get('/docs/openapi.json');
+    const document = response.body as OpenApiDocument;
+    const path = document.paths['/api/widget/messages'];
+
+    expect(Object.keys(path ?? {})).toEqual(['post']);
+    expect(path?.['post']).toMatchObject({
+      security: [{ VisitorToken: [] }],
+      parameters: [{ name: 'X-Relaybird-Key', in: 'header', required: true }],
+      responses: {
+        '200': {},
+        '400': {},
+        '401': {},
+        '403': {},
+        '404': {},
+        '429': {},
+      },
+    });
+    expect(Object.keys(document.components.schemas)).toEqual(
+      expect.arrayContaining(['SendWidgetMessageBody', 'SendWidgetMessageResponse']) as string[],
+    );
+  });
+});

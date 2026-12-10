@@ -1,0 +1,34 @@
+import { Router, type RequestHandler } from 'express';
+import type { KeyedEventLimiter } from '../../sockets/event-limiter.js';
+import { getVisitor } from '../widget/visitor-auth.js';
+import {
+  createWidgetMessagesController,
+  type WidgetMessagesControllerDeps,
+} from './widget-messages.controller.js';
+import { rateLimited } from './visitor-message-limits.js';
+
+export interface WidgetMessagesRouterDeps extends WidgetMessagesControllerDeps {
+  requireVisitor: RequestHandler;
+  messageLimiter: KeyedEventLimiter;
+}
+
+export const createWidgetMessagesRouter = ({
+  requireVisitor,
+  messageLimiter,
+  ...deps
+}: WidgetMessagesRouterDeps): Router => {
+  const controller = createWidgetMessagesController(deps);
+
+  const limitPerVisitor: RequestHandler = (req, _res, next) => {
+    const { visitorId } = getVisitor(req);
+    if (messageLimiter.allow(visitorId)) {
+      next();
+      return;
+    }
+    next(rateLimited(messageLimiter.retryAfterSeconds(visitorId)));
+  };
+
+  const router = Router();
+  router.post('/api/widget/messages', requireVisitor, limitPerVisitor, controller.send);
+  return router;
+};

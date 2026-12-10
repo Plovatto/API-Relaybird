@@ -1,0 +1,51 @@
+import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import { z } from '../../lib/zod.js';
+import { VISITOR_KEY_HEADER } from '../widget/visitor-auth.js';
+import {
+  SendWidgetMessageBodySchema,
+  SendWidgetMessageResponseSchema,
+} from './widget-messages.model.js';
+
+const KeyHeaderSchema = z.object({
+  [VISITOR_KEY_HEADER]: z
+    .string()
+    .openapi({ description: 'The current public key of the organization.' }),
+});
+
+const errorResponse = (description: string) => ({
+  description,
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
+});
+
+export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void => {
+  const body = registry.register('SendWidgetMessageBody', SendWidgetMessageBodySchema);
+  const response = registry.register('SendWidgetMessageResponse', SendWidgetMessageResponseSchema);
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/widget/messages',
+    summary: 'Send a visitor message and receive the answer',
+    description:
+      'Alternative to the visitor socket. The same clientId sent twice returns the stored message with answer null and does nothing else. A closed conversation never receives messages: the next message opens a new one.',
+    tags: ['widget'],
+    security: [{ VisitorToken: [] }],
+    request: {
+      headers: KeyHeaderSchema,
+      body: { content: { 'application/json': { schema: body } } },
+    },
+    responses: {
+      200: {
+        description:
+          'The stored visitor message and the final validated AI message, or null when the conversation is waiting for a person, a person was requested or the message was a repeat. The visitor room also receives message:new, message:delta, message:done, typing and conversation:status.',
+        content: { 'application/json': { schema: response } },
+      },
+      400: errorResponse('VALIDATION_FAILED: empty message, over 1,000 characters or bad shape.'),
+      401: errorResponse('VISITOR_SESSION_INVALID: missing, malformed, unknown or expired token.'),
+      403: errorResponse('ORIGIN_NOT_ALLOWED: the Origin header is not the web application.'),
+      404: errorResponse('WIDGET_DISABLED: the public key was rotated or the organization deleted.'),
+      429: errorResponse(
+        'RATE_LIMITED: more than 10 messages per minute or 100 per day per visitor (20 per day in the demo organization), or more than 60 per hour per IP and organization. details.retryAfterSeconds and Retry-After say when to retry.',
+      ),
+    },
+  });
+};

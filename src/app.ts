@@ -18,16 +18,25 @@ import type { PasswordHasher } from './lib/password.js';
 import type { HostResolver } from './lib/ssrf-guard.js';
 import { createDocsRouter } from './openapi/index.js';
 import type { RealtimeHub } from './sockets/index.js';
-import { createAssistantModule } from './modules/assistant/index.js';
+import { createAnswerEngine, createAssistantModule } from './modules/assistant/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import {
+  createVisitorMessagingModule,
+  createVisitorMessagingPort,
+  type VisitorMessagingPort,
+} from './modules/conversations/index.js';
 import { createDocumentsModule } from './modules/documents/index.js';
 import { createFaqModule } from './modules/faq/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
 import { createMembersModule } from './modules/members/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
-import { createWidgetPublicModule, createWidgetSettingsModule } from './modules/widget/index.js';
+import {
+  createVisitorAuth,
+  createWidgetPublicModule,
+  createWidgetSettingsModule,
+} from './modules/widget/index.js';
 import { corsPolicy } from './middleware/cors.js';
 import { globalRateLimit } from './middleware/rate-limit.js';
 import { originCheck } from './middleware/origin-check.js';
@@ -43,6 +52,7 @@ export interface AppDeps {
   passwordHasher: PasswordHasher;
   clock?: Clock;
   realtime?: RealtimeHub;
+  visitorMessaging?: VisitorMessagingPort;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;
@@ -60,6 +70,7 @@ export const createApp = ({
   passwordHasher,
   clock = systemClock,
   realtime,
+  visitorMessaging = createVisitorMessagingPort(clock),
   rateLimit = globalRateLimitFor(env.GLOBAL_RATE_LIMIT_PER_MINUTE),
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
@@ -120,16 +131,14 @@ export const createApp = ({
     }).router,
   );
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
-  app.use(
-    createAssistantModule({
-      db,
-      clock,
-      audit,
-      llm,
-      logger,
-      limits: { platformDailyLlmLimit: env.PLATFORM_DAILY_LLM_LIMIT },
-    }).router,
-  );
+  const engine = createAnswerEngine({
+    db,
+    llm,
+    clock,
+    logger,
+    limits: { platformDailyLlmLimit: env.PLATFORM_DAILY_LLM_LIMIT },
+  });
+  app.use(createAssistantModule({ db, clock, audit, engine }).router);
   app.use(
     createWidgetSettingsModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router,
   );
@@ -144,6 +153,17 @@ export const createApp = ({
     }).router,
   );
   app.use(widget.sessionsRouter);
+  app.use(
+    createVisitorMessagingModule({
+      db,
+      clock,
+      logger,
+      engine,
+      requireVisitor: createVisitorAuth({ db, clock }).requireVisitor,
+      port: visitorMessaging,
+      ...(realtime ? { realtime } : {}),
+    }).router,
+  );
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
