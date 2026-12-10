@@ -1,4 +1,0 @@
-relaybird-api.plovatto.dev {
-	encode zstd gzip
-	reverse_proxy 127.0.0.1:3101
-}

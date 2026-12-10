@@ -23,12 +23,12 @@ Every push to `main` publishes the image to `ghcr.io/plovatto/relaybird-api` wit
 
 ## Deploy (VM)
 
-The files in [`deploy/`](deploy) run the published image on a single VM behind Caddy. Production boot needs a real LLM provider, which arrives in Phase 3: the server refuses `LLM_PROVIDER=fake` in production, Gemini chat and embeddings are implemented (`GEMINI_CHAT_MODELS` is a comma-separated list tried in order), and Groq chat is implemented (`GROQ_MODELS`, same format). `LLM_PROVIDER` picks which provider's models are tried first; the other provider's follow when its key is set, and embeddings always use Gemini.
+The files in [`deploy/`](deploy) run the published image on a single VM, reached through a Cloudflare Tunnel, so the VM opens no port and its own reverse proxy stays untouched. Production boot needs a real LLM provider, which arrives in Phase 3: the server refuses `LLM_PROVIDER=fake` in production, Gemini chat and embeddings are implemented (`GEMINI_CHAT_MODELS` is a comma-separated list tried in order), and Groq chat is implemented (`GROQ_MODELS`, same format). `LLM_PROVIDER` picks which provider's models are tried first; the other provider's follow when its key is set, and embeddings always use Gemini.
 
 1. Copy `deploy/compose.yaml` to `/opt/relaybird/compose.yaml`.
-2. Create `/etc/relaybird/api.env` from `.env.example` with `NODE_ENV=production` and real values, then run `chmod 600 /etc/relaybird/api.env`.
-3. Start the API with `docker compose -f /opt/relaybird/compose.yaml up -d`. It listens on `127.0.0.1:3101` only.
-4. Add `import /opt/relaybird/Caddyfile.relaybird` to the VM's main Caddyfile (manual step), copy `deploy/Caddyfile.relaybird` to that path and reload Caddy.
+2. Create `/etc/relaybird/api.env` from `.env.example` with `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` and real values, then run `chmod 600 /etc/relaybird/api.env`.
+3. In Cloudflare Zero Trust, create a tunnel, add the public hostname `relaybird-api.plovatto.dev` pointing to `http://api:3001`, and save its token as `TUNNEL_TOKEN=<token>` in `/etc/relaybird/tunnel.env` (`chmod 600`).
+4. Start the stack with `docker compose -f /opt/relaybird/compose.yaml up -d`. The API listens on `127.0.0.1:3101` on the host, and the `tunnel` service starts once the API is healthy.
 5. Copy `deploy/systemd/relaybird-update.service` and `deploy/systemd/relaybird-update.timer` to `/etc/systemd/system/` and run `systemctl daemon-reload && systemctl enable --now relaybird-update.timer`. Every 15 minutes it pulls the latest image, recreates the container if it changed and prunes images older than a week.
 
 The pull request workflow `deploy.yml` validates the compose file with `docker compose config`.
