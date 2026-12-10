@@ -1,7 +1,13 @@
 import { and, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { Database } from '../../database/client.js';
-import { messages, type Message, type MessageOutcome } from '../../database/schema/index.js';
+import {
+  memberships,
+  messages,
+  users,
+  type Message,
+  type MessageOutcome,
+} from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
 import type { SystemMessageKey } from './system-messages.js';
 
@@ -181,4 +187,35 @@ export const findPreviousAiOutcome = async (
     .orderBy(desc(messages.createdAt), desc(messages.id))
     .limit(1);
   return row?.outcome ?? null;
+};
+
+export interface VisitorConversationMessage {
+  message: Message;
+  agentDisplayName: string | null;
+}
+
+export const listVisitorConversationMessages = async (
+  db: Database,
+  organizationId: string,
+  conversationId: string,
+  limit: number,
+): Promise<VisitorConversationMessage[]> => {
+  const rows = await db
+    .select({ message: messages, agentDisplayName: users.name })
+    .from(messages)
+    .leftJoin(memberships, eq(memberships.id, messages.authorMembershipId))
+    .leftJoin(users, eq(users.id, memberships.userId))
+    .where(
+      scoped(db, organizationId).within(
+        messages,
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.status, 'final'),
+          eq(messages.isInternalNote, false),
+        ),
+      ),
+    )
+    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .limit(limit);
+  return rows.reverse();
 };

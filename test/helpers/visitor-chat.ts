@@ -8,6 +8,8 @@ import {
   messages,
   unansweredQuestions,
   type NewAssistantSettings,
+  type NewConversation,
+  type NewMessage,
   type NewOrganization,
   type NewVisitor,
 } from '../../src/database/schema/index.js';
@@ -19,8 +21,12 @@ import { buildTestApp, sharedDb, webOrigin } from '../fixtures/app.js';
 import { insertKnowledge, type KnowledgeEntry } from './assistant-knowledge.js';
 import { createRealtimeSpy } from './realtime-spy.js';
 import { seedVisitorSession } from './widget-public-rows.js';
+import { buildConversation, buildMessage } from './widget-rows.js';
 
 export const CHAT_NOW = new Date('2026-06-01T10:00:00.000Z');
+
+export const secondsAfterChatStart = (seconds: number): Date =>
+  new Date(CHAT_NOW.getTime() + seconds * 1000);
 
 export const DELIVERY_ANSWER_TEXT = 'Delivery takes three business days.';
 
@@ -97,6 +103,12 @@ export const setupVisitorChat = async (options: VisitorChatOptions = {}) => {
   const send = (content: string, sendOptions: SendOptions = {}) =>
     sendAs(seed.token, content, sendOptions);
 
+  const readConversationAs = (token: string) =>
+    authorized(token, request(app).get('/api/widget/conversation'));
+
+  const actAs = (token: string, action: string, body: object = {}) =>
+    authorized(token, request(app).post(`/api/widget/${action}`).send(body));
+
   const reply = async (content: string, sendOptions: SendOptions = {}) => {
     const response = await send(content, sendOptions);
     return { response, body: response.body as SendWidgetMessageResponse };
@@ -127,6 +139,21 @@ export const setupVisitorChat = async (options: VisitorChatOptions = {}) => {
       .from(unansweredQuestions)
       .where(eq(unansweredQuestions.organizationId, seed.organizationId));
 
+  const seedConversation = async (
+    overrides: Partial<NewConversation> = {},
+    visitorId: string = seed.row.id,
+  ) => {
+    const row = buildConversation(seed.organizationId, visitorId, overrides);
+    await db.insert(conversations).values(row);
+    return row;
+  };
+
+  const seedMessage = async (conversationId: string, overrides: Partial<NewMessage> = {}) => {
+    const row = buildMessage(seed.organizationId, conversationId, overrides);
+    await db.insert(messages).values(row);
+    return row;
+  };
+
   const events = (event: string) => spy.visitorEventsOf(seed.row.id, event);
 
   return {
@@ -138,8 +165,14 @@ export const setupVisitorChat = async (options: VisitorChatOptions = {}) => {
     organizationId: seed.organizationId,
     send,
     sendAs,
+    readConversation: () => readConversationAs(seed.token),
+    readConversationAs,
+    act: (action: string, body: object = {}) => actAs(seed.token, action, body),
+    actAs,
     reply,
     events,
+    seedConversation,
+    seedMessage,
     storedMessages,
     storedConversations,
     storedCitations,

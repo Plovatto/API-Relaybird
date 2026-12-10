@@ -4,6 +4,7 @@ import { VISITOR_KEY_HEADER } from '../widget/visitor-auth.js';
 import {
   SendWidgetMessageBodySchema,
   SendWidgetMessageResponseSchema,
+  WidgetConversationResponseSchema,
 } from './widget-messages.model.js';
 
 const KeyHeaderSchema = z.object({
@@ -17,9 +18,36 @@ const errorResponse = (description: string) => ({
   content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
 });
 
+const sessionErrors = {
+  401: errorResponse('VISITOR_SESSION_INVALID: missing, malformed, unknown or expired token.'),
+  404: errorResponse('WIDGET_DISABLED: the public key was rotated or the organization deleted.'),
+};
+
 export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void => {
   const body = registry.register('SendWidgetMessageBody', SendWidgetMessageBodySchema);
   const response = registry.register('SendWidgetMessageResponse', SendWidgetMessageResponseSchema);
+  const conversationResponse = registry.register(
+    'WidgetConversationResponse',
+    WidgetConversationResponseSchema,
+  );
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/widget/conversation',
+    summary: 'Read the open conversation of the visitor',
+    description:
+      'The conversation that is not closed with its messages in order, at most the latest 200. Internal notes are never included and agent authors show only their first name. conversation is null when the visitor has no open conversation. Answered with Cache-Control: no-store.',
+    tags: ['widget'],
+    security: [{ VisitorToken: [] }],
+    request: { headers: KeyHeaderSchema },
+    responses: {
+      200: {
+        description: 'The open conversation with its visitor-safe messages, or null.',
+        content: { 'application/json': { schema: conversationResponse } },
+      },
+      ...sessionErrors,
+    },
+  });
 
   registry.registerPath({
     method: 'post',
@@ -40,11 +68,8 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
         content: { 'application/json': { schema: response } },
       },
       400: errorResponse('VALIDATION_FAILED: empty message, over 1,000 characters or bad shape.'),
-      401: errorResponse('VISITOR_SESSION_INVALID: missing, malformed, unknown or expired token.'),
+      ...sessionErrors,
       403: errorResponse('ORIGIN_NOT_ALLOWED: the Origin header is not the web application.'),
-      404: errorResponse(
-        'WIDGET_DISABLED: the public key was rotated or the organization deleted.',
-      ),
       429: errorResponse(
         'RATE_LIMITED: more than 10 messages per minute or 100 per day per visitor (20 per day in the demo organization), or more than 60 per hour per IP and organization. details.retryAfterSeconds and Retry-After say when to retry.',
       ),

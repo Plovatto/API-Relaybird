@@ -29,6 +29,7 @@ export const createWidgetMessagesRouter = ({
   };
 
   const router = Router();
+  router.get('/api/widget/conversation', requireVisitor, controller.conversation);
   router.post('/api/widget/messages', requireVisitor, limitPerVisitor, controller.send);
   return router;
 };

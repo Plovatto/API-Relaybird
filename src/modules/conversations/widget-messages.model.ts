@@ -13,5 +13,16 @@ export const SendWidgetMessageResponseSchema = z.object({
   status: z.enum(CONVERSATION_STATUSES),
 });
 
+export const WidgetConversationResponseSchema = z.object({
+  conversation: z
+    .object({
+      id: z.uuid(),
+      status: z.enum(CONVERSATION_STATUSES),
+      messages: z.array(VisitorMessageSchema),
+    })
+    .nullable(),
+});
+
 export type SendWidgetMessageBody = z.infer<typeof SendWidgetMessageBodySchema>;
 export type SendWidgetMessageResponse = z.infer<typeof SendWidgetMessageResponseSchema>;
+export type WidgetConversationResponse = z.infer<typeof WidgetConversationResponseSchema>;

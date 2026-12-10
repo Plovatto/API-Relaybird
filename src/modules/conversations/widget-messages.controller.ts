@@ -4,13 +4,18 @@ import {
   SendWidgetMessageBodySchema,
   type SendWidgetMessageResponse,
 } from './widget-messages.model.js';
+import type { VisitorActionsService } from './visitor-actions.service.js';
 import type { VisitorMessagesService } from './visitor-messages.service.js';
 
 export interface WidgetMessagesControllerDeps {
   service: Pick<VisitorMessagesService, 'submit'>;
+  actions: Pick<VisitorActionsService, 'getConversation'>;
 }
 
-export const createWidgetMessagesController = ({ service }: WidgetMessagesControllerDeps) => {
+export const createWidgetMessagesController = ({
+  service,
+  actions,
+}: WidgetMessagesControllerDeps) => {
   const send: RequestHandler = async (req, res) => {
     const body = SendWidgetMessageBodySchema.parse(req.body);
     const { message, reply } = await service.submit({
@@ -23,5 +28,10 @@ export const createWidgetMessagesController = ({ service }: WidgetMessagesContro
     res.json(response);
   };
 
-  return { send };
+  const conversation: RequestHandler = async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await actions.getConversation(getVisitor(req)));
+  };
+
+  return { send, conversation };
 };

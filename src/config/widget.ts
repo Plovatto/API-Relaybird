@@ -54,6 +54,8 @@ export const VISITOR_TOKEN = {
 
 export const VISITOR_HISTORY_MESSAGES = 6;
 
+export const VISITOR_CONVERSATION_MESSAGES = 200;
+
 export const VISITOR_MESSAGE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 10 };
 
 export const VISITOR_HANDSHAKE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 30 };
