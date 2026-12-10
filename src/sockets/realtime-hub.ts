@@ -61,7 +61,9 @@ export const createNamespaceRealtimeHub = (
   publishToOrganization: (orgId, event, payload) => {
     namespace.to(organizationRoom(orgId)).emit(event, payload);
   },
-  publishToVisitor: visitors.publishToVisitor,
+  publishToVisitor: (visitorId, event, payload) => {
+    visitors.publishToVisitor(visitorId, event, payload);
+  },
   countOrganizationSockets: (orgId) =>
     namespace.adapter.rooms.get(organizationRoom(orgId))?.size ?? 0,
   disconnectSessions: (sessionIds) => {
@@ -78,5 +80,7 @@ export const createNamespaceRealtimeHub = (
     namespace.in(room).socketsLeave(room);
     visitors.disconnectVisitors(orgId);
   },
-  disconnectVisitors: visitors.disconnectVisitors,
+  disconnectVisitors: (orgId) => {
+    visitors.disconnectVisitors(orgId);
+  },
 });

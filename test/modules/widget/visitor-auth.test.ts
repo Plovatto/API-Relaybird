@@ -4,7 +4,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { VISITOR_TOKEN } from '../../../src/config/widget.js';
 import { organizations, visitors, widgetSettings } from '../../../src/database/schema/index.js';
-import { generateSessionToken, generateVisitorToken, hashToken } from '../../../src/lib/tokens.js';
+import { generateSessionToken, generateVisitorToken } from '../../../src/lib/tokens.js';
 import { errorHandler } from '../../../src/middleware/error-handler.js';
 import { createVisitorAuth, getVisitor } from '../../../src/modules/widget/index.js';
 import { sharedDb } from '../../fixtures/app.js';

@@ -122,7 +122,8 @@ export const registerVisitorNamespace = (
     const room = visitorRoom(visitor.visitorId);
     const foreignRoom = [...socket.rooms].some((name) => name !== socket.id && name !== room);
     if (socket.recovered && foreignRoom) return 'VISITOR_SESSION_INVALID';
-    if (holdConnectionSlot(connections, visitor.visitorId, socket) !== 'held') return 'RATE_LIMITED';
+    if (holdConnectionSlot(connections, visitor.visitorId, socket) !== 'held')
+      return 'RATE_LIMITED';
     socket.data.visitor = visitor;
     if (auth.data.pageOrigin !== undefined && recordPageOrigin) {
       await recordPageOrigin(visitor, auth.data.pageOrigin).catch((error: unknown) => {
@@ -151,7 +152,7 @@ export const registerVisitorNamespace = (
   });
 
   const sendMessage = (visitor: VisitorContext, payload: unknown, ack: unknown): void => {
-    const reply = asAck<VisitorMessageSendAck>(ack);
+    const reply = asAck(ack);
     const message = VisitorMessageSendPayloadSchema.safeParse(payload);
     if (!message.success) {
       reply({ ok: false, code: 'VALIDATION_FAILED' });
@@ -188,7 +189,7 @@ export const registerVisitorNamespace = (
     socket.use(([event, ...args], next) => {
       if (event === VISITOR_EVENTS.messageSend) {
         if (messages.allow(visitor.visitorId)) next();
-        else asAck<VisitorMessageSendAck>(args[args.length - 1])({ ok: false, code: 'RATE_LIMITED' });
+        else asAck(args[args.length - 1])({ ok: false, code: 'RATE_LIMITED' });
         return;
       }
       if (event === VISITOR_EVENTS.typing) {
