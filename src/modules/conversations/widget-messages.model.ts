@@ -1,4 +1,5 @@
 import { CONVERSATION_STATUSES } from '../../database/schema/conversations.js';
+import { MESSAGE_FEEDBACK_VALUES } from '../../database/schema/messages.js';
 import { z } from '../../lib/zod.js';
 import {
   VisitorMessageSchema,
@@ -23,6 +24,15 @@ export const WidgetConversationResponseSchema = z.object({
     .nullable(),
 });
 
+export const WidgetFeedbackBodySchema = z.object({
+  messageId: z.uuid(),
+  value: z.enum(MESSAGE_FEEDBACK_VALUES).nullable(),
+});
+
+export const WidgetFeedbackResponseSchema = WidgetFeedbackBodySchema;
+
 export type SendWidgetMessageBody = z.infer<typeof SendWidgetMessageBodySchema>;
 export type SendWidgetMessageResponse = z.infer<typeof SendWidgetMessageResponseSchema>;
 export type WidgetConversationResponse = z.infer<typeof WidgetConversationResponseSchema>;
+export type WidgetFeedbackBody = z.infer<typeof WidgetFeedbackBodySchema>;
+export type WidgetFeedbackResponse = z.infer<typeof WidgetFeedbackResponseSchema>;

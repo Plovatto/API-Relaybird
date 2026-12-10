@@ -1,5 +1,13 @@
+import { eq } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
-import { memberships, users, type NewMessage } from '../../../src/database/schema/index.js';
+import {
+  conversations,
+  memberships,
+  messages,
+  users,
+  type NewMessage,
+} from '../../../src/database/schema/index.js';
 import type { WidgetConversationResponse } from '../../../src/modules/conversations/widget-messages.model.js';
 import { buildMembership, buildUser } from '../../helpers/identity-rows.js';
 import {
@@ -164,5 +172,118 @@ describe('GET /api/widget/conversation', () => {
 
     expect(response.status).toBe(401);
     expect(response.body).toMatchObject({ code: 'VISITOR_SESSION_INVALID' });
+  });
+});
+
+describe('POST /api/widget/feedback', () => {
+  const answeredChat = async () => {
+    const chat = await setupVisitorChat({
+      assistant: HANDOFF_ON,
+      knowledge: [DELIVERY_KNOWLEDGE],
+    });
+    const { body } = await chat.reply(DELIVERY_ANSWER_TEXT);
+    const answerId = body.answer?.id ?? '';
+    const storedFeedback = async () =>
+      (await chat.db.select().from(messages).where(eq(messages.id, answerId)))[0]?.feedback;
+    return { chat, answerId, storedFeedback };
+  };
+
+  it('RF-AI-10 feedback is saved, replaced and cleared on an AI answer', async () => {
+    const { chat, answerId, storedFeedback } = await answeredChat();
+
+    const saved = await chat.act('feedback', { messageId: answerId, value: 'helpful' });
+    const savedValue = await storedFeedback();
+    const replaced = await chat.act('feedback', { messageId: answerId, value: 'not_helpful' });
+    const replacedValue = await storedFeedback();
+    const cleared = await chat.act('feedback', { messageId: answerId, value: null });
+    const clearedValue = await storedFeedback();
+
+    expect(saved.status).toBe(200);
+    expect(saved.body).toEqual({ messageId: answerId, value: 'helpful' });
+    expect(savedValue).toBe('helpful');
+    expect(replaced.body).toEqual({ messageId: answerId, value: 'not_helpful' });
+    expect(replacedValue).toBe('not_helpful');
+    expect(cleared.body).toEqual({ messageId: answerId, value: null });
+    expect(clearedValue).toBeNull();
+  });
+
+  it('RF-AI-10 feedback is allowed after the conversation is closed', async () => {
+    const { chat, answerId, storedFeedback } = await answeredChat();
+    await chat.db
+      .update(conversations)
+      .set({ status: 'closed', closedAt: CHAT_NOW, closedBy: 'visitor' })
+      .where(eq(conversations.organizationId, chat.organizationId));
+
+    const response = await chat.act('feedback', { messageId: answerId, value: 'helpful' });
+
+    expect(response.status).toBe(200);
+    expect(await storedFeedback()).toBe('helpful');
+  });
+
+  it('RF-AI-10 feedback on a visitor message, a fallback or a missing message answers NOT_FOUND', async () => {
+    const { chat } = await answeredChat();
+    const conversation = (await chat.storedConversations())[0];
+    const fallback = await chat.seedMessage(conversation?.id ?? '', {
+      authorType: 'ai',
+      outcome: 'fallback',
+      content: 'Sorry',
+    });
+    const visitorMessage = (await chat.storedMessages()).find((row) => row.authorType === 'visitor');
+
+    const targets = [fallback.id, visitorMessage?.id ?? '', uuidv7()];
+    const responses = await Promise.all(
+      targets.map((messageId) => chat.act('feedback', { messageId, value: 'helpful' })),
+    );
+
+    expect(responses.map(({ status }) => status)).toEqual([404, 404, 404]);
+    expect(responses.map(({ body }) => body)).toMatchObject([
+      { code: 'NOT_FOUND' },
+      { code: 'NOT_FOUND' },
+      { code: 'NOT_FOUND' },
+    ]);
+    const stored = await chat.storedMessages();
+    expect(stored.every((row) => row.feedback === null)).toBe(true);
+  });
+
+  it('RN-18 visitor B cannot rate visitor A answers, even in the same organization', async () => {
+    const { chat, answerId, storedFeedback } = await answeredChat();
+    const other = await addVisitorSession(chat.db, chat.organizationId, CHAT_NOW, { locale: 'en' });
+
+    const response = await chat.actAs(other.token, 'feedback', {
+      messageId: answerId,
+      value: 'not_helpful',
+    });
+
+    expect(response.status).toBe(404);
+    expect(await storedFeedback()).toBeNull();
+  });
+
+  it('SEG-01 a visitor token of organization A cannot rate an answer of organization B', async () => {
+    const { chat } = await answeredChat();
+    const foreign = await answeredChat();
+
+    const response = await chat.act('feedback', {
+      messageId: foreign.answerId,
+      value: 'not_helpful',
+    });
+
+    expect(response.status).toBe(404);
+    expect(await foreign.storedFeedback()).toBeNull();
+  });
+
+  it('answers VALIDATION_FAILED for a bad message id or value and VISITOR_SESSION_INVALID without a token', async () => {
+    const { chat, answerId } = await answeredChat();
+
+    const badId = await chat.act('feedback', { messageId: 'not-a-uuid', value: 'helpful' });
+    const badValue = await chat.act('feedback', { messageId: answerId, value: 'great' });
+    const missingValue = await chat.act('feedback', { messageId: answerId });
+    const anonymous = await chat.actAs('vt_invalid', 'feedback', {
+      messageId: answerId,
+      value: 'helpful',
+    });
+
+    expect([badId, badValue, missingValue].map(({ status }) => status)).toEqual([400, 400, 400]);
+    expect(badId.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(anonymous.status).toBe(401);
   });
 });

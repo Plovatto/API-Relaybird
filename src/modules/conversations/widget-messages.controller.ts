@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { getVisitor } from '../widget/visitor-auth.js';
 import {
   SendWidgetMessageBodySchema,
+  WidgetFeedbackBodySchema,
   type SendWidgetMessageResponse,
 } from './widget-messages.model.js';
 import type { VisitorActionsService } from './visitor-actions.service.js';
@@ -9,7 +10,7 @@ import type { VisitorMessagesService } from './visitor-messages.service.js';
 
 export interface WidgetMessagesControllerDeps {
   service: Pick<VisitorMessagesService, 'submit'>;
-  actions: Pick<VisitorActionsService, 'getConversation'>;
+  actions: Pick<VisitorActionsService, 'getConversation' | 'rate'>;
 }
 
 export const createWidgetMessagesController = ({
@@ -33,5 +34,10 @@ export const createWidgetMessagesController = ({
     res.json(await actions.getConversation(getVisitor(req)));
   };
 
-  return { send, conversation };
+  const feedback: RequestHandler = async (req, res) => {
+    const body = WidgetFeedbackBodySchema.parse(req.body);
+    res.json(await actions.rate(getVisitor(req), body));
+  };
+
+  return { send, conversation, feedback };
 };

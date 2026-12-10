@@ -1,6 +1,8 @@
 import { VISITOR_CONVERSATION_MESSAGES } from '../../config/widget.js';
 import type { Database } from '../../database/client.js';
 import type { Conversation } from '../../database/schema/index.js';
+import { AppError } from '../../lib/app-error.js';
+import { messages } from '../../lib/messages.js';
 import type { RealtimeHub } from '../../sockets/realtime-hub.js';
 import { getAssistantSettings } from '../assistant/assistant.service.js';
 import type { VisitorContext } from '../widget/visitor-auth.js';
@@ -9,10 +11,15 @@ import { listCitationsForMessages } from './citations.repository.js';
 import type { ConversationsService } from './conversations.service.js';
 import {
   listVisitorConversationMessages,
+  setVisitorFeedback,
   type VisitorConversationMessage,
 } from './messages.repository.js';
 import { presentVisitorMessage } from './visitor-message.js';
-import type { WidgetConversationResponse } from './widget-messages.model.js';
+import type {
+  WidgetConversationResponse,
+  WidgetFeedbackBody,
+  WidgetFeedbackResponse,
+} from './widget-messages.model.js';
 
 export interface VisitorActionsDeps {
   db: Database;
@@ -73,7 +80,16 @@ export const createVisitorActionsService = ({ db, conversations }: VisitorAction
     };
   };
 
-  return { getConversation };
+  const rate = async (
+    { organizationId, visitorId }: VisitorContext,
+    { messageId, value }: WidgetFeedbackBody,
+  ): Promise<WidgetFeedbackResponse> => {
+    const row = await setVisitorFeedback(db, organizationId, visitorId, messageId, value);
+    if (!row) throw new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
+    return { messageId, value: row.feedback };
+  };
+
+  return { getConversation, rate };
 };
 
 export type VisitorActionsService = ReturnType<typeof createVisitorActionsService>;

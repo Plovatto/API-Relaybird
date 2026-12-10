@@ -2,13 +2,16 @@ import { and, desc, eq, inArray, lt, or } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { Database } from '../../database/client.js';
 import {
+  conversations,
   memberships,
   messages,
   users,
   type Message,
+  type MessageFeedback,
   type MessageOutcome,
 } from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
+import { RATEABLE_OUTCOMES } from './answer-outcomes.js';
 import type { SystemMessageKey } from './system-messages.js';
 
 export interface NewSystemMessage {
@@ -218,4 +221,31 @@ export const listVisitorConversationMessages = async (
     .orderBy(desc(messages.createdAt), desc(messages.id))
     .limit(limit);
   return rows.reverse();
+};
+
+export const setVisitorFeedback = async (
+  db: Database,
+  organizationId: string,
+  visitorId: string,
+  messageId: string,
+  value: MessageFeedback | null,
+): Promise<Message | undefined> => {
+  const tenant = scoped(db, organizationId);
+  const ownConversations = db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(tenant.within(conversations, eq(conversations.visitorId, visitorId)));
+  const [row] = await tenant.update(
+    messages,
+    { feedback: value },
+    and(
+      eq(messages.id, messageId),
+      eq(messages.authorType, 'ai'),
+      eq(messages.status, 'final'),
+      eq(messages.isInternalNote, false),
+      inArray(messages.outcome, [...RATEABLE_OUTCOMES]),
+      inArray(messages.conversationId, ownConversations),
+    ),
+  );
+  return row;
 };

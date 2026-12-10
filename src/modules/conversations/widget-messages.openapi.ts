@@ -5,6 +5,8 @@ import {
   SendWidgetMessageBodySchema,
   SendWidgetMessageResponseSchema,
   WidgetConversationResponseSchema,
+  WidgetFeedbackBodySchema,
+  WidgetFeedbackResponseSchema,
 } from './widget-messages.model.js';
 
 const KeyHeaderSchema = z.object({
@@ -23,12 +25,22 @@ const sessionErrors = {
   404: errorResponse('WIDGET_DISABLED: the public key was rotated or the organization deleted.'),
 };
 
+const writeErrors = {
+  ...sessionErrors,
+  403: errorResponse('ORIGIN_NOT_ALLOWED: the Origin header is not the web application.'),
+};
+
 export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void => {
   const body = registry.register('SendWidgetMessageBody', SendWidgetMessageBodySchema);
   const response = registry.register('SendWidgetMessageResponse', SendWidgetMessageResponseSchema);
   const conversationResponse = registry.register(
     'WidgetConversationResponse',
     WidgetConversationResponseSchema,
+  );
+  const feedbackBody = registry.register('WidgetFeedbackBody', WidgetFeedbackBodySchema);
+  const feedbackResponse = registry.register(
+    'WidgetFeedbackResponse',
+    WidgetFeedbackResponseSchema,
   );
 
   registry.registerPath({
@@ -68,10 +80,34 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
         content: { 'application/json': { schema: response } },
       },
       400: errorResponse('VALIDATION_FAILED: empty message, over 1,000 characters or bad shape.'),
-      ...sessionErrors,
-      403: errorResponse('ORIGIN_NOT_ALLOWED: the Origin header is not the web application.'),
+      ...writeErrors,
       429: errorResponse(
         'RATE_LIMITED: more than 10 messages per minute or 100 per day per visitor (20 per day in the demo organization), or more than 60 per hour per IP and organization. details.retryAfterSeconds and Retry-After say when to retry.',
+      ),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/widget/feedback',
+    summary: 'Rate an AI answer',
+    description:
+      'Saves helpful or not_helpful on an AI answer of the visitor, replaces an earlier value and clears it with null. Allowed on closed conversations.',
+    tags: ['widget'],
+    security: [{ VisitorToken: [] }],
+    request: {
+      headers: KeyHeaderSchema,
+      body: { content: { 'application/json': { schema: feedbackBody } } },
+    },
+    responses: {
+      200: {
+        description: 'The message and its feedback after the change.',
+        content: { 'application/json': { schema: feedbackResponse } },
+      },
+      400: errorResponse('VALIDATION_FAILED: messageId is not a uuid or value is not valid.'),
+      ...writeErrors,
+      404: errorResponse(
+        'NOT_FOUND: the message is not an answered or cached AI answer of a conversation of this visitor. WIDGET_DISABLED: the public key was rotated or the organization deleted.',
       ),
     },
   });

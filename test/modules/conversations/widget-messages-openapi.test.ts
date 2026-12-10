@@ -44,4 +44,20 @@ describe('widget messages OpenAPI', () => {
     });
     expect(Object.keys(document.components.schemas)).toContain('WidgetConversationResponse');
   });
+
+  it('documents POST /api/widget/feedback with the visitor token and the error codes', async () => {
+    const response = await request(buildTestApp()).get('/docs/openapi.json');
+    const document = response.body as OpenApiDocument;
+    const path = document.paths['/api/widget/feedback'];
+
+    expect(Object.keys(path ?? {})).toEqual(['post']);
+    expect(path?.['post']).toMatchObject({
+      security: [{ VisitorToken: [] }],
+      parameters: [{ name: 'X-Relaybird-Key', in: 'header', required: true }],
+      responses: { '200': {}, '400': {}, '401': {}, '403': {}, '404': {} },
+    });
+    expect(Object.keys(document.components.schemas)).toEqual(
+      expect.arrayContaining(['WidgetFeedbackBody', 'WidgetFeedbackResponse']) as string[],
+    );
+  });
 });
