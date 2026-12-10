@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generatePublicKey, isPublicKey } from '../../../src/modules/widget/public-key.js';
+import { generatePublicKey } from '../../../src/modules/widget/public-key.js';
 
 describe('widget public key', () => {
   it('RF-WID-09 a key is pk_live_ followed by 24 base62 characters', () => {
@@ -12,19 +12,5 @@ describe('widget public key', () => {
     const keys = new Set(Array.from({ length: 500 }, generatePublicKey));
 
     expect(keys.size).toBe(500);
-  });
-
-  it('RF-WID-09 isPublicKey accepts generated keys and refuses other shapes', () => {
-    expect(isPublicKey(generatePublicKey())).toBe(true);
-    for (const value of [
-      '',
-      'pk_live_',
-      'pk_live_short',
-      'pk_test_0123456789abcdefABCDEFgh',
-      'pk_live_0123456789abcdefABCDEFg-',
-      'pk_live_0123456789abcdefABCDEFghi',
-    ]) {
-      expect(isPublicKey(value)).toBe(false);
-    }
   });
 });

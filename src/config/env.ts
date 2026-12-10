@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isPublicKey } from '../modules/widget/public-key.js';
+import { isPublicKey } from '../modules/widget/widget-public.model.js';
 
 export class EnvError extends Error {
   override readonly name = 'EnvError';
