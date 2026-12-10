@@ -18,7 +18,13 @@ import {
 import { isHandoffRequest } from './handoff.js';
 import { addUsage, classifyFailure, estimateUsage, NO_USAGE, runModelCall } from './model-call.js';
 import { buildAnswerMessages, type HistoryMessage } from './prompt.js';
-import { addTokens, refundAiMessage, reserveAiMessage, type TokenUsage } from './quota.js';
+import {
+  addTokens,
+  hasAiMessageQuota,
+  refundAiMessage,
+  reserveAiMessage,
+  type TokenUsage,
+} from './quota.js';
 import { getAssistantSettings } from './assistant.service.js';
 import { resolveStandaloneQuestion, type RewriteState } from './standalone-question.js';
 import { validateAnswer, type Citation, type ValidationSource } from './validation.js';
@@ -239,7 +245,12 @@ export const createAnswerEngine = (deps: AnswerEngineDeps) => {
       return finish('ai_unavailable', fallbackText);
     }
 
+    let quotaCheck: Promise<boolean> | undefined;
+    const outOfQuota = async (): Promise<boolean> =>
+      !(await (quotaCheck ??= hasAiMessageQuota(db, organizationId, clock())));
+
     if (request.history.length > 0) {
+      if (await outOfQuota()) return finish('quota_exceeded', fallbackText);
       const rewritten = await timed(() =>
         resolveStandaloneQuestion(
           { llm, timers, reserveAttempt },
@@ -264,6 +275,7 @@ export const createAnswerEngine = (deps: AnswerEngineDeps) => {
       if (cached !== undefined) return finish('cached', cached.answer, cached.citations);
     }
 
+    if (await outOfQuota()) return finish('quota_exceeded', fallbackText);
     const search = await timed(() => retrieve(organizationId, state.standaloneQuestion));
     state.timings.searchMs = search.ms;
     if (search.value === undefined) return finish('ai_unavailable', fallbackText);

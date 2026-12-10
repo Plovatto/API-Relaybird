@@ -517,9 +517,62 @@ describe('answer engine', { timeout: PGLITE_TIMEOUT_MS }, () => {
       handoff: true,
       citations: [],
     });
-    expect(result.chunks).toHaveLength(1);
+    expect(result.chunks).toEqual([]);
+    expect(spies.embed).not.toHaveBeenCalled();
     expect(spies.stream).not.toHaveBeenCalled();
     expect(await usedMessages()).toBe(100);
+  });
+
+  it('RN-13 without quota a follow-up spends no rewrite, embedding or platform call', async () => {
+    const { ask, spies, db, organization, usedMessages, platformCalls } = await openHarness();
+    await db.insert(usageCounters).values(buildUsageCounter(organization.id, { aiMessages: 100 }));
+
+    const result = await ask('and for express?', { history: followUp });
+
+    expect(result).toMatchObject({ outcome: 'quota_exceeded', answer: FALLBACK_EN });
+    expect(spies.complete).not.toHaveBeenCalled();
+    expect(spies.embed).not.toHaveBeenCalled();
+    expect(spies.stream).not.toHaveBeenCalled();
+    expect(await platformCalls()).toBe(0);
+    expect(await usedMessages()).toBe(100);
+  });
+
+  it('RN-12 a cached answer is still served when the quota runs out', async () => {
+    const { ask, spies, db, organization, usedMessages } = await openHarness();
+    await ask();
+    await db
+      .update(usageCounters)
+      .set({ aiMessages: 100 })
+      .where(eq(usageCounters.organizationId, organization.id));
+
+    const result = await ask();
+
+    expect(result).toMatchObject({ outcome: 'cached', answer: DELIVERY_ANSWER });
+    expect(spies.embed).toHaveBeenCalledTimes(1);
+    expect(await usedMessages()).toBe(100);
+  });
+
+  it('RN-13 a quota that runs out between the check and the reservation still gives quota_exceeded', async () => {
+    const base = new FakeLlmProvider();
+    let exhaustQuota = (): Promise<unknown> => Promise.resolve();
+    const { ask, spies, db, organization } = await openHarness({
+      base: {
+        embed: async (texts) => {
+          await exhaustQuota();
+          return base.embed(texts);
+        },
+        complete: (messages, options) => base.complete(messages, options),
+        stream: (messages, options) => base.stream(messages, options),
+      },
+    });
+    exhaustQuota = () =>
+      db.insert(usageCounters).values(buildUsageCounter(organization.id, { aiMessages: 100 }));
+
+    const result = await ask();
+
+    expect(result).toMatchObject({ outcome: 'quota_exceeded', answer: FALLBACK_EN });
+    expect(result.chunks).toHaveLength(1);
+    expect(spies.stream).not.toHaveBeenCalled();
   });
 
   it('RN-13 a handoff flag is off when handoff is disabled', async () => {
