@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Added
 
 - Widget integration suite: `test-pg/widget.test.ts` runs the Phase 4 rules on real Postgres through HTTP and Socket.IO clients (a closed conversation receives no messages and the next one opens a new conversation, internal notes never reach a visitor, a visitor cannot read another visitor's conversation, a rotated key stops config, sessions, REST and sockets at once, the 1,000 character limit holds on both transports, contact without consent stores nothing, a token of one organization never reaches another, concurrent `message:send` with one `clientId` stores one message and document citation counts match the stored citations); it runs in CI with `npm run test:pg` (#150).
@@ -124,7 +126,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker image: multi-stage `Dockerfile` on a digest-pinned `node:22-slim` running as a non-root user with production dependencies only, and a Docker workflow that builds the image, smoke tests `/health` and `/docs/openapi.json` against `pgvector`, and publishes `ghcr.io/plovatto/relaybird-api` from `main` (#9).
 - VM deploy files: `deploy/compose.yaml` (project `relaybird`, loopback port 3101, memory and CPU limits, log rotation, `/health` healthcheck), Caddy site snippet, systemd timer that updates the API image, a CI check that validates the compose file and a README deploy section (#10).
 
-[Unreleased]: https://github.com/Plovatto/API-Relaybird/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Plovatto/API-Relaybird/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Plovatto/API-Relaybird/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Plovatto/API-Relaybird/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Plovatto/API-Relaybird/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Plovatto/API-Relaybird/compare/v0.0.0...v0.1.0
