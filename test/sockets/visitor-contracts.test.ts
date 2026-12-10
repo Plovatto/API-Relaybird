@@ -23,6 +23,7 @@ const visitorMessage = (overrides: Record<string, unknown> = {}) => ({
   ],
   offerHandoff: false,
   canRate: true,
+  feedback: null,
   createdAt: '2026-06-01T10:00:00.000Z',
   ...overrides,
 });
@@ -60,6 +61,15 @@ describe('visitor message contract', () => {
 
     expect(VisitorMessageSchema.safeParse(leaking).success).toBe(false);
     expect(VisitorMessageSchema.safeParse(withDocument).success).toBe(false);
+  });
+
+  it('RF-AI-10 the message carries the rating as helpful, not_helpful or null', () => {
+    for (const feedback of ['helpful', 'not_helpful', null]) {
+      expect(VisitorMessageSchema.safeParse(visitorMessage({ feedback })).success).toBe(true);
+    }
+    expect(VisitorMessageSchema.safeParse(visitorMessage({ feedback: 'great' })).success).toBe(
+      false,
+    );
   });
 
   it('RF-HUM-03 agent authors carry a single first name', () => {

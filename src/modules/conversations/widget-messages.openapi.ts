@@ -35,6 +35,13 @@ const writeErrors = {
   403: errorResponse('ORIGIN_NOT_ALLOWED: the Origin header is not the web application.'),
 };
 
+const actionErrors = {
+  ...writeErrors,
+  429: errorResponse(
+    'RATE_LIMITED: more than 20 visitor actions (feedback, handoff, contact and close together) per minute per visitor. details.retryAfterSeconds and Retry-After say when to retry.',
+  ),
+};
+
 export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void => {
   const body = registry.register('SendWidgetMessageBody', SendWidgetMessageBodySchema);
   const response = registry.register('SendWidgetMessageResponse', SendWidgetMessageResponseSchema);
@@ -118,7 +125,7 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
         content: { 'application/json': { schema: feedbackResponse } },
       },
       400: errorResponse('VALIDATION_FAILED: messageId is not a uuid or value is not valid.'),
-      ...writeErrors,
+      ...actionErrors,
       404: errorResponse(
         'NOT_FOUND: the message is not an answered or cached AI answer of a conversation of this visitor. WIDGET_DISABLED: the public key was rotated or the organization deleted.',
       ),
@@ -145,7 +152,7 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
       400: errorResponse(
         'INVALID_TRANSITION: the assistant does not own the conversation (already waiting or assigned) or the handoff is disabled in the assistant settings. VALIDATION_FAILED: unknown reason.',
       ),
-      ...writeErrors,
+      ...actionErrors,
       409: errorResponse('CONVERSATION_CLOSED: the visitor has no open conversation.'),
     },
   });
@@ -170,7 +177,7 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
       400: errorResponse(
         'CONSENT_REQUIRED: consent is not true. INVALID_TRANSITION: the conversation is not waiting. VALIDATION_FAILED: name empty or over 80 characters, or an email that is not valid or is over 254 characters.',
       ),
-      ...writeErrors,
+      ...actionErrors,
       409: errorResponse('CONVERSATION_CLOSED: the visitor has no open conversation.'),
     },
   });
@@ -189,7 +196,7 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
         description: 'The conversation is closed.',
         content: { 'application/json': { schema: closeResponse } },
       },
-      ...writeErrors,
+      ...actionErrors,
       409: errorResponse('CONVERSATION_CLOSED: the visitor has no open conversation.'),
     },
   });

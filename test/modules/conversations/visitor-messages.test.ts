@@ -94,6 +94,7 @@ describe('POST /api/widget/messages', () => {
     );
     expect(deltaText(deltas)).toBe(answer.content);
     expect(chat.events('message:done')).toEqual([answer]);
+    expect(answer).toMatchObject({ feedback: null });
     expect(chat.events('typing')).toEqual([
       { isTyping: true, by: 'ai' },
       { isTyping: false, by: 'ai' },
@@ -197,6 +198,7 @@ describe('POST /api/widget/messages', () => {
       'content',
       'conversationId',
       'createdAt',
+      'feedback',
       'id',
       'offerHandoff',
       'status',

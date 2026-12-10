@@ -89,6 +89,7 @@ const messageBody = (overrides: Partial<VisitorMessage> = {}): VisitorMessage =>
   citations: [],
   offerHandoff: false,
   canRate: false,
+  feedback: null,
   createdAt: new Date().toISOString(),
   ...overrides,
 });

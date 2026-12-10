@@ -11,6 +11,7 @@ import {
 } from '../../../src/database/schema/index.js';
 import type { WidgetConversationResponse } from '../../../src/modules/conversations/widget-messages.model.js';
 import { createLogger } from '../../../src/config/logger.js';
+import { VISITOR_ACTION_RATE_LIMIT } from '../../../src/config/widget.js';
 import { widgetPublicMessages } from '../../../src/modules/widget/widget-public.messages.js';
 import { buildMembership, buildUser } from '../../helpers/identity-rows.js';
 import { captureLines } from '../../helpers/log-capture.js';
@@ -71,6 +72,25 @@ describe('GET /api/widget/conversation', () => {
       ],
     });
     expect(body.conversation?.messages[1]).toEqual(sent.body.answer);
+  });
+
+  it("RF-AI-10 the conversation returns the visitor's rating on rated answers", async () => {
+    const chat = await setupVisitorChat({
+      assistant: HANDOFF_ON,
+      knowledge: [DELIVERY_KNOWLEDGE],
+    });
+    const sent = await chat.reply(DELIVERY_ANSWER_TEXT);
+    const answerId = sent.body.answer?.id ?? '';
+    const unrated = await chat.readConversation();
+    await chat.act('feedback', { messageId: answerId, value: 'not_helpful' });
+
+    const rated = await chat.readConversation();
+
+    const feedbackOf = (body: unknown): unknown[] =>
+      (body as WidgetConversationResponse).conversation?.messages.map(({ feedback }) => feedback) ??
+      [];
+    expect(feedbackOf(unrated.body)).toEqual([null, null]);
+    expect(feedbackOf(rated.body)).toEqual([null, 'not_helpful']);
   });
 
   it('RN-17 internal notes and streaming messages never reach the visitor and agents show a first name', async () => {
@@ -188,19 +208,19 @@ describe('GET /api/widget/conversation', () => {
   });
 });
 
-describe('POST /api/widget/feedback', () => {
-  const answeredChat = async () => {
-    const chat = await setupVisitorChat({
-      assistant: HANDOFF_ON,
-      knowledge: [DELIVERY_KNOWLEDGE],
-    });
-    const { body } = await chat.reply(DELIVERY_ANSWER_TEXT);
-    const answerId = body.answer?.id ?? '';
-    const storedFeedback = async () =>
-      (await chat.db.select().from(messages).where(eq(messages.id, answerId)))[0]?.feedback;
-    return { chat, answerId, storedFeedback };
-  };
+const answeredChat = async () => {
+  const chat = await setupVisitorChat({
+    assistant: HANDOFF_ON,
+    knowledge: [DELIVERY_KNOWLEDGE],
+  });
+  const { body } = await chat.reply(DELIVERY_ANSWER_TEXT);
+  const answerId = body.answer?.id ?? '';
+  const storedFeedback = async () =>
+    (await chat.db.select().from(messages).where(eq(messages.id, answerId)))[0]?.feedback;
+  return { chat, answerId, storedFeedback };
+};
 
+describe('POST /api/widget/feedback', () => {
   it('RF-AI-10 feedback is saved, replaced and cleared on an AI answer', async () => {
     const { chat, answerId, storedFeedback } = await answeredChat();
 
@@ -300,6 +320,48 @@ describe('POST /api/widget/feedback', () => {
     expect([badId, badValue, missingValue].map(({ status }) => status)).toEqual([400, 400, 400]);
     expect(badId.body).toMatchObject({ code: 'VALIDATION_FAILED' });
     expect(anonymous.status).toBe(401);
+  });
+});
+
+describe('visitor action rate limit', () => {
+  it('SEG-16 the 21st visitor action within a minute answers RATE_LIMITED with Retry-After', async () => {
+    const { chat, answerId } = await answeredChat();
+    const actions = ['feedback', 'handoff', 'contact', 'close'];
+
+    const responses = [];
+    for (let index = 0; index < VISITOR_ACTION_RATE_LIMIT.limit; index += 1) {
+      responses.push(
+        await chat.act(actions[index % actions.length] ?? 'feedback', {
+          messageId: answerId,
+          value: 'helpful',
+        }),
+      );
+    }
+    const limited = await chat.act('feedback', { messageId: answerId, value: 'helpful' });
+
+    expect(responses.some(({ status }) => status === 429)).toBe(false);
+    expect(limited.status).toBe(429);
+    expect(limited.body).toMatchObject({ code: 'RATE_LIMITED' });
+    expect(Number(limited.get('Retry-After'))).toBeGreaterThan(0);
+  });
+
+  it('SEG-16 the limit is per visitor and does not cover the conversation or message routes', async () => {
+    const { chat, answerId } = await answeredChat();
+    const other = await addVisitorSession(chat.db, chat.organizationId, CHAT_NOW, { locale: 'en' });
+    for (let index = 0; index < VISITOR_ACTION_RATE_LIMIT.limit; index += 1) {
+      await chat.act('feedback', { messageId: answerId, value: 'helpful' });
+    }
+
+    const blocked = await chat.act('feedback', { messageId: answerId, value: 'helpful' });
+    const otherVisitor = await chat.actAs(other.token, 'feedback', {
+      messageId: answerId,
+      value: 'helpful',
+    });
+    const conversation = await chat.readConversation();
+
+    expect(blocked.status).toBe(429);
+    expect(otherVisitor.status).toBe(404);
+    expect(conversation.status).toBe(200);
   });
 });
 

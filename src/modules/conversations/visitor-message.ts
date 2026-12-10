@@ -7,7 +7,14 @@ import {
 
 export type VisitorMessageRow = Pick<
   Message,
-  'id' | 'conversationId' | 'authorType' | 'isInternalNote' | 'content' | 'status' | 'createdAt'
+  | 'id'
+  | 'conversationId'
+  | 'authorType'
+  | 'isInternalNote'
+  | 'content'
+  | 'status'
+  | 'feedback'
+  | 'createdAt'
 > & {
   agentDisplayName: string | null;
   citations: readonly VisitorCitation[];
@@ -42,6 +49,7 @@ export const toVisitorMessage = (row: VisitorMessageRow): VisitorMessage | null 
     })),
     offerHandoff: row.offerHandoff,
     canRate: row.canRate,
+    feedback: row.feedback,
     createdAt: row.createdAt.toISOString(),
   };
 };

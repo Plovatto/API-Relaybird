@@ -1,6 +1,10 @@
 import { VISITOR_LIMITS } from '../config/widget.js';
 import { CONVERSATION_STATUSES } from '../database/schema/conversations.js';
-import { MESSAGE_AUTHOR_TYPES, MESSAGE_STATUSES } from '../database/schema/messages.js';
+import {
+  MESSAGE_AUTHOR_TYPES,
+  MESSAGE_FEEDBACK_VALUES,
+  MESSAGE_STATUSES,
+} from '../database/schema/messages.js';
 import { z } from '../lib/zod.js';
 import {
   SOCKET_ACK_ERROR_CODES,
@@ -59,6 +63,7 @@ export const VisitorMessageSchema = z.strictObject({
   citations: z.array(VisitorCitationSchema),
   offerHandoff: z.boolean(),
   canRate: z.boolean(),
+  feedback: z.enum(MESSAGE_FEEDBACK_VALUES).nullable(),
   createdAt: z.iso.datetime(),
 });
 
