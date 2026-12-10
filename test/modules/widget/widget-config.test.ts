@@ -222,4 +222,24 @@ describe('GET /api/widget/:publicKey/config', () => {
     expect(third.headers['access-control-allow-origin']).toBe('*');
     expect(third.headers['retry-after']).toBeDefined();
   });
+
+  it('SEG-16 the config limit is counted per public key and IP', async () => {
+    const keyA = await seedPublicWidget(sharedDb());
+    const keyB = await seedPublicWidget(sharedDb());
+    const app = buildTestApp({ widgetConfigRateLimit: WIDGET_CONFIG_RATE_LIMIT });
+
+    for (let attempt = 0; attempt < WIDGET_CONFIG_RATE_LIMIT.limit; attempt += 1) {
+      const response = await request(app).get(configPath(keyA.publicKey));
+      expect(response.status).toBe(200);
+    }
+    const other = await request(app).get(configPath(keyB.publicKey));
+    const unknown = await request(app).get(configPath(buildPublicKey()));
+    const overflow = await request(app).get(configPath(keyA.publicKey));
+
+    expect(other.status).toBe(200);
+    expect(unknown.status).toBe(404);
+    expect(overflow.status).toBe(429);
+    expect(overflow.body).toMatchObject({ code: 'RATE_LIMITED' });
+    expect(overflow.headers['retry-after']).toBeDefined();
+  });
 });
