@@ -144,12 +144,7 @@ const ensureDemoWidget = async (
   }
   const existing = await findWidgetSettings(db, organizationId);
   const publicKey = widgetPublicKey ?? existing?.publicKey ?? generatePublicKey();
-  await upsertWidgetSettings(
-    db,
-    organizationId,
-    { publicKey, allowedDomains, testMode },
-    clock(),
-  );
+  await upsertWidgetSettings(db, organizationId, { publicKey, allowedDomains, testMode }, clock());
   return publicKey;
 };
 

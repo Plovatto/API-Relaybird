@@ -55,7 +55,9 @@ const buildSeedDeps = (db: Database, overrides: Partial<SeedDeps> = {}): SeedDep
 });
 
 const widgetRow = async (db: Database, organizationId: string) =>
-  only(await db.select().from(widgetSettings).where(eq(widgetSettings.organizationId, organizationId)));
+  only(
+    await db.select().from(widgetSettings).where(eq(widgetSettings.organizationId, organizationId)),
+  );
 
 const organizationRows = (db: Database, slug: string) =>
   db.select().from(organizations).where(eq(organizations.slug, slug));
@@ -231,7 +233,10 @@ describe('demo organization seed', () => {
         buildSeedDeps(db, { slug: 'demo-widget-local', webOrigin: 'http://localhost:3000' }),
       );
       const remote = await seedDemoOrganization(
-        buildSeedDeps(db, { slug: 'demo-widget-remote', webOrigin: 'https://relaybird.example.com' }),
+        buildSeedDeps(db, {
+          slug: 'demo-widget-remote',
+          webOrigin: 'https://relaybird.example.com',
+        }),
       );
 
       expect(await widgetRow(db, local.organizationId)).toMatchObject({

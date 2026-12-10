@@ -16,7 +16,14 @@ describe('widget public key', () => {
 
   it('RF-WID-09 isPublicKey accepts generated keys and refuses other shapes', () => {
     expect(isPublicKey(generatePublicKey())).toBe(true);
-    for (const value of ['', 'pk_live_', 'pk_live_short', 'pk_test_0123456789abcdefABCDEFgh', 'pk_live_0123456789abcdefABCDEFg-', 'pk_live_0123456789abcdefABCDEFghi']) {
+    for (const value of [
+      '',
+      'pk_live_',
+      'pk_live_short',
+      'pk_test_0123456789abcdefABCDEFgh',
+      'pk_live_0123456789abcdefABCDEFg-',
+      'pk_live_0123456789abcdefABCDEFghi',
+    ]) {
       expect(isPublicKey(value)).toBe(false);
     }
   });
