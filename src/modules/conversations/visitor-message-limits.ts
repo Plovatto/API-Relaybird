@@ -40,12 +40,7 @@ export const createVisitorMessageLimits = ({ db, clock }: VisitorMessageLimitsDe
     const limit = (await isDemoOrganization(db, organizationId))
       ? DEMO_VISITOR_DAILY_MESSAGE_LIMIT
       : VISITOR_DAILY_MESSAGE_LIMIT;
-    const used = await countVisitorMessagesSince(
-      db,
-      organizationId,
-      visitorId,
-      new Date(dayStart),
-    );
+    const used = await countVisitorMessagesSince(db, organizationId, visitorId, new Date(dayStart));
     if (used >= limit) throw rateLimited(Math.max(1, Math.ceil((dayStart + DAY_MS - now) / 1000)));
     const key = `${ipKeyGenerator(address ?? 'unknown')}|${organizationId}`;
     if (!perIpAndOrganization.allow(key)) {

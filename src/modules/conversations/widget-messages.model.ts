@@ -1,6 +1,9 @@
 import { CONVERSATION_STATUSES } from '../../database/schema/conversations.js';
 import { z } from '../../lib/zod.js';
-import { VisitorMessageSchema, VisitorMessageSendPayloadSchema } from '../../sockets/visitor-contracts.js';
+import {
+  VisitorMessageSchema,
+  VisitorMessageSendPayloadSchema,
+} from '../../sockets/visitor-contracts.js';
 
 export const SendWidgetMessageBodySchema = VisitorMessageSendPayloadSchema;
 

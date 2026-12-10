@@ -27,7 +27,11 @@ describe('visitor message limits', () => {
       details: { retryAfterSeconds: 3600 },
     });
     await expect(
-      limits.assertAllowed({ organizationId: uuidv7(), address: sender.address, visitorId: uuidv7() }),
+      limits.assertAllowed({
+        organizationId: uuidv7(),
+        address: sender.address,
+        visitorId: uuidv7(),
+      }),
     ).resolves.toBeUndefined();
     await expect(
       limits.assertAllowed({ ...sender, address: '203.0.113.6', visitorId: uuidv7() }),

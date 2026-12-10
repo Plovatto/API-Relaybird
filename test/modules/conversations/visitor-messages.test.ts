@@ -48,7 +48,9 @@ const streamThenFail = (parts: readonly string[], failure: Error): AsyncIterable
     return {
       next: (): Promise<IteratorResult<string>> => {
         const value = pending.shift();
-        return value === undefined ? Promise.reject(failure) : Promise.resolve({ value, done: false });
+        return value === undefined
+          ? Promise.reject(failure)
+          : Promise.resolve({ value, done: false });
       },
     };
   },
@@ -344,7 +346,11 @@ describe('POST /api/widget/messages', () => {
 
     const { body } = await chat.reply(OFF_TOPIC);
 
-    expect(body.answer).toMatchObject({ content: FALLBACK_EN, canRate: false, offerHandoff: false });
+    expect(body.answer).toMatchObject({
+      content: FALLBACK_EN,
+      canRate: false,
+      offerHandoff: false,
+    });
     expect(chat.events('message:delta')).toEqual([]);
     const aiRow = (await chat.storedMessages()).find((row) => row.authorType === 'ai');
     expect(aiRow).toMatchObject({ outcome: 'no_match', content: FALLBACK_EN });
@@ -443,7 +449,11 @@ describe('POST /api/widget/messages', () => {
     const { body } = await chat.reply(QUESTION);
 
     expect(body.status).toBe('waiting');
-    expect(body.answer).toMatchObject({ content: FALLBACK_EN, canRate: false, offerHandoff: false });
+    expect(body.answer).toMatchObject({
+      content: FALLBACK_EN,
+      canRate: false,
+      offerHandoff: false,
+    });
     expect(await chat.storedConversations()).toMatchObject([
       { status: 'waiting', handoffReason: 'quota' },
     ]);
@@ -466,9 +476,7 @@ describe('POST /api/widget/messages', () => {
 
     expect(body.status).toBe('ai');
     expect(body.answer).toMatchObject({ content: FALLBACK_EN });
-    expect(await chat.storedConversations()).toMatchObject([
-      { status: 'ai', handoffReason: null },
-    ]);
+    expect(await chat.storedConversations()).toMatchObject([{ status: 'ai', handoffReason: null }]);
     expect(chat.events('conversation:status')).toEqual([]);
   });
 
@@ -597,18 +605,23 @@ describe('POST /api/widget/messages', () => {
     const limited = await chat.send(OFF_TOPIC);
 
     expect(limited.status).toBe(429);
-    expect(limited.body).toMatchObject({ code: 'RATE_LIMITED', details: { retryAfterSeconds: 60 } });
+    expect(limited.body).toMatchObject({
+      code: 'RATE_LIMITED',
+      details: { retryAfterSeconds: 60 },
+    });
     expect(limited.headers['retry-after']).toBe('60');
-    expect((await chat.storedMessages()).filter((row) => row.authorType === 'visitor')).toHaveLength(
-      10,
-    );
+    expect(
+      (await chat.storedMessages()).filter((row) => row.authorType === 'visitor'),
+    ).toHaveLength(10);
   });
 
   it('SEG-11 the 101st message of the day is rejected and the previous day does not count', async () => {
     const rejected = await setupVisitorChat();
     const allowed = await setupVisitorChat();
     const seedDay = async (chat: typeof rejected, createdAt: Date, total: number) => {
-      const open = buildConversation(chat.organizationId, chat.visitorId, { lastMessageAt: createdAt });
+      const open = buildConversation(chat.organizationId, chat.visitorId, {
+        lastMessageAt: createdAt,
+      });
       await chat.db.insert(conversations).values(open);
       await chat.db
         .insert(messages)

@@ -109,7 +109,11 @@ describe('visitor messaging over the socket', () => {
 
     const first = await emitWithAck(client, 'message:send', payload(DELIVERY_ANSWER_TEXT, 'again'));
     await waitUntil(() => done.length === 1);
-    const second = await emitWithAck(client, 'message:send', payload(DELIVERY_ANSWER_TEXT, 'again'));
+    const second = await emitWithAck(
+      client,
+      'message:send',
+      payload(DELIVERY_ANSWER_TEXT, 'again'),
+    );
     await pause(150);
 
     expect(second).toEqual(first);
@@ -132,7 +136,10 @@ describe('visitor messaging over the socket', () => {
 
     expect(acks.every((ack) => (ack as { ok: boolean }).ok)).toBe(true);
     expect(overRest.status).toBe(429);
-    expect(overRest.body).toMatchObject({ code: 'RATE_LIMITED', details: { retryAfterSeconds: 60 } });
+    expect(overRest.body).toMatchObject({
+      code: 'RATE_LIMITED',
+      details: { retryAfterSeconds: 60 },
+    });
     expect(overSocket).toEqual({ ok: false, code: 'RATE_LIMITED', retryAfterSeconds: 60 });
   });
 

@@ -16,10 +16,7 @@ import {
 } from '../../../src/modules/conversations/conversations.service.js';
 import { createVisitorMessageLimits } from '../../../src/modules/conversations/visitor-message-limits.js';
 import { createVisitorMessagesService } from '../../../src/modules/conversations/visitor-messages.service.js';
-import type {
-  AnswerRequest,
-  AnswerResult,
-} from '../../../src/modules/assistant/answer-engine.js';
+import type { AnswerRequest, AnswerResult } from '../../../src/modules/assistant/answer-engine.js';
 import { sharedDb } from '../../fixtures/app.js';
 import { buildUsageCounter } from '../../helpers/assistant-rows.js';
 import { captureLines } from '../../helpers/log-capture.js';
@@ -61,8 +58,7 @@ const closeConversation = (conversationId: string) =>
     .where(eq(conversations.id, conversationId));
 
 const setup = async (
-  answer: (request: AnswerRequest) => Promise<AnswerResult> = () =>
-    Promise.resolve(answerResult()),
+  answer: (request: AnswerRequest) => Promise<AnswerResult> = () => Promise.resolve(answerResult()),
   adjust: (service: ConversationsService) => ConversationsService = (service) => service,
 ) => {
   const db = sharedDb();

@@ -42,7 +42,9 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
       400: errorResponse('VALIDATION_FAILED: empty message, over 1,000 characters or bad shape.'),
       401: errorResponse('VISITOR_SESSION_INVALID: missing, malformed, unknown or expired token.'),
       403: errorResponse('ORIGIN_NOT_ALLOWED: the Origin header is not the web application.'),
-      404: errorResponse('WIDGET_DISABLED: the public key was rotated or the organization deleted.'),
+      404: errorResponse(
+        'WIDGET_DISABLED: the public key was rotated or the organization deleted.',
+      ),
       429: errorResponse(
         'RATE_LIMITED: more than 10 messages per minute or 100 per day per visitor (20 per day in the demo organization), or more than 60 per hour per IP and organization. details.retryAfterSeconds and Retry-After say when to retry.',
       ),

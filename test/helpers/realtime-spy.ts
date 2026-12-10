@@ -33,7 +33,9 @@ export const createRealtimeSpy = () => {
     events.filter((entry) => entry.organizationId === organizationId);
   const visitorEventsOf = (visitorId: string, event?: string): unknown[] =>
     visitorEvents
-      .filter((entry) => entry.visitorId === visitorId && (event === undefined || entry.event === event))
+      .filter(
+        (entry) => entry.visitorId === visitorId && (event === undefined || entry.event === event),
+      )
       .map((entry) => entry.payload);
   return { events, visitorEvents, visitorDisconnections, realtime, publishedTo, visitorEventsOf };
 };

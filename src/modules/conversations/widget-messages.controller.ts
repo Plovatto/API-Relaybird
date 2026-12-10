@@ -1,6 +1,9 @@
 import type { RequestHandler } from 'express';
 import { getVisitor } from '../widget/visitor-auth.js';
-import { SendWidgetMessageBodySchema, type SendWidgetMessageResponse } from './widget-messages.model.js';
+import {
+  SendWidgetMessageBodySchema,
+  type SendWidgetMessageResponse,
+} from './widget-messages.model.js';
 import type { VisitorMessagesService } from './visitor-messages.service.js';
 
 export interface WidgetMessagesControllerDeps {
