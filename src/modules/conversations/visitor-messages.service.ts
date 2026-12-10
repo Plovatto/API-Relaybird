@@ -74,6 +74,12 @@ type VisitorMessageExtras = Partial<
   Pick<VisitorMessageRow, 'citations' | 'offerHandoff' | 'canRate'>
 >;
 
+interface StoredVisitorMessage {
+  conversation: Conversation;
+  row: Message;
+  created: boolean;
+}
+
 interface AnswerJob {
   visitor: VisitorContext;
   conversation: Conversation;
@@ -170,26 +176,46 @@ export const createVisitorMessagesService = ({
   };
 
   const storeVisitorMessage = async (
-    organizationId: string,
-    conversationId: string,
+    conversation: Conversation,
     { clientId, content }: Pick<SendVisitorMessageInput, 'clientId' | 'content'>,
-  ): Promise<{ row: Message; created: boolean }> => {
+  ): Promise<StoredVisitorMessage | null> => {
+    const { organizationId, id: conversationId } = conversation;
     const now = clock();
-    let row: Message;
     try {
-      row = await insertVisitorMessage(db, organizationId, {
-        conversationId,
-        clientId,
-        content,
-        now,
+      return await db.transaction(async (tx) => {
+        const status = await lockConversationStatus(tx, organizationId, conversationId);
+        if (status === undefined || status === 'closed') return null;
+        const row = await insertVisitorMessage(tx, organizationId, {
+          conversationId,
+          clientId,
+          content,
+          now,
+        });
+        await touchLastMessage(tx, organizationId, conversationId, now);
+        return { conversation: { ...conversation, status }, row, created: true };
       });
     } catch (error) {
       const existing = await findMessageByClientId(db, organizationId, conversationId, clientId);
       if (!existing) throw error;
-      return { row: existing, created: false };
+      return { conversation, row: existing, created: false };
     }
-    await touchLastMessage(db, organizationId, conversationId, now);
-    return { row, created: true };
+  };
+
+  const placeVisitorMessage = async (
+    input: SendVisitorMessageInput,
+    known: Conversation | undefined,
+  ): Promise<StoredVisitorMessage> => {
+    const stored = await storeVisitorMessage(
+      known ?? (await openConversation(input.visitor, input.pageUrl)),
+      input,
+    );
+    if (stored) return stored;
+    const reopened = await storeVisitorMessage(
+      await openConversation(input.visitor, input.pageUrl),
+      input,
+    );
+    if (!reopened) throw new Error('A new conversation closed before its first message');
+    return reopened;
   };
 
   const moveToWaiting = async (
@@ -352,26 +378,20 @@ export const createVisitorMessagesService = ({
 
   const submit = (input: SendVisitorMessageInput): Promise<SentVisitorMessage> =>
     sanitized(async () => {
-      const { visitor, address, pageUrl } = input;
+      const { visitor, address } = input;
       const { organizationId, visitorId } = visitor;
-      let conversation = await conversations.findOpen(db, organizationId, visitorId);
-      if (conversation) {
-        const replay = await findMessageByClientId(
-          db,
-          organizationId,
-          conversation.id,
-          input.clientId,
-        );
+      const open = await conversations.findOpen(db, organizationId, visitorId);
+      if (open) {
+        const replay = await findMessageByClientId(db, organizationId, open.id, input.clientId);
         if (replay) {
           return {
             message: present(replay),
-            reply: Promise.resolve({ answer: null, status: conversation.status }),
+            reply: Promise.resolve({ answer: null, status: open.status }),
           };
         }
       }
       await limits.assertAllowed({ organizationId, visitorId, address });
-      conversation ??= await openConversation(visitor, pageUrl);
-      const { row, created } = await storeVisitorMessage(organizationId, conversation.id, input);
+      const { conversation, row, created } = await placeVisitorMessage(input, open);
       const message = present(row);
       if (!created) {
         return { message, reply: Promise.resolve({ answer: null, status: conversation.status }) };

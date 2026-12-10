@@ -224,6 +224,31 @@ describe('visitor messages service', () => {
     ]);
   });
 
+  it('RN-16 a conversation closed between the lookup and the insert sends the message to a new conversation', async () => {
+    let closeOnLookup = true;
+    const chat = await setup(undefined, (service) => ({
+      ...service,
+      findOpen: async (db, organizationId, visitorId) => {
+        const found = await service.findOpen(db, organizationId, visitorId);
+        if (found && closeOnLookup) {
+          closeOnLookup = false;
+          await closeConversation(found.id);
+        }
+        return found;
+      },
+    }));
+    await chat.openConversation();
+
+    const sent = await chat.send('hello');
+    const reply = await sent.reply;
+
+    expect(sent.message.conversationId).not.toBe(chat.conversationRow.id);
+    expect(await chat.rows(chat.conversationRow.id)).toEqual([]);
+    const stored = await chat.rows(sent.message.conversationId);
+    expect(stored.map((row) => row.authorType)).toEqual(['visitor', 'ai']);
+    expect(reply).toMatchObject({ status: 'ai', answer: { content: 'Done.' } });
+  });
+
   it('RN-14 an answer that finishes after a handoff to waiting is dropped', async () => {
     const gate = deferred();
     const chat = await setup(async () => {
