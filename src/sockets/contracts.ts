@@ -45,6 +45,8 @@ export const userRoom = (userId: string): string => `user:${userId}`;
 
 export const sessionRoom = (sessionId: string): string => `session:${sessionId}`;
 
+export const visitorRoom = (visitorId: string): string => `visitor:${visitorId}`;
+
 export const ORGANIZATION_ROOM_PREFIX = 'org:';
 
 export interface SocketEventContract {
