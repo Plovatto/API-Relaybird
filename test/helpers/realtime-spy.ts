@@ -7,13 +7,23 @@ export interface PublishedEvent {
   payload: unknown;
 }
 
+export interface PublishedVisitorEvent {
+  visitorId: string;
+  event: string;
+  payload: unknown;
+}
+
 export const createRealtimeSpy = () => {
   const events: PublishedEvent[] = [];
+  const visitorEvents: PublishedVisitorEvent[] = [];
   const visitorDisconnections: string[] = [];
   const realtime: RealtimeHub = {
     ...noopRealtimeHub,
     publishToOrganization: (organizationId, event, payload) => {
       events.push({ organizationId, event, payload });
+    },
+    publishToVisitor: (visitorId, event, payload) => {
+      visitorEvents.push({ visitorId, event, payload });
     },
     disconnectVisitors: (organizationId) => {
       visitorDisconnections.push(organizationId);
@@ -21,7 +31,11 @@ export const createRealtimeSpy = () => {
   };
   const publishedTo = (organizationId: string): PublishedEvent[] =>
     events.filter((entry) => entry.organizationId === organizationId);
-  return { events, visitorDisconnections, realtime, publishedTo };
+  const visitorEventsOf = (visitorId: string, event?: string): unknown[] =>
+    visitorEvents
+      .filter((entry) => entry.visitorId === visitorId && (event === undefined || entry.event === event))
+      .map((entry) => entry.payload);
+  return { events, visitorEvents, visitorDisconnections, realtime, publishedTo, visitorEventsOf };
 };
 
 export const statusesOf = (events: readonly PublishedEvent[]) =>

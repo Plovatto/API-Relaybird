@@ -1,0 +1,388 @@
+import type { Logger } from 'pino';
+import { VISITOR_HISTORY_MESSAGES } from '../../config/widget.js';
+import type { Database } from '../../database/client.js';
+import type {
+  Conversation,
+  ConversationStatus,
+  HandoffReason,
+  Message,
+  MessageOutcome,
+} from '../../database/schema/index.js';
+import { AppError } from '../../lib/app-error.js';
+import type { Clock } from '../../lib/clock.js';
+import { messages } from '../../lib/messages.js';
+import type { RealtimeHub } from '../../sockets/realtime-hub.js';
+import {
+  VISITOR_EVENTS,
+  type VisitorMessage,
+  type VisitorMessageSendAck,
+} from '../../sockets/visitor-contracts.js';
+import type { VisitorMessageHandler } from '../../sockets/visitor-namespace.js';
+import type { AnswerEngine, AnswerResult } from '../assistant/answer-engine.js';
+import { getAssistantSettings } from '../assistant/assistant.service.js';
+import { normalizeQuestion } from '../assistant/normalize-question.js';
+import type { HistoryMessage } from '../assistant/prompt.js';
+import type { VisitorContext } from '../widget/visitor-auth.js';
+import { createDeltaGate } from './answer-stream.js';
+import { insertCitations } from './citations.repository.js';
+import { createConversationQueue } from './conversation-queue.js';
+import { touchLastMessage } from './conversations.repository.js';
+import type { ConversationsService } from './conversations.service.js';
+import {
+  deleteMessage,
+  finalizeAiMessage,
+  findMessageByClientId,
+  findPreviousAiOutcome,
+  insertStreamingAiMessage,
+  insertVisitorMessage,
+  listConversationTurns,
+  type ConversationTurn,
+} from './messages.repository.js';
+import { insertUnansweredQuestion } from './unanswered.repository.js';
+import type { VisitorMessageLimits } from './visitor-message-limits.js';
+import { toVisitorMessage, type VisitorMessageRow } from './visitor-message.js';
+
+export interface VisitorMessagesDeps {
+  db: Database;
+  clock: Clock;
+  logger: Logger;
+  engine: Pick<AnswerEngine, 'answer'>;
+  conversations: ConversationsService;
+  realtime: Pick<RealtimeHub, 'publishToVisitor'>;
+  limits: VisitorMessageLimits;
+}
+
+export interface SendVisitorMessageInput {
+  visitor: VisitorContext;
+  address: string | undefined;
+  content: string;
+  clientId: string;
+  pageUrl?: string | undefined;
+}
+
+export interface VisitorReply {
+  answer: VisitorMessage | null;
+  status: ConversationStatus;
+}
+
+export interface SentVisitorMessage {
+  message: VisitorMessage;
+  reply: Promise<VisitorReply>;
+}
+
+type VisitorMessageExtras = Partial<
+  Pick<VisitorMessageRow, 'citations' | 'offerHandoff' | 'canRate'>
+>;
+
+interface AnswerJob {
+  visitor: VisitorContext;
+  conversation: Conversation;
+  question: Message;
+}
+
+const FALLBACK_OUTCOMES: readonly MessageOutcome[] = ['no_match', 'fallback'];
+const RATEABLE_OUTCOMES: readonly MessageOutcome[] = ['answered', 'cached'];
+const ESCALATION_REASONS: Partial<Record<MessageOutcome, HandoffReason>> = {
+  quota_exceeded: 'quota',
+  ai_unavailable: 'ai_unavailable',
+};
+
+const isFallback = (outcome: MessageOutcome | null): boolean =>
+  outcome !== null && FALLBACK_OUTCOMES.includes(outcome);
+
+const errorNameOf = (error: unknown): string => (error instanceof Error ? error.name : 'unknown');
+
+const toHistory = ({ authorType, content }: ConversationTurn): HistoryMessage => ({
+  role: authorType === 'visitor' ? 'user' : 'assistant',
+  content,
+});
+
+const present = (row: Message, extras: VisitorMessageExtras = {}): VisitorMessage => {
+  const view = toVisitorMessage({
+    ...row,
+    agentDisplayName: null,
+    citations: [],
+    offerHandoff: false,
+    canRate: false,
+    ...extras,
+  });
+  if (!view) throw new Error('An internal note reached the visitor serializer');
+  return view;
+};
+
+const socketFailure = (error: unknown): VisitorMessageSendAck => {
+  if (error instanceof AppError) {
+    if (error.code === 'RATE_LIMITED') {
+      const retryAfterSeconds = error.details?.['retryAfterSeconds'];
+      return {
+        ok: false,
+        code: 'RATE_LIMITED',
+        ...(typeof retryAfterSeconds === 'number' && retryAfterSeconds > 0
+          ? { retryAfterSeconds: Math.ceil(retryAfterSeconds) }
+          : {}),
+      };
+    }
+    if (error.code === 'VALIDATION_FAILED' || error.code === 'NOT_FOUND') {
+      return { ok: false, code: error.code };
+    }
+  }
+  return { ok: false, code: 'INTERNAL_ERROR' };
+};
+
+export const createVisitorMessagesService = ({
+  db,
+  clock,
+  logger,
+  engine,
+  conversations,
+  realtime,
+  limits,
+}: VisitorMessagesDeps) => {
+  const queue = createConversationQueue();
+
+  const publish = (visitorId: string, event: string, payload: unknown): void => {
+    realtime.publishToVisitor(visitorId, event, payload);
+  };
+
+  const sanitized = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error({ errorName: errorNameOf(error) }, 'visitor message failed');
+      throw new AppError(500, 'INTERNAL_ERROR', messages.INTERNAL_ERROR);
+    }
+  };
+
+  const openConversation = async (visitor: VisitorContext, pageUrl: string | undefined) => {
+    const { organizationId, visitorId, locale } = visitor;
+    try {
+      return await conversations.create(db, organizationId, {
+        visitorId,
+        locale,
+        ...(pageUrl === undefined ? {} : { pageUrl }),
+      });
+    } catch (error) {
+      const raced = await conversations.findOpen(db, organizationId, visitorId);
+      if (!raced) throw error;
+      return raced;
+    }
+  };
+
+  const storeVisitorMessage = async (
+    organizationId: string,
+    conversationId: string,
+    { clientId, content }: Pick<SendVisitorMessageInput, 'clientId' | 'content'>,
+  ): Promise<{ row: Message; created: boolean }> => {
+    const now = clock();
+    let row: Message;
+    try {
+      row = await insertVisitorMessage(db, organizationId, {
+        conversationId,
+        clientId,
+        content,
+        now,
+      });
+    } catch (error) {
+      const existing = await findMessageByClientId(db, organizationId, conversationId, clientId);
+      if (!existing) throw error;
+      return { row: existing, created: false };
+    }
+    await touchLastMessage(db, organizationId, conversationId, now);
+    return { row, created: true };
+  };
+
+  const moveToWaiting = async (
+    { visitor, conversation }: AnswerJob,
+    reason: HandoffReason,
+    announce: boolean,
+  ): Promise<{ moved: boolean; system: Message | null }> => {
+    try {
+      const system = await db.transaction(async (tx) => {
+        await conversations.transition(tx, {
+          organizationId: visitor.organizationId,
+          conversationId: conversation.id,
+          from: 'ai',
+          to: 'waiting',
+          reason,
+          handoffEnabled: true,
+        });
+        return announce
+          ? conversations.recordSystemMessage(
+              tx,
+              visitor.organizationId,
+              conversation.id,
+              'handoff_requested',
+            )
+          : null;
+      });
+      return { moved: true, system };
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'INVALID_TRANSITION') {
+        return { moved: false, system: null };
+      }
+      throw error;
+    }
+  };
+
+  const announceWaiting = (visitorId: string): void => {
+    publish(visitorId, VISITOR_EVENTS.conversationStatus, { status: 'waiting' });
+  };
+
+  const settleHandoffRequest = async (
+    job: AnswerJob,
+    streamingId: string,
+  ): Promise<VisitorReply> => {
+    const { visitor } = job;
+    await deleteMessage(db, visitor.organizationId, streamingId);
+    const { moved, system } = await moveToWaiting(job, 'expression', true);
+    if (system) publish(visitor.visitorId, VISITOR_EVENTS.messageNew, present(system));
+    if (moved) announceWaiting(visitor.visitorId);
+    return { answer: null, status: moved ? 'waiting' : job.conversation.status };
+  };
+
+  const settleAnswer = async (
+    job: AnswerJob,
+    streamingId: string,
+    result: AnswerResult,
+    handoffEnabled: boolean,
+  ): Promise<VisitorReply> => {
+    const { visitor, conversation, question } = job;
+    const { organizationId } = visitor;
+    const previous = await findPreviousAiOutcome(db, organizationId, conversation.id);
+    const unanswered = isFallback(result.outcome);
+    const stored = await db.transaction(async (tx) => {
+      const row = await finalizeAiMessage(tx, organizationId, streamingId, {
+        content: result.answer,
+        outcome: result.outcome,
+        tokensIn: result.tokensIn,
+        tokensOut: result.tokensOut,
+        latencyMs: result.timings.totalMs,
+      });
+      const citations = await insertCitations(tx, organizationId, row.id, result.citations);
+      if (unanswered) {
+        await insertUnansweredQuestion(
+          tx,
+          organizationId,
+          question.id,
+          normalizeQuestion(question.content),
+          clock(),
+        );
+      }
+      return { row, citations };
+    });
+    const answer = present(stored.row, {
+      citations: stored.citations,
+      offerHandoff: handoffEnabled && unanswered && isFallback(previous),
+      canRate: RATEABLE_OUTCOMES.includes(result.outcome),
+    });
+    publish(visitor.visitorId, VISITOR_EVENTS.messageDone, answer);
+    const reason = ESCALATION_REASONS[result.outcome];
+    if (reason !== undefined && handoffEnabled) {
+      const { moved } = await moveToWaiting(job, reason, false);
+      if (moved) {
+        announceWaiting(visitor.visitorId);
+        return { answer, status: 'waiting' };
+      }
+    }
+    return { answer, status: conversation.status };
+  };
+
+  const respond = async (job: AnswerJob): Promise<VisitorReply> => {
+    const { visitor, conversation, question } = job;
+    const { organizationId, visitorId } = visitor;
+    const current = await conversations.findOpen(db, organizationId, visitorId);
+    if (current?.id !== conversation.id) return { answer: null, status: 'closed' };
+    if (current.status !== 'ai') return { answer: null, status: current.status };
+    const settings = await getAssistantSettings(db, organizationId);
+    let streamingId: string | undefined;
+    publish(visitorId, VISITOR_EVENTS.typing, { isTyping: true, by: 'ai' });
+    try {
+      const streaming = await insertStreamingAiMessage(
+        db,
+        organizationId,
+        conversation.id,
+        clock(),
+      );
+      streamingId = streaming.id;
+      const gate = createDeltaGate((text) => {
+        publish(visitorId, VISITOR_EVENTS.messageDelta, { messageId: streaming.id, text });
+      });
+      const history = await listConversationTurns(
+        db,
+        organizationId,
+        conversation.id,
+        question.id,
+        VISITOR_HISTORY_MESSAGES,
+      );
+      const result = await engine.answer({
+        organizationId,
+        question: question.content,
+        history: history.map(toHistory),
+        locale: conversation.locale,
+        useCache: true,
+        onDelta: gate.push,
+      });
+      const settling: AnswerJob = { ...job, conversation: current };
+      return result.outcome === 'handoff_requested'
+        ? await settleHandoffRequest(settling, streaming.id)
+        : await settleAnswer(settling, streaming.id, result, settings.handoffEnabled);
+    } catch (error) {
+      if (streamingId !== undefined) {
+        await deleteMessage(db, organizationId, streamingId).catch(() => undefined);
+      }
+      throw error;
+    } finally {
+      publish(visitorId, VISITOR_EVENTS.typing, { isTyping: false, by: 'ai' });
+    }
+  };
+
+  const submit = (input: SendVisitorMessageInput): Promise<SentVisitorMessage> =>
+    sanitized(async () => {
+      const { visitor, address, pageUrl } = input;
+      const { organizationId, visitorId } = visitor;
+      let conversation = await conversations.findOpen(db, organizationId, visitorId);
+      if (conversation) {
+        const replay = await findMessageByClientId(
+          db,
+          organizationId,
+          conversation.id,
+          input.clientId,
+        );
+        if (replay) {
+          return {
+            message: present(replay),
+            reply: Promise.resolve({ answer: null, status: conversation.status }),
+          };
+        }
+      }
+      await limits.assertAllowed({ organizationId, visitorId, address });
+      conversation ??= await openConversation(visitor, pageUrl);
+      const { row, created } = await storeVisitorMessage(organizationId, conversation.id, input);
+      const message = present(row);
+      if (!created) {
+        return { message, reply: Promise.resolve({ answer: null, status: conversation.status }) };
+      }
+      publish(visitorId, VISITOR_EVENTS.messageNew, message);
+      if (conversation.status !== 'ai') {
+        return { message, reply: Promise.resolve({ answer: null, status: conversation.status }) };
+      }
+      const job: AnswerJob = { visitor, conversation, question: row };
+      const reply = queue.run(conversation.id, () => sanitized(() => respond(job)));
+      void reply.catch(() => undefined);
+      return { message, reply };
+    });
+
+  const handleSocketMessage: VisitorMessageHandler = async ({ visitor, address, message }) => {
+    try {
+      const sent = await submit({ visitor, address, ...message });
+      return { ok: true, message: sent.message };
+    } catch (error) {
+      return socketFailure(error);
+    }
+  };
+
+  return { submit, handleSocketMessage };
+};
+
+export type VisitorMessagesService = ReturnType<typeof createVisitorMessagesService>;

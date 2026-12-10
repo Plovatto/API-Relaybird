@@ -1,0 +1,265 @@
+import { eq } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
+import { describe, expect, it, vi } from 'vitest';
+import { createLogger } from '../../../src/config/logger.js';
+import { conversations, messages } from '../../../src/database/schema/index.js';
+import { createConversationsService } from '../../../src/modules/conversations/conversations.service.js';
+import { createVisitorMessageLimits } from '../../../src/modules/conversations/visitor-message-limits.js';
+import { createVisitorMessagesService } from '../../../src/modules/conversations/visitor-messages.service.js';
+import type {
+  AnswerRequest,
+  AnswerResult,
+} from '../../../src/modules/assistant/answer-engine.js';
+import { sharedDb } from '../../fixtures/app.js';
+import { createRealtimeSpy } from '../../helpers/realtime-spy.js';
+import { pause, waitUntil } from '../../helpers/waiting.js';
+import { seedVisitorSession } from '../../helpers/widget-public-rows.js';
+import { buildConversation, buildMessage } from '../../helpers/widget-rows.js';
+
+const NOW = new Date('2026-06-01T10:00:00.000Z');
+const BEFORE = new Date('2026-06-01T09:00:00.000Z').getTime();
+
+const answerResult = (overrides: Partial<AnswerResult> = {}): AnswerResult => ({
+  outcome: 'answered',
+  answer: 'Done.',
+  handoff: false,
+  standaloneQuestion: 'question',
+  chunks: [],
+  citations: [],
+  threshold: 0.65,
+  timings: { rewriteMs: 0, searchMs: 0, generationMs: 0, totalMs: 5 },
+  model: null,
+  tokensIn: 3,
+  tokensOut: 4,
+  ...overrides,
+});
+
+const deferred = () => {
+  let release: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+};
+
+const setup = async (
+  answer: (request: AnswerRequest) => Promise<AnswerResult> = () =>
+    Promise.resolve(answerResult()),
+) => {
+  const db = sharedDb();
+  const seed = await seedVisitorSession(db, NOW, { locale: 'en' });
+  const spy = createRealtimeSpy();
+  const engine = { answer: vi.fn(answer) };
+  const service = createVisitorMessagesService({
+    db,
+    clock: () => NOW,
+    logger: createLogger({ level: 'silent' }),
+    engine,
+    conversations: createConversationsService({ clock: () => NOW }),
+    realtime: spy.realtime,
+    limits: createVisitorMessageLimits({ db, clock: () => NOW }),
+  });
+  const visitor = {
+    visitorId: seed.row.id,
+    organizationId: seed.organizationId,
+    locale: 'en' as const,
+  };
+  const send = (content: string, clientId: string = uuidv7()) =>
+    service.submit({ visitor, address: '203.0.113.9', content, clientId });
+  const conversationRow = buildConversation(seed.organizationId, seed.row.id);
+  const openConversation = () => db.insert(conversations).values(conversationRow);
+  const rows = (conversationId: string) =>
+    db.select().from(messages).where(eq(messages.conversationId, conversationId));
+  return { db, seed, spy, engine, service, visitor, send, conversationRow, openConversation, rows };
+};
+
+describe('visitor messages service', () => {
+  it('history sent to the engine is the last 6 final visitor and AI messages', async () => {
+    const chat = await setup();
+    await chat.openConversation();
+    const { organizationId } = chat.seed;
+    const conversationId = chat.conversationRow.id;
+    const timeline = [
+      { authorType: 'visitor', content: 'v1' },
+      { authorType: 'ai', content: 'a1' },
+      { authorType: 'visitor', content: 'v2' },
+      { authorType: 'ai', content: 'a2' },
+      { authorType: 'visitor', content: 'v3' },
+      { authorType: 'ai', content: 'a3' },
+      { authorType: 'agent', content: 'agent words' },
+      { authorType: 'ai', content: 'half written', status: 'streaming' },
+      { authorType: 'agent', content: 'private note', isInternalNote: true },
+      { authorType: 'system', content: 'handoff_requested' },
+      { authorType: 'visitor', content: 'v4' },
+      { authorType: 'ai', content: 'a4' },
+    ] as const;
+    await chat.db.insert(messages).values(
+      timeline.map((entry, index) =>
+        buildMessage(organizationId, conversationId, {
+          ...entry,
+          createdAt: new Date(BEFORE + index * 1000),
+        }),
+      ),
+    );
+
+    const sent = await chat.send('the new question');
+    await sent.reply;
+
+    const [request] = chat.engine.answer.mock.calls[0] ?? [];
+    expect(request).toMatchObject({
+      organizationId,
+      question: 'the new question',
+      locale: 'en',
+      useCache: true,
+      history: [
+        { role: 'user', content: 'v2' },
+        { role: 'assistant', content: 'a2' },
+        { role: 'user', content: 'v3' },
+        { role: 'assistant', content: 'a3' },
+        { role: 'user', content: 'v4' },
+        { role: 'assistant', content: 'a4' },
+      ],
+    });
+    expect(JSON.stringify(request?.history)).not.toContain('private note');
+  });
+
+  it('answers queue in order within a conversation', async () => {
+    const gates = [deferred(), deferred()];
+    const chat = await setup(async (request) => {
+      await gates[request.question === 'first' ? 0 : 1]?.promise;
+      return answerResult({ answer: `answer to ${request.question}` });
+    });
+
+    const first = await chat.send('first');
+    await waitUntil(() => chat.engine.answer.mock.calls.length === 1);
+    const second = await chat.send('second');
+    gates[1]?.release();
+    await pause(80);
+
+    expect(chat.engine.answer).toHaveBeenCalledTimes(1);
+
+    gates[0]?.release();
+    const [firstReply, secondReply] = await Promise.all([first.reply, second.reply]);
+
+    expect(chat.engine.answer.mock.calls.map(([request]) => request.question)).toEqual([
+      'first',
+      'second',
+    ]);
+    expect(chat.engine.answer.mock.calls[1]?.[0].history).toEqual([
+      { role: 'user', content: 'first' },
+      { role: 'assistant', content: 'answer to first' },
+    ]);
+    expect(firstReply.answer?.content).toBe('answer to first');
+    expect(secondReply.answer?.content).toBe('answer to second');
+    const stored = await chat.rows(first.message.conversationId);
+    expect(stored.map((row) => row.content)).toEqual([
+      'first',
+      'answer to first',
+      'second',
+      'answer to second',
+    ]);
+  });
+
+  it('a queued answer is skipped when the conversation closed meanwhile', async () => {
+    const gate = deferred();
+    const chat = await setup(async () => {
+      await gate.promise;
+      return answerResult();
+    });
+
+    const first = await chat.send('first');
+    await waitUntil(() => chat.engine.answer.mock.calls.length === 1);
+    const second = await chat.send('second');
+    await chat.db
+      .update(conversations)
+      .set({ status: 'closed', closedAt: NOW, closedBy: 'visitor' })
+      .where(eq(conversations.id, first.message.conversationId));
+    gate.release();
+
+    expect(await second.reply).toEqual({ answer: null, status: 'closed' });
+    expect(chat.engine.answer).toHaveBeenCalledTimes(1);
+    await first.reply;
+  });
+
+  it('a handoff request that loses the race to a close stores no system message', async () => {
+    const chat = await setup(async (request) => {
+      await sharedDb()
+        .update(conversations)
+        .set({ status: 'closed', closedAt: NOW, closedBy: 'visitor' })
+        .where(eq(conversations.organizationId, request.organizationId));
+      return answerResult({ outcome: 'handoff_requested', answer: '' });
+    });
+
+    const sent = await chat.send('a human please');
+    await sent.reply;
+
+    const stored = await chat.rows(sent.message.conversationId);
+    expect(stored.map((row) => row.authorType)).toEqual(['visitor']);
+    expect(chat.spy.visitorEventsOf(chat.seed.row.id, 'conversation:status')).toEqual([]);
+  });
+
+  it('RN-17 a note in the conversation never reaches the visitor events', async () => {
+    const chat = await setup();
+    await chat.openConversation();
+    await chat.db.insert(messages).values(
+      buildMessage(chat.seed.organizationId, chat.conversationRow.id, {
+        authorType: 'agent',
+        isInternalNote: true,
+        content: 'private note about the refund',
+        createdAt: new Date(BEFORE),
+      }),
+    );
+
+    const sent = await chat.send('hello');
+    const reply = await sent.reply;
+
+    expect(JSON.stringify(reply)).not.toContain('private note');
+    expect(JSON.stringify(chat.spy.visitorEvents)).not.toContain('private note');
+  });
+
+  it('removes the streaming row and reports INTERNAL_ERROR when the engine throws', async () => {
+    const chat = await setup(() => Promise.reject(new Error('engine failure')));
+
+    const sent = await chat.send('hello');
+
+    await expect(sent.reply).rejects.toMatchObject({ code: 'INTERNAL_ERROR', status: 500 });
+    const stored = await chat.rows(sent.message.conversationId);
+    expect(stored.map((row) => row.authorType)).toEqual(['visitor']);
+    expect(chat.spy.visitorEventsOf(chat.seed.row.id, 'typing')).toEqual([
+      { isTyping: true, by: 'ai' },
+      { isTyping: false, by: 'ai' },
+    ]);
+  });
+
+  it('the socket handler acks the stored message', async () => {
+    const chat = await setup();
+
+    const acked = await chat.service.handleSocketMessage({
+      visitor: chat.visitor,
+      address: '203.0.113.9',
+      message: { content: 'Hi', clientId: 'socket-1' },
+    });
+
+    expect(acked).toMatchObject({ ok: true, message: { content: 'Hi', authorType: 'visitor' } });
+  });
+
+  it('SEG-11 the socket handler acks RATE_LIMITED with retryAfterSeconds above the daily limit', async () => {
+    const chat = await setup();
+    await chat.openConversation();
+    await chat.db.insert(messages).values(
+      Array.from({ length: 100 }, () =>
+        buildMessage(chat.seed.organizationId, chat.conversationRow.id, {
+          createdAt: new Date(BEFORE),
+        }),
+      ),
+    );
+
+    const acked = await chat.service.handleSocketMessage({
+      visitor: chat.visitor,
+      address: '203.0.113.9',
+      message: { content: 'Hi', clientId: 'socket-2' },
+    });
+
+    expect(acked).toEqual({ ok: false, code: 'RATE_LIMITED', retryAfterSeconds: 14 * 60 * 60 });
+  });
+});
