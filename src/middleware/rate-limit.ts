@@ -1,5 +1,5 @@
 import type { Request, RequestHandler } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import type { RateLimitConfig } from '../config/limits.js';
 import { AppError } from '../lib/app-error.js';
 import { messages } from '../lib/messages.js';
@@ -29,3 +29,9 @@ export const userRateLimit = (config: RateLimitConfig): RequestHandler =>
 
 export const organizationRateLimit = (config: RateLimitConfig): RequestHandler =>
   buildRateLimit(config, (req) => req.membership?.organization.id ?? 'unknown');
+
+export const publicKeyRateLimit = (config: RateLimitConfig): RequestHandler =>
+  buildRateLimit(
+    config,
+    (req) => `${ipKeyGenerator(req.ip ?? 'unknown')}|${String(req.params['publicKey'])}`,
+  );

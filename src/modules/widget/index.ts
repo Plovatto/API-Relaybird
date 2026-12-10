@@ -2,7 +2,7 @@ import type { Router } from 'express';
 import type { RateLimitConfig } from '../../config/limits.js';
 import type { Database } from '../../database/client.js';
 import type { Clock } from '../../lib/clock.js';
-import { globalRateLimit } from '../../middleware/rate-limit.js';
+import { globalRateLimit, publicKeyRateLimit } from '../../middleware/rate-limit.js';
 import type { RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { AuditService } from '../audit/index.js';
 import { createWidgetPublicRouters } from './widget-public.routes.js';
@@ -36,7 +36,7 @@ export const createWidgetPublicModule = ({
 }: WidgetPublicModuleDeps): { configRouter: Router; sessionsRouter: Router } =>
   createWidgetPublicRouters({
     service: createWidgetPublicService(deps),
-    configRateLimit: globalRateLimit(configRateLimit),
+    configRateLimit: publicKeyRateLimit(configRateLimit),
     sessionRateLimit: globalRateLimit(sessionRateLimit),
   });
 
