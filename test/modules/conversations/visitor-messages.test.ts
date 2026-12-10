@@ -251,7 +251,8 @@ describe('POST /api/widget/messages', () => {
     ]);
 
     expect(results.map(({ response }) => response.status)).toEqual([200, 200]);
-    expect(results[1]?.body.message.id).toBe(results[0]?.body.message.id);
+    const [first, second] = results;
+    expect(second.body.message.id).toBe(first.body.message.id);
     expect((await chat.storedMessages()).map((row) => row.authorType)).toEqual(['visitor', 'ai']);
     expect(await chat.storedConversations()).toHaveLength(1);
     expect(results.filter(({ body }) => body.answer !== null)).toHaveLength(1);
