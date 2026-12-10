@@ -9,7 +9,11 @@ import { errorHandler } from '../../../src/middleware/error-handler.js';
 import { createVisitorAuth, getVisitor } from '../../../src/modules/widget/index.js';
 import { sharedDb } from '../../fixtures/app.js';
 import { only } from '../../helpers/rows.js';
-import { buildPublicKey, seedPublicWidget } from '../../helpers/widget-public-rows.js';
+import {
+  buildPublicKey,
+  seedPublicWidget,
+  seedVisitorSession,
+} from '../../helpers/widget-public-rows.js';
 import { buildVisitor } from '../../helpers/widget-rows.js';
 
 const NOW = new Date('2026-06-01T10:00:00.000Z');
@@ -25,20 +29,8 @@ const buildProbe = (clock: () => Date = () => NOW) => {
   return { app, auth };
 };
 
-const seedVisitor = async (overrides: Partial<ReturnType<typeof buildVisitor>> = {}) => {
-  const seed = await seedPublicWidget(sharedDb());
-  const token = generateVisitorToken();
-  const row = buildVisitor(seed.organizationId, {
-    tokenHash: hashToken(token),
-    locale: 'pt',
-    firstSeenAt: NOW,
-    lastSeenAt: NOW,
-    expiresAt: new Date(NOW.getTime() + VISITOR_TOKEN.ttlMs),
-    ...overrides,
-  });
-  await sharedDb().insert(visitors).values(row);
-  return { ...seed, token, row };
-};
+const seedVisitor = (overrides: Partial<ReturnType<typeof buildVisitor>> = {}) =>
+  seedVisitorSession(sharedDb(), NOW, overrides);
 
 const probe = (
   app: express.Express,
