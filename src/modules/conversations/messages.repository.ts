@@ -118,12 +118,15 @@ export const finalizeAiMessage = async (
   return row;
 };
 
-export const deleteMessage = async (
+export const deleteStreamingMessage = async (
   db: Database,
   organizationId: string,
   messageId: string,
 ): Promise<void> => {
-  await scoped(db, organizationId).remove(messages, eq(messages.id, messageId));
+  await scoped(db, organizationId).remove(
+    messages,
+    and(eq(messages.id, messageId), eq(messages.status, 'streaming')),
+  );
 };
 
 export const listConversationTurns = async (

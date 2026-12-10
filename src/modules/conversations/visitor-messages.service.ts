@@ -26,10 +26,10 @@ import type { VisitorContext } from '../widget/visitor-auth.js';
 import { createDeltaGate } from './answer-stream.js';
 import { insertCitations } from './citations.repository.js';
 import { createConversationQueue } from './conversation-queue.js';
-import { touchLastMessage } from './conversations.repository.js';
+import { lockConversationStatus, touchLastMessage } from './conversations.repository.js';
 import type { ConversationsService } from './conversations.service.js';
 import {
-  deleteMessage,
+  deleteStreamingMessage,
   finalizeAiMessage,
   findMessageByClientId,
   findPreviousAiOutcome,
@@ -229,12 +229,22 @@ export const createVisitorMessagesService = ({
     publish(visitorId, VISITOR_EVENTS.conversationStatus, { status: 'waiting' });
   };
 
+  const escalate = async (job: AnswerJob, reason: HandoffReason): Promise<boolean> => {
+    try {
+      const { moved } = await moveToWaiting(job, reason, false);
+      return moved;
+    } catch (error) {
+      logger.error({ errorName: errorNameOf(error) }, 'visitor conversation escalation failed');
+      return false;
+    }
+  };
+
   const settleHandoffRequest = async (
     job: AnswerJob,
     streamingId: string,
   ): Promise<VisitorReply> => {
     const { visitor } = job;
-    await deleteMessage(db, visitor.organizationId, streamingId);
+    await deleteStreamingMessage(db, visitor.organizationId, streamingId);
     const { moved, system } = await moveToWaiting(job, 'expression', true);
     if (system) publish(visitor.visitorId, VISITOR_EVENTS.messageNew, present(system));
     if (moved) announceWaiting(visitor.visitorId);
@@ -252,6 +262,11 @@ export const createVisitorMessagesService = ({
     const previous = await findPreviousAiOutcome(db, organizationId, conversation.id);
     const unanswered = isFallback(result.outcome);
     const stored = await db.transaction(async (tx) => {
+      const status = await lockConversationStatus(tx, organizationId, conversation.id);
+      if (status !== 'ai') {
+        await deleteStreamingMessage(tx, organizationId, streamingId);
+        return { settled: false, status: status ?? 'closed' } as const;
+      }
       const row = await finalizeAiMessage(tx, organizationId, streamingId, {
         content: result.answer,
         outcome: result.outcome,
@@ -269,8 +284,9 @@ export const createVisitorMessagesService = ({
           clock(),
         );
       }
-      return { row, citations };
+      return { settled: true, row, citations } as const;
     });
+    if (!stored.settled) return { answer: null, status: stored.status };
     const answer = present(stored.row, {
       citations: stored.citations,
       offerHandoff: handoffEnabled && unanswered && isFallback(previous),
@@ -278,14 +294,11 @@ export const createVisitorMessagesService = ({
     });
     publish(visitor.visitorId, VISITOR_EVENTS.messageDone, answer);
     const reason = ESCALATION_REASONS[result.outcome];
-    if (reason !== undefined && handoffEnabled) {
-      const { moved } = await moveToWaiting(job, reason, false);
-      if (moved) {
-        announceWaiting(visitor.visitorId);
-        return { answer, status: 'waiting' };
-      }
+    if (reason !== undefined && handoffEnabled && (await escalate(job, reason))) {
+      announceWaiting(visitor.visitorId);
+      return { answer, status: 'waiting' };
     }
-    return { answer, status: conversation.status };
+    return { answer, status: 'ai' };
   };
 
   const respond = async (job: AnswerJob): Promise<VisitorReply> => {
@@ -329,7 +342,7 @@ export const createVisitorMessagesService = ({
         : await settleAnswer(settling, streaming.id, result, settings.handoffEnabled);
     } catch (error) {
       if (streamingId !== undefined) {
-        await deleteMessage(db, organizationId, streamingId).catch(() => undefined);
+        await deleteStreamingMessage(db, organizationId, streamingId).catch(() => undefined);
       }
       throw error;
     } finally {

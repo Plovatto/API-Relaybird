@@ -98,6 +98,19 @@ export const transition = async (
   return row ?? null;
 };
 
+export const lockConversationStatus = async (
+  db: Database,
+  organizationId: string,
+  conversationId: string,
+): Promise<ConversationStatus | undefined> => {
+  const [row] = await db
+    .select({ status: conversations.status })
+    .from(conversations)
+    .where(scoped(db, organizationId).within(conversations, eq(conversations.id, conversationId)))
+    .for('update');
+  return row?.status;
+};
+
 export const touchLastMessage = async (
   db: Database,
   organizationId: string,

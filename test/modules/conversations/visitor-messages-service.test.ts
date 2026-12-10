@@ -3,7 +3,10 @@ import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it, vi } from 'vitest';
 import { createLogger } from '../../../src/config/logger.js';
 import { conversations, messages } from '../../../src/database/schema/index.js';
-import { createConversationsService } from '../../../src/modules/conversations/conversations.service.js';
+import {
+  createConversationsService,
+  type ConversationsService,
+} from '../../../src/modules/conversations/conversations.service.js';
 import { createVisitorMessageLimits } from '../../../src/modules/conversations/visitor-message-limits.js';
 import { createVisitorMessagesService } from '../../../src/modules/conversations/visitor-messages.service.js';
 import type {
@@ -11,6 +14,7 @@ import type {
   AnswerResult,
 } from '../../../src/modules/assistant/answer-engine.js';
 import { sharedDb } from '../../fixtures/app.js';
+import { captureLines } from '../../helpers/log-capture.js';
 import { createRealtimeSpy } from '../../helpers/realtime-spy.js';
 import { pause, waitUntil } from '../../helpers/waiting.js';
 import { seedVisitorSession } from '../../helpers/widget-public-rows.js';
@@ -42,20 +46,28 @@ const deferred = () => {
   return { promise, release };
 };
 
+const closeConversation = (conversationId: string) =>
+  sharedDb()
+    .update(conversations)
+    .set({ status: 'closed', closedAt: NOW, closedBy: 'visitor' })
+    .where(eq(conversations.id, conversationId));
+
 const setup = async (
   answer: (request: AnswerRequest) => Promise<AnswerResult> = () =>
     Promise.resolve(answerResult()),
+  adjust: (service: ConversationsService) => ConversationsService = (service) => service,
 ) => {
   const db = sharedDb();
   const seed = await seedVisitorSession(db, NOW, { locale: 'en' });
   const spy = createRealtimeSpy();
   const engine = { answer: vi.fn(answer) };
+  const capture = captureLines();
   const service = createVisitorMessagesService({
     db,
     clock: () => NOW,
-    logger: createLogger({ level: 'silent' }),
+    logger: createLogger({ level: 'debug', destination: capture.destination }),
     engine,
-    conversations: createConversationsService({ clock: () => NOW }),
+    conversations: adjust(createConversationsService({ clock: () => NOW })),
     realtime: spy.realtime,
     limits: createVisitorMessageLimits({ db, clock: () => NOW }),
   });
@@ -70,7 +82,19 @@ const setup = async (
   const openConversation = () => db.insert(conversations).values(conversationRow);
   const rows = (conversationId: string) =>
     db.select().from(messages).where(eq(messages.conversationId, conversationId));
-  return { db, seed, spy, engine, service, visitor, send, conversationRow, openConversation, rows };
+  return {
+    db,
+    seed,
+    spy,
+    engine,
+    service,
+    capture,
+    visitor,
+    send,
+    conversationRow,
+    openConversation,
+    rows,
+  };
 };
 
 describe('visitor messages service', () => {
@@ -170,15 +194,80 @@ describe('visitor messages service', () => {
     const first = await chat.send('first');
     await waitUntil(() => chat.engine.answer.mock.calls.length === 1);
     const second = await chat.send('second');
-    await chat.db
-      .update(conversations)
-      .set({ status: 'closed', closedAt: NOW, closedBy: 'visitor' })
-      .where(eq(conversations.id, first.message.conversationId));
+    await closeConversation(first.message.conversationId);
     gate.release();
 
     expect(await second.reply).toEqual({ answer: null, status: 'closed' });
     expect(chat.engine.answer).toHaveBeenCalledTimes(1);
     await first.reply;
+  });
+
+  it('RN-16 an answer that finishes after the conversation closed is dropped without message:done', async () => {
+    const gate = deferred();
+    const chat = await setup(async () => {
+      await gate.promise;
+      return answerResult({ answer: 'too late' });
+    });
+
+    const sent = await chat.send('hello');
+    await waitUntil(() => chat.engine.answer.mock.calls.length === 1);
+    await closeConversation(sent.message.conversationId);
+    gate.release();
+
+    expect(await sent.reply).toEqual({ answer: null, status: 'closed' });
+    const stored = await chat.rows(sent.message.conversationId);
+    expect(stored.map((row) => row.authorType)).toEqual(['visitor']);
+    expect(chat.spy.visitorEventsOf(chat.seed.row.id, 'message:done')).toEqual([]);
+    expect(chat.spy.visitorEventsOf(chat.seed.row.id, 'typing')).toEqual([
+      { isTyping: true, by: 'ai' },
+      { isTyping: false, by: 'ai' },
+    ]);
+  });
+
+  it('RN-14 an answer that finishes after a handoff to waiting is dropped', async () => {
+    const gate = deferred();
+    const chat = await setup(async () => {
+      await gate.promise;
+      return answerResult();
+    });
+
+    const sent = await chat.send('hello');
+    await waitUntil(() => chat.engine.answer.mock.calls.length === 1);
+    await chat.db
+      .update(conversations)
+      .set({ status: 'waiting', handoffReason: 'visitor_request', handoffAt: NOW })
+      .where(eq(conversations.id, sent.message.conversationId));
+    gate.release();
+
+    expect(await sent.reply).toEqual({ answer: null, status: 'waiting' });
+    const stored = await chat.rows(sent.message.conversationId);
+    expect(stored.map((row) => row.authorType)).toEqual(['visitor']);
+    expect(chat.spy.visitorEventsOf(chat.seed.row.id, 'message:done')).toEqual([]);
+  });
+
+  it('RN-13 a failed escalation after the answer keeps the final message and logs only the error name', async () => {
+    const chat = await setup(
+      () => Promise.resolve(answerResult({ outcome: 'quota_exceeded', answer: 'fallback text' })),
+      (service) => ({
+        ...service,
+        transition: () => Promise.reject(new RangeError('connection lost to 10.0.0.5')),
+      }),
+    );
+
+    const sent = await chat.send('hello');
+    const reply = await sent.reply;
+
+    expect(reply).toMatchObject({ status: 'ai', answer: { content: 'fallback text' } });
+    const stored = await chat.rows(sent.message.conversationId);
+    expect(stored.map(({ authorType, status }) => [authorType, status])).toEqual([
+      ['visitor', 'final'],
+      ['ai', 'final'],
+    ]);
+    expect(chat.spy.visitorEventsOf(chat.seed.row.id, 'message:done')).toEqual([reply.answer]);
+    expect(chat.spy.visitorEventsOf(chat.seed.row.id, 'conversation:status')).toEqual([]);
+    expect(chat.capture.raw()).toContain('visitor conversation escalation failed');
+    expect(chat.capture.raw()).toContain('RangeError');
+    expect(chat.capture.raw()).not.toContain('10.0.0.5');
   });
 
   it('a handoff request that loses the race to a close stores no system message', async () => {
