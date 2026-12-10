@@ -11,6 +11,7 @@ import { DOCUMENT_STATUS_EVENT } from '../../src/sockets/contracts.js';
 import {
   rejectVisitorMessage,
   type VisitorMessageHandler,
+  type VisitorMessageInput,
   type VisitorTypingInput,
 } from '../../src/sockets/index.js';
 import {
@@ -96,7 +97,7 @@ const typingEvent = { isTyping: true, by: 'ai' };
 
 const missedEvent = { isTyping: false, by: 'ai' };
 
-const rateLimited = { ok: false, code: 'RATE_LIMITED' };
+const rateLimited = { ok: false, code: 'RATE_LIMITED', retryAfterSeconds: 60 };
 
 const holdHandshakes = () => {
   let open: () => void = () => undefined;
@@ -550,7 +551,7 @@ describe('message:send', () => {
   it('RF-WID-05 hands the trimmed message and the authenticated visitor to the handler and returns its ack', async () => {
     const visitor = await seedVisitor();
     const client = await connected(credentials(visitor));
-    const calls: unknown[] = [];
+    const calls: VisitorMessageInput[] = [];
     const stored = messageBody({ authorType: 'visitor', authorName: null, content: 'Hi' });
     messageHandler = (input) => {
       calls.push(input);
@@ -569,8 +570,9 @@ describe('message:send', () => {
     } finally {
       messageHandler = rejectVisitorMessage;
     }
-    expect(calls).toEqual([
+    expect(calls).toMatchObject([
       {
+        address: expect.stringContaining('127.0.0.1') as unknown,
         visitor: {
           visitorId: visitor.row.id,
           organizationId: visitor.organizationId,

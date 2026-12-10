@@ -3,6 +3,7 @@ import type { Clock } from '../lib/clock.js';
 
 export interface KeyedEventLimiter {
   allow(key: string): boolean;
+  retryAfterSeconds(key: string): number;
   size(): number;
 }
 
@@ -38,6 +39,11 @@ export const createKeyedEventLimiter = (
       }
       current.count += 1;
       return current.count <= limit;
+    },
+    retryAfterSeconds: (key) => {
+      const current = windows.get(key);
+      if (!current) return 1;
+      return Math.max(1, Math.ceil((current.start + windowMs - clock().getTime()) / 1000));
     },
     size: () => windows.size,
   };
