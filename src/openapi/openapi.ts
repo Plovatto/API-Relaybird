@@ -1,7 +1,7 @@
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { createRegistry } from './registry.js';
 
-export const API_VERSION = '0.0.0';
+const API_VERSION = '0.0.0';
 
 export const buildOpenApiDocument = () =>
   new OpenApiGeneratorV31(createRegistry().definitions).generateDocument({

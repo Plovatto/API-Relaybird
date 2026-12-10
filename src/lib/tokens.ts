@@ -8,11 +8,11 @@ import {
 } from 'node:crypto';
 import { VISITOR_TOKEN } from '../config/widget.js';
 
-export const SESSION_TOKEN_BYTES = 32;
+const SESSION_TOKEN_BYTES = 32;
 export const RECOVERY_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const RECOVERY_CODE_LENGTH = 10;
-export const RECOVERY_CODE_COUNT = 8;
-export const RECOVERY_CODE_HKDF_INFO = 'recovery-codes';
+const RECOVERY_CODE_LENGTH = 10;
+const RECOVERY_CODE_COUNT = 8;
+const RECOVERY_CODE_HKDF_INFO = 'recovery-codes';
 
 const RECOVERY_CODE_SEPARATORS = /[\s-]/g;
 

@@ -1,7 +1,7 @@
 import { z } from '../../lib/zod.js';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, UserSchema } from './auth.model.js';
 
-export const RECOVERY_CODE_INPUT_MAX_LENGTH = 64;
+const RECOVERY_CODE_INPUT_MAX_LENGTH = 64;
 
 export const RecoverBodySchema = z.object({
   email: z.string().trim().toLowerCase().min(1).max(254),
@@ -24,5 +24,4 @@ export const RegenerateRecoveryCodesResponseSchema = z.object({
 
 export type RecoverBody = z.infer<typeof RecoverBodySchema>;
 export type RecoverResponse = z.infer<typeof RecoverResponseSchema>;
-export type RegenerateRecoveryCodesBody = z.infer<typeof RegenerateRecoveryCodesBodySchema>;
 export type RegenerateRecoveryCodesResponse = z.infer<typeof RegenerateRecoveryCodesResponseSchema>;

@@ -25,7 +25,7 @@ const answerableCaseSchema = caseSchema.refine(({ expect }) => expect.cites !== 
   path: ['expect', 'cites'],
 });
 
-export type EvaluationCaseFields = z.infer<typeof caseSchema>;
+type EvaluationCaseFields = z.infer<typeof caseSchema>;
 
 const fileSchemas: Record<EvaluationGroup, z.ZodType<EvaluationCaseFields[]>> = {
   answerable: z.array(answerableCaseSchema).min(1),

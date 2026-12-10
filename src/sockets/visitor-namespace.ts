@@ -26,12 +26,12 @@ import {
   type VisitorMessageSendPayload,
 } from './visitor-contracts.js';
 
-export interface VisitorClientEvents {
+interface VisitorClientEvents {
   'message:send': (payload: unknown, ack?: unknown) => void;
   typing: (payload: unknown) => void;
 }
 
-export interface VisitorSocketData {
+interface VisitorSocketData {
   visitor: VisitorContext;
   address: string;
   handshakeSequence: number;
@@ -59,9 +59,9 @@ export interface VisitorTypingInput {
   isTyping: boolean;
 }
 
-export type VisitorTypingHandler = (input: VisitorTypingInput) => void;
+type VisitorTypingHandler = (input: VisitorTypingInput) => void;
 
-export type PageOriginRecorder = (visitor: VisitorContext, pageOrigin: string) => Promise<void>;
+type PageOriginRecorder = (visitor: VisitorContext, pageOrigin: string) => Promise<void>;
 
 export const rejectVisitorMessage: VisitorMessageHandler = () =>
   Promise.resolve({ ok: false, code: 'NOT_FOUND' });

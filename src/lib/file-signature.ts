@@ -20,14 +20,14 @@ export type FileDetection =
 
 const MEGABYTE = 1024 * 1024;
 
-export const FILE_KIND_LIMITS: Readonly<Record<FileKind, number>> = {
+const FILE_KIND_LIMITS: Readonly<Record<FileKind, number>> = {
   pdf: 10 * MEGABYTE,
   docx: 10 * MEGABYTE,
   txt: 2 * MEGABYTE,
   md: 2 * MEGABYTE,
 };
 
-export const DOCX_MAX_ENTRIES = 1000;
+const DOCX_MAX_ENTRIES = 1000;
 export const DOCX_MAX_UNCOMPRESSED_BYTES = 50 * MEGABYTE;
 
 const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d];

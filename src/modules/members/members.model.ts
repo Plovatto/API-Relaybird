@@ -5,7 +5,7 @@ export const MemberParamsSchema = z.object({ orgId: z.uuid(), memberId: z.uuid()
 
 export const MembersOrganizationParamsSchema = z.object({ orgId: z.uuid() });
 
-export const ASSIGNABLE_ROLES = ['admin', 'agent'] as const satisfies readonly Role[];
+const ASSIGNABLE_ROLES = ['admin', 'agent'] as const satisfies readonly Role[];
 
 export const UpdateMemberRoleBodySchema = z.object({ role: z.enum(ASSIGNABLE_ROLES) });
 

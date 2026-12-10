@@ -44,17 +44,6 @@ export const ASSISTANT_DEFAULTS = {
   fallback: LocalizedText;
 };
 
-export const RETRIEVAL = {
-  topK: 6,
-  efSearch: 100,
-  snippetLength: 200,
-} as const;
-
-export const ASSISTANT_PROMPT = {
-  historyMessages: 6,
-  targetWords: 180,
-} as const;
-
 export const REWRITE = {
   maxLength: 300,
   maxOutputTokens: 100,

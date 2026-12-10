@@ -31,8 +31,6 @@ export const VisitorHandshakeAuthSchema = z.object({
   pageOrigin: z.string().max(VISITOR_LIMITS.pageUrlMaxLength).optional(),
 });
 
-export type VisitorHandshakeAuth = z.infer<typeof VisitorHandshakeAuthSchema>;
-
 export const VisitorMessageSendPayloadSchema = z.object({
   content: z.string().trim().min(1).max(VISITOR_LIMITS.messageMaxLength),
   clientId: z.string().min(1).max(100),
@@ -44,7 +42,7 @@ export const VisitorMessageSendPayloadSchema = z.object({
 
 export type VisitorMessageSendPayload = z.infer<typeof VisitorMessageSendPayloadSchema>;
 
-export const VisitorCitationSchema = z.strictObject({
+const VisitorCitationSchema = z.strictObject({
   ordinal: z.number().int().positive(),
   documentTitle: z.string(),
   snippet: z.string(),
@@ -69,14 +67,14 @@ export const VisitorMessageSchema = z.strictObject({
 
 export type VisitorMessage = z.infer<typeof VisitorMessageSchema>;
 
-export const VisitorMessageDeltaPayloadSchema = z.strictObject({
+const VisitorMessageDeltaPayloadSchema = z.strictObject({
   messageId: z.uuid(),
   text: z.string(),
 });
 
 export const VisitorTypingClientPayloadSchema = z.object({ isTyping: z.boolean() });
 
-export const VisitorTypingPayloadSchema = z.strictObject({
+const VisitorTypingPayloadSchema = z.strictObject({
   isTyping: z.boolean(),
   by: z.enum(['ai', 'agent']),
 });

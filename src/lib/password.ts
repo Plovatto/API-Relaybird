@@ -26,8 +26,8 @@ export const PRODUCTION_SCRYPT_PARAMS: ScryptParams = {
 
 export const SCRYPT_SALT_BYTES = 16;
 export const SCRYPT_KEY_BYTES = 64;
-export const SCRYPT_MAX_MEMORY_BYTES = 128 * 1024 * 1024;
-export const MAX_CONCURRENT_HASHES = 2;
+const SCRYPT_MAX_MEMORY_BYTES = 128 * 1024 * 1024;
+const MAX_CONCURRENT_HASHES = 2;
 
 const FORMAT_PREFIX = 'scrypt';
 const FORMAT_PARTS = 6;

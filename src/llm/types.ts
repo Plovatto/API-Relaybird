@@ -5,7 +5,7 @@ export interface LlmMessage {
   content: string;
 }
 
-export type EmbedPurpose = 'document' | 'query';
+type EmbedPurpose = 'document' | 'query';
 
 export interface EmbedOptions {
   purpose?: EmbedPurpose;

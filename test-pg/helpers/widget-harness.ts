@@ -26,7 +26,7 @@ export const WIDGET_TIMEOUT_MS = 60_000;
 const POOL_SIZE = 6;
 const HANDSHAKE_LIMIT = { windowMs: 60_000, limit: 100_000 };
 
-export const openWidget = async () => {
+const openWidget = async () => {
   const pg = await createPgTestDb();
   const db = pg.connect(POOL_SIZE);
   const port = createVisitorMessagingPort(systemClock);

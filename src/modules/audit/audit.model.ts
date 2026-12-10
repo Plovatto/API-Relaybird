@@ -10,7 +10,7 @@ export const AuditQuerySchema = PageQuerySchema.extend({
   to: z.iso.datetime({ offset: true }).optional(),
 });
 
-export const AuditEventSchema = z.object({
+const AuditEventSchema = z.object({
   id: z.uuid(),
   type: z.enum(AUDIT_EVENT_TYPES),
   actor: z.object({ id: z.uuid(), name: z.string() }).nullable(),

@@ -27,7 +27,7 @@ export interface Citation {
   score: number;
 }
 
-export type FallbackReason = 'no_answer' | 'no_citation' | 'invalid_citation';
+type FallbackReason = 'no_answer' | 'no_citation' | 'invalid_citation';
 
 export type ValidationResult =
   | { kind: 'answer'; text: string; citations: Citation[] }

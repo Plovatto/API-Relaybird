@@ -50,11 +50,5 @@ export const createVisitorSocketAccess = (db: Database) => ({
 export { registerWidgetSettingsOpenApi } from './widget-settings.openapi.js';
 export { registerWidgetPublicOpenApi } from './widget-public.openapi.js';
 export { createVisitorAuth, createVisitorResolver, getVisitor } from './visitor-auth.js';
-export type {
-  ResolveVisitor,
-  ResolveVisitorInput,
-  VisitorAuth,
-  VisitorContext,
-} from './visitor-auth.js';
-export { installationOrigin } from './allowed-domains.js';
+export type { ResolveVisitor, VisitorContext } from './visitor-auth.js';
 export { createPageOriginRecorder } from './visitor-origin.js';

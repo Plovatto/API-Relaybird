@@ -16,7 +16,7 @@ export const CreateInviteBodySchema = z.object({
   label: z.string().trim().min(1).max(INVITE_LABEL_MAX_LENGTH).optional(),
 });
 
-export const InviteSchema = z.object({
+const InviteSchema = z.object({
   id: z.uuid(),
   role: z.enum(INVITE_ROLES),
   label: z.string().nullable(),

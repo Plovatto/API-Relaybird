@@ -2,7 +2,7 @@ import { z } from '../../lib/zod.js';
 
 export const SessionIdParamSchema = z.object({ id: z.uuid() });
 
-export const SessionItemSchema = z.object({
+const SessionItemSchema = z.object({
   id: z.uuid(),
   userAgent: z.string().nullable(),
   ip: z.string().nullable(),

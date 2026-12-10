@@ -68,7 +68,7 @@ export const VISITOR_MESSAGE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS
 
 export const VISITOR_ACTION_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 20 };
 
-export const VISITOR_HANDSHAKE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 30 };
+const VISITOR_HANDSHAKE_RATE_LIMIT: RateLimitConfig = { windowMs: MINUTE_MS, limit: 30 };
 
 export const VISITOR_DAILY_MESSAGE_LIMIT = 100;
 

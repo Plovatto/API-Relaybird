@@ -6,9 +6,7 @@ import { assertHasText, normalizeBlocks } from './normalize.js';
 import { extractPdf } from './pdf.js';
 import { decodeUtf8, extractPlainText } from './text.js';
 
-export const EXTRACTION_KINDS = ['pdf', 'docx', 'html', 'txt', 'md', 'csv'] as const;
-
-export type ExtractionKind = (typeof EXTRACTION_KINDS)[number];
+export type ExtractionKind = 'pdf' | 'docx' | 'html' | 'txt' | 'md' | 'csv';
 
 export type ExtractedContent = { blocks: TextBlock[]; title?: string } | FaqCsvResult;
 

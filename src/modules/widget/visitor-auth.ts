@@ -15,7 +15,7 @@ export interface VisitorContext {
   locale: Locale;
 }
 
-export interface ResolveVisitorInput {
+interface ResolveVisitorInput {
   token: string | undefined;
   publicKey: string | undefined;
   now: Date;

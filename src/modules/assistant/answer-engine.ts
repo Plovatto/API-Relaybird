@@ -44,11 +44,11 @@ export interface AnswerRequest {
   onDelta?: (text: string) => void;
 }
 
-export interface RetrievedChunk extends ChunkMatch {
+interface RetrievedChunk extends ChunkMatch {
   passedThreshold: boolean;
 }
 
-export interface AnswerTimings {
+interface AnswerTimings {
   rewriteMs: number;
   searchMs: number;
   generationMs: number;

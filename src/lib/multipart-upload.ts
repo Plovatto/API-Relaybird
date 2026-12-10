@@ -4,7 +4,7 @@ import { AppError } from './app-error.js';
 import { messages } from './messages.js';
 import { Semaphore } from './semaphore.js';
 
-export const UPLOAD_FILE_FIELD = 'file';
+const UPLOAD_FILE_FIELD = 'file';
 
 export interface UploadedFile {
   fileName: string;
@@ -33,7 +33,7 @@ const openParser = (req: Request, maxBytes: number): busboy.Busboy | undefined =
   }
 };
 
-export const readUploadedFile = (req: Request, maxBytes: number): Promise<UploadedFile> =>
+const readUploadedFile = (req: Request, maxBytes: number): Promise<UploadedFile> =>
   new Promise((resolve, reject) => {
     const parser = openParser(req, maxBytes);
     if (!parser) {

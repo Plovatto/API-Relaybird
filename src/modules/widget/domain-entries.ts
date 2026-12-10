@@ -3,17 +3,8 @@ import { domainToASCII } from 'node:url';
 
 export const WIDGET_LOCAL_HOSTS: readonly string[] = ['localhost', '127.0.0.1'];
 
-export const DOMAIN_ENTRY_PROBLEMS = [
-  'empty',
-  'scheme',
-  'path',
-  'port',
-  'host',
-  'local_host',
-  'wildcard',
-] as const;
-
-export type DomainEntryProblem = (typeof DOMAIN_ENTRY_PROBLEMS)[number];
+export type DomainEntryProblem =
+  'empty' | 'scheme' | 'path' | 'port' | 'host' | 'local_host' | 'wildcard';
 
 export type DomainEntryResult =
   { valid: true; value: string } | { valid: false; problem: DomainEntryProblem };

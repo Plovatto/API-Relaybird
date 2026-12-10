@@ -15,7 +15,7 @@ import {
   registerWidgetSettingsOpenApi,
 } from '../modules/widget/index.js';
 
-export const ErrorBodySchema = z.object({
+const ErrorBodySchema = z.object({
   code: z.string(),
   message: z.string(),
   details: z.record(z.string(), z.unknown()),

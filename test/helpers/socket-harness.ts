@@ -29,7 +29,7 @@ export interface SocketTestServer {
   close(): Promise<void>;
 }
 
-export interface ClientOptions {
+interface ClientOptions {
   origin?: string | null;
   reconnection?: boolean;
 }
@@ -39,12 +39,12 @@ interface ClientCredentials {
   auth?: Record<string, unknown> | undefined;
 }
 
-export const handshakeCode = (error: Error): string => {
+const handshakeCode = (error: Error): string => {
   const { data } = error as Error & { data?: { code?: unknown } };
   return typeof data?.code === 'string' ? data.code : error.message;
 };
 
-export const listenOnRandomPort = (server: HttpServer): Promise<number> =>
+const listenOnRandomPort = (server: HttpServer): Promise<number> =>
   new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       resolve((server.address() as AddressInfo).port);

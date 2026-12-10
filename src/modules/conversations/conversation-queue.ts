@@ -17,5 +17,3 @@ export const createConversationQueue = () => {
 
   return { run, size: () => tails.size };
 };
-
-export type ConversationQueue = ReturnType<typeof createConversationQueue>;

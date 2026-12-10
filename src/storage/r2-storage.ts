@@ -12,9 +12,9 @@ import {
 import { STORAGE_HEALTH_TIMEOUT_MS } from '../config/limits.js';
 import type { ObjectStorage } from './types.js';
 
-export const STORED_CONTENT_TYPE = 'application/octet-stream';
-export const STORED_CONTENT_DISPOSITION = 'attachment';
-export const DELETE_BATCH_SIZE = 1000;
+const STORED_CONTENT_TYPE = 'application/octet-stream';
+const STORED_CONTENT_DISPOSITION = 'attachment';
+const DELETE_BATCH_SIZE = 1000;
 
 export interface S3Sender {
   send(command: unknown, options?: { abortSignal?: AbortSignal }): Promise<unknown>;

@@ -27,8 +27,7 @@ export const normalizeText = (text: string): string =>
 
 const normalizeInline = (text: string): string => normalizeText(text).replace(NEWLINE_RUNS, ' ');
 
-export const countLettersAndDigits = (text: string): number =>
-  text.match(LETTER_OR_DIGIT)?.length ?? 0;
+const countLettersAndDigits = (text: string): number => text.match(LETTER_OR_DIGIT)?.length ?? 0;
 
 export const normalizeBlocks = (blocks: readonly TextBlock[]): TextBlock[] =>
   blocks.flatMap((block): TextBlock[] => {

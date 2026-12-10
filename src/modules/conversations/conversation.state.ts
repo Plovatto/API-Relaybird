@@ -2,7 +2,7 @@ import type { ConversationStatus } from '../../database/schema/index.js';
 import { AppError } from '../../lib/app-error.js';
 import { conversationsMessages } from './conversations.messages.js';
 
-export const CONVERSATION_TRANSITIONS: Readonly<
+const CONVERSATION_TRANSITIONS: Readonly<
   Record<ConversationStatus, readonly ConversationStatus[]>
 > = {
   ai: ['waiting', 'closed'],

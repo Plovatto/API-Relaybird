@@ -22,7 +22,7 @@ export interface EmbedContentRequest {
   config: { taskType: string; outputDimensionality: number };
 }
 
-export interface EmbedContentResult {
+interface EmbedContentResult {
   embeddings?: { values?: number[] }[];
 }
 
@@ -49,7 +49,7 @@ export interface ChatContentRequest {
   };
 }
 
-export interface ChatContentChunk {
+interface ChatContentChunk {
   text?: string | undefined;
 }
 

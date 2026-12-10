@@ -12,11 +12,6 @@ export const MAX_CONCURRENT_UPLOAD_BODIES = 2;
 
 export const MAX_PDF_PAGES = 200;
 
-export const ZIP_LIMITS = {
-  maxEntries: 1000,
-  maxUncompressedBytes: 50 * MEGABYTE,
-} as const;
-
 export const FAQ_CSV_LIMITS = {
   maxBytes: MEGABYTE,
   maxRows: 1000,

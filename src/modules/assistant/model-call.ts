@@ -5,7 +5,7 @@ import type { LlmMessage } from '../../llm/types.js';
 import { estimateTokens } from '../retrieval/chunking.js';
 import type { TokenUsage } from './quota.js';
 
-export type ModelFailure = 'timeout' | 'budget' | 'provider';
+type ModelFailure = 'timeout' | 'budget' | 'provider';
 
 export type ModelCall<T> = { ok: true; value: T } | { ok: false; failure: ModelFailure };
 

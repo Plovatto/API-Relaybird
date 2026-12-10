@@ -32,7 +32,7 @@ export const WidgetFeedbackBodySchema = z.object({
 
 export const WidgetFeedbackResponseSchema = WidgetFeedbackBodySchema;
 
-export const WIDGET_HANDOFF_REASONS = ['visitor_request', 'two_fallbacks'] as const;
+const WIDGET_HANDOFF_REASONS = ['visitor_request', 'two_fallbacks'] as const;
 
 export const WidgetHandoffBodySchema = z.object({
   reason: z.enum(WIDGET_HANDOFF_REASONS).default('visitor_request'),
@@ -53,7 +53,6 @@ export const WidgetContactResponseSchema = z.object({ saved: z.literal(true) });
 
 export const WidgetCloseResponseSchema = z.object({ status: z.literal('closed') });
 
-export type SendWidgetMessageBody = z.infer<typeof SendWidgetMessageBodySchema>;
 export type SendWidgetMessageResponse = z.infer<typeof SendWidgetMessageResponseSchema>;
 export type WidgetConversationResponse = z.infer<typeof WidgetConversationResponseSchema>;
 export type WidgetCloseResponse = z.infer<typeof WidgetCloseResponseSchema>;
