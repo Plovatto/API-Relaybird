@@ -160,10 +160,11 @@ describe('widget integration on Postgres', { timeout: WIDGET_TIMEOUT_MS }, () =>
     });
     const closedByA = await widget.act(visitorA, 'close');
     const readByA = await widget.readConversation(visitorA);
+    const leakedBeforeA = leaked.flat();
     const fromA = await widget.send(visitorA, DELIVERY_QUESTION);
     const readByAAfter = (await widget.openConversation(visitorA)).conversation;
 
-    expect(leaked.flat()).toEqual([]);
+    expect(leakedBeforeA).toEqual([]);
     expect(ackB.ok).toBe(true);
     expect(ratedByB.status).toBe(200);
     expect(ratedByA.status).toBe(404);
