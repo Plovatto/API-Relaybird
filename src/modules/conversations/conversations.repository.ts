@@ -97,3 +97,16 @@ export const transition = async (
   );
   return row ?? null;
 };
+
+export const touchLastMessage = async (
+  db: Database,
+  organizationId: string,
+  conversationId: string,
+  now: Date,
+): Promise<void> => {
+  await scoped(db, organizationId).update(
+    conversations,
+    { lastMessageAt: now, updatedAt: now },
+    eq(conversations.id, conversationId),
+  );
+};
