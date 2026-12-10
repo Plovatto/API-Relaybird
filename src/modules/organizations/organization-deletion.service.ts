@@ -4,7 +4,6 @@ import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
 import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
-import { findUserById } from '../auth/auth.repository.js';
 import type { LoginAttempts } from '../auth/login-attempts.service.js';
 import { ORGANIZATION_PURGE_JOB } from './organization-deletion.job.js';
 import { markOrganizationDeleted } from './organization-deletion.repository.js';
@@ -35,11 +34,7 @@ export const createOrganizationDeletionService = ({
         fields: { name: 'mismatch' },
       });
     }
-    const user = await findUserById(db, userId);
-    if (!user) {
-      throw new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
-    }
-    await loginAttempts.confirmPassword(user, input.password, ip);
+    await loginAttempts.confirmUserPassword(userId, input.password, ip);
     await db.transaction(async (tx) => {
       if (!(await markOrganizationDeleted(tx, organization.id, clock()))) {
         throw new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);

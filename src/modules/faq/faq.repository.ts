@@ -10,6 +10,7 @@ import {
   type NewFaqEntry,
 } from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
+import { queuedRevisionChanges } from '../documents/queued-revision.repository.js';
 
 export const findFaqDocument = async (
   db: Database,
@@ -39,13 +40,7 @@ export const queueFaqRevision = async (
 ): Promise<number> => {
   const [row] = await db
     .update(documents)
-    .set({
-      revision: sql`${documents.revision} + 1`,
-      status: 'queued',
-      progress: 0,
-      errorCode: null,
-      updatedAt: now,
-    })
+    .set(queuedRevisionChanges(now))
     .where(scoped(db, organizationId).within(documents, eq(documents.id, documentId)))
     .returning({ revision: documents.revision });
   return row?.revision ?? 0;

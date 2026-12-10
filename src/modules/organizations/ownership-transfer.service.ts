@@ -3,7 +3,6 @@ import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
 import type { AuditService } from '../audit/index.js';
-import { findUserById } from '../auth/auth.repository.js';
 import type { LoginAttempts } from '../auth/login-attempts.service.js';
 import { findMember, updateMemberRole } from '../members/members.repository.js';
 import type { TransferOwnershipBody } from './ownership-transfer.model.js';
@@ -31,11 +30,7 @@ export const createOwnershipTransferService = ({
     ip: string | undefined,
   ): Promise<void> => {
     const organizationId = membership.organization.id;
-    const user = await findUserById(db, userId);
-    if (!user) {
-      throw new AppError(401, 'UNAUTHENTICATED', messages.UNAUTHENTICATED);
-    }
-    await loginAttempts.confirmPassword(user, input.password, ip);
+    await loginAttempts.confirmUserPassword(userId, input.password, ip);
     await db.transaction(async (tx) => {
       const target = await findMember(tx, organizationId, input.memberId);
       if (!target) throw new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);

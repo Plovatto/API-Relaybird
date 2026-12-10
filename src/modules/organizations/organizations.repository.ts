@@ -1,5 +1,6 @@
 import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client.js';
+import { ownsActiveOrganizationCondition } from '../../database/ownership.js';
 import {
   memberships,
   organizations,
@@ -62,13 +63,7 @@ export const countOwnedOrganizations = async (db: Database, userId: string): Pro
     .select({ owned: count() })
     .from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
-    .where(
-      and(
-        eq(memberships.userId, userId),
-        eq(memberships.role, 'owner'),
-        isNull(organizations.deletedAt),
-      ),
-    );
+    .where(ownsActiveOrganizationCondition(userId));
   return row?.owned ?? 0;
 };
 

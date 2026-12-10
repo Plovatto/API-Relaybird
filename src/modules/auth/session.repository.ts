@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lte, ne } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lte, ne, type SQL } from 'drizzle-orm';
 import { SESSION_IDLE_TTL_MS } from '../../config/session.js';
 import type { Database } from '../../database/client.js';
 import { sessions, users, type NewSession } from '../../database/schema/index.js';
@@ -45,32 +45,33 @@ export const revokeUserSession = async (
   return revoked.length > 0;
 };
 
-export const revokeOtherUserSessions = async (
+const revokeSessionsWhere = async (
   db: Database,
-  userId: string,
-  keepId: string,
+  condition: SQL | undefined,
   now: Date,
 ): Promise<string[]> => {
   const revoked = await db
     .update(sessions)
     .set({ revokedAt: now })
-    .where(and(eq(sessions.userId, userId), ne(sessions.id, keepId), isNull(sessions.revokedAt)))
+    .where(condition)
     .returning({ id: sessions.id });
   return revoked.map((row) => row.id);
 };
 
-export const revokeAllUserSessions = async (
+export const revokeOtherUserSessions = (
   db: Database,
   userId: string,
+  keepId: string,
   now: Date,
-): Promise<string[]> => {
-  const revoked = await db
-    .update(sessions)
-    .set({ revokedAt: now })
-    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)))
-    .returning({ id: sessions.id });
-  return revoked.map((row) => row.id);
-};
+): Promise<string[]> =>
+  revokeSessionsWhere(
+    db,
+    and(eq(sessions.userId, userId), ne(sessions.id, keepId), isNull(sessions.revokedAt)),
+    now,
+  );
+
+export const revokeAllUserSessions = (db: Database, userId: string, now: Date): Promise<string[]> =>
+  revokeSessionsWhere(db, and(eq(sessions.userId, userId), isNull(sessions.revokedAt)), now);
 
 export const findSessionByTokenHash = async (db: Database, tokenHash: string) => {
   const [row] = await db
