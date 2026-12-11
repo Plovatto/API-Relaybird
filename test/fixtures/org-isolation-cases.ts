@@ -51,6 +51,7 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ memberId }) => ({ params: { memberId } }),
     true,
   ),
+  'GET /api/orgs/{orgId}/presence': guarded('conversations:read'),
   'POST /api/orgs/{orgId}/members/me/leave': {
     permission: null,
     withoutPermissionBecause:
