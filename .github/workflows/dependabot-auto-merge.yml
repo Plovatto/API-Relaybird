@@ -28,4 +28,5 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr merge --auto --merge --subject ":twisted_rightwards_arrows: merge: ${PR_TITLE} (#${PR_NUMBER})" "$PR_URL"
+        run: |
+          gh pr merge --auto --merge --subject ":twisted_rightwards_arrows: merge: ${PR_TITLE} (#${PR_NUMBER})" "$PR_URL"
