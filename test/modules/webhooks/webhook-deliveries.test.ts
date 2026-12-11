@@ -424,7 +424,7 @@ describe('webhook send limits and permissions', () => {
 
     expect(limited.status).toBe(429);
     expect(limited.body).toMatchObject({ code: 'RATE_LIMITED' });
-    expect(limited.body).toMatchObject({ details: { retryAfterSeconds: expect.any(Number) } });
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
     const other = await seedWebhookEndpoint(sharedDb(), organizationId);
     expect((await sendTest(app, cookie, organizationId, other.id)).status).toBe(202);
   });

@@ -5,8 +5,7 @@ import {
   WEBHOOK_TEST_RATE_LIMIT,
 } from '../../config/webhooks.js';
 import type { Database } from '../../database/client.js';
-import type { WebhookDelivery, webhookDeliveries } from '../../database/schema/index.js';
-import type { ScopedInsert } from '../../database/scoped.js';
+import type { WebhookDelivery } from '../../database/schema/index.js';
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
@@ -18,7 +17,11 @@ import type {
   WebhookDeliveryListResponse,
   WebhookDeliveryResponse,
 } from './webhook-deliveries.model.js';
-import { findEndpointDelivery, listEndpointDeliveries } from './webhook-deliveries.repository.js';
+import {
+  findEndpointDelivery,
+  listEndpointDeliveries,
+  type WebhookDeliveryInsert,
+} from './webhook-deliveries.repository.js';
 import { queueWebhookDeliveries } from './webhook-delivery-queue.js';
 import { deliveryEnvelope, newWebhookEventId } from './webhook-envelope.js';
 import { findWebhookEndpoint } from './webhook-endpoints.repository.js';
@@ -67,7 +70,7 @@ export const createWebhookDeliveriesService = ({ db, clock }: WebhookDeliveriesS
 
   const queueOne = async (
     organizationId: string,
-    values: ScopedInsert<typeof webhookDeliveries>,
+    values: WebhookDeliveryInsert,
   ): Promise<WebhookDeliveryEnvelopeResponse> => {
     const [delivery] = await db.transaction((tx) =>
       queueWebhookDeliveries(tx, organizationId, [values]),

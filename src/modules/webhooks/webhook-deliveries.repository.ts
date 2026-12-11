@@ -12,6 +12,8 @@ import type { PageCursor } from '../../lib/pagination.js';
 
 export type WebhookDeliveryChanges = ScopedChanges<typeof webhookDeliveries>;
 
+export type WebhookDeliveryInsert = ScopedInsert<typeof webhookDeliveries>;
+
 export const listSubscribedEndpointIds = async (
   db: Database,
   organizationId: string,
