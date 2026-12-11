@@ -1,6 +1,6 @@
 const MASK = '•••';
 
-export const maskVisitorEmail = (email: string): string => {
+export const maskEmail = (email: string): string => {
   const at = email.lastIndexOf('@');
   const dot = email.lastIndexOf('.');
   if (at < 1 || dot < at + 2 || dot === email.length - 1) return MASK;

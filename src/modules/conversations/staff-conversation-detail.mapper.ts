@@ -6,7 +6,7 @@ import type {
   StaffConversationRow,
   StaffMessageRow,
 } from './staff-conversation-detail.repository.js';
-import { maskVisitorEmail } from './visitor-email-mask.js';
+import { maskEmail } from '../../lib/mask-email.js';
 
 type StaffMessage = z.infer<typeof StaffMessageSchema>;
 type ConversationSummary = z.infer<typeof ConversationSummarySchema>;
@@ -69,7 +69,7 @@ export const toConversationSummary = (
 export const toConversationDetail = (
   row: StaffConversationRow,
   last: LastMessageRow | undefined,
-  maskEmail: boolean,
+  masked: boolean,
 ): ConversationDetail => {
   const { conversation, visitor } = row;
   const summary = toConversationSummary(row, last);
@@ -77,7 +77,7 @@ export const toConversationDetail = (
     ...summary,
     visitor: {
       ...summary.visitor,
-      email: visitor.email !== null && maskEmail ? maskVisitorEmail(visitor.email) : visitor.email,
+      email: visitor.email !== null && masked ? maskEmail(visitor.email) : visitor.email,
       consentAt: iso(visitor.consentAt),
       locale: visitor.locale,
       firstSeenAt: visitor.firstSeenAt.toISOString(),

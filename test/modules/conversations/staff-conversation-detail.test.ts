@@ -12,7 +12,7 @@ import {
   type NewMessage,
   type Role,
 } from '../../../src/database/schema/index.js';
-import { maskVisitorEmail } from '../../../src/modules/conversations/visitor-email-mask.js';
+import { maskEmail } from '../../../src/lib/mask-email.js';
 import { buildTestApp, sharedDb } from '../../fixtures/app.js';
 import { createAccount, type TestAccount } from '../../helpers/auth.js';
 import { buildDocument } from '../../helpers/knowledge-rows.js';
@@ -109,13 +109,13 @@ beforeAll(() => {
   app = buildTestApp();
 });
 
-describe('maskVisitorEmail', () => {
+describe('maskEmail', () => {
   it('SEG-20 keeps the first letter, the first letter of the domain and the TLD', () => {
-    expect(maskVisitorEmail('ana.silva@gmail.com')).toBe('a•••@g•••.com');
+    expect(maskEmail('ana.silva@gmail.com')).toBe('a•••@g•••.com');
   });
 
   it('SEG-20 hides everything when the address has no domain', () => {
-    expect(maskVisitorEmail('broken')).toBe('•••');
+    expect(maskEmail('broken')).toBe('•••');
   });
 });
 
