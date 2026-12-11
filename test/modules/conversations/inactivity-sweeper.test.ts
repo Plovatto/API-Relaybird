@@ -22,6 +22,7 @@ import { createFakeTimers } from '../../helpers/fake-timers.js';
 import { insertConversation } from '../../helpers/inbox-rows.js';
 import { createRealtimeSpy } from '../../helpers/realtime-spy.js';
 import { only } from '../../helpers/rows.js';
+import { PGLITE_TIMEOUT_MS } from '../../helpers/test-db.js';
 
 const NOW = new Date('2026-06-01T12:00:00.000Z');
 const SECOND_MS = 1000;
@@ -191,7 +192,7 @@ describe('inactivity sweeper', () => {
     await sweepOnce();
     const rows = await Promise.all(ids.map(rowOf));
     expect(rows.filter((row) => row.status === 'closed')).toHaveLength(total);
-  });
+  }, PGLITE_TIMEOUT_MS);
 
   it('RN-16 the next visitor message after an inactivity close opens a new conversation', async () => {
     const id = await open('ai', ago(INACTIVITY_LIMITS_MS.ai));
