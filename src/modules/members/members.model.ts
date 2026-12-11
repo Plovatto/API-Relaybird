@@ -1,3 +1,4 @@
+import { DISPLAY_NAME_MAX_LENGTH } from '../../config/conversations.js';
 import type { Role } from '../../database/schema/index.js';
 import { z } from '../../lib/zod.js';
 
@@ -8,6 +9,15 @@ export const MembersOrganizationParamsSchema = z.object({ orgId: z.uuid() });
 const ASSIGNABLE_ROLES = ['admin', 'agent'] as const satisfies readonly Role[];
 
 export const UpdateMemberRoleBodySchema = z.object({ role: z.enum(ASSIGNABLE_ROLES) });
+
+export const UpdateOwnDisplayNameBodySchema = z.object({
+  displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH).nullable(),
+});
+
+export const OwnMembershipSchema = z.object({
+  membershipId: z.uuid(),
+  displayName: z.string(),
+});
 
 export const MemberSchema = z.object({
   id: z.uuid(),
@@ -20,6 +30,7 @@ export const MemberSchema = z.object({
 
 export const MemberListResponseSchema = z.object({ items: z.array(MemberSchema) });
 
+export type OwnMembershipResponse = z.infer<typeof OwnMembershipSchema>;
 export type MemberResponse = z.infer<typeof MemberSchema>;
 export type MemberListResponse = z.infer<typeof MemberListResponseSchema>;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];

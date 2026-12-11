@@ -51,6 +51,13 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ memberId }) => ({ params: { memberId } }),
     true,
   ),
+  'PATCH /api/orgs/{orgId}/members/me': {
+    permission: null,
+    withoutPermissionBecause:
+      'every member may set the own display name, so only the membership check guards it',
+    usesResourceId: false,
+    call: () => ({ params: {}, body: { displayName: 'Another name' } }),
+  },
   'GET /api/orgs/{orgId}/presence': guarded('conversations:read'),
   'POST /api/orgs/{orgId}/members/me/leave': {
     permission: null,

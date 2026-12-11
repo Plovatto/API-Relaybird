@@ -47,6 +47,8 @@ export const OrganizationSummarySchema = z.object({
 });
 
 export const MembershipSchema = z.object({
+  membershipId: z.uuid(),
+  displayName: z.string(),
   organization: OrganizationSummarySchema,
   role: z.enum(ROLES),
   permissions: z.array(z.enum(PERMISSION_KEYS)),

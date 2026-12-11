@@ -428,3 +428,93 @@ describe('POST /api/orgs/:orgId/members/me/leave', () => {
     expect(response.status).toBe(401);
   });
 });
+
+const renameSelf = (app: TestApp, orgId: string, cookie: string, body: object) =>
+  request(app)
+    .patch(membersUrl(orgId, '/me'))
+    .set('Origin', webOrigin)
+    .set('Cookie', cookie)
+    .send(body);
+
+const storedDisplayName = async (membershipId: string) =>
+  only(await sharedDb().select().from(memberships).where(eq(memberships.id, membershipId)))
+    .displayName;
+
+describe('PATCH /api/orgs/:orgId/members/me', () => {
+  it('RF-HUM-03 every role sets its own display name', async () => {
+    const app = buildTestApp();
+    const owner = await signUp(app);
+    const orgId = owner.body.organization.id;
+    const agent = await signUpMemberOf(app, orgId, 'agent');
+
+    const response = await renameSelf(app, orgId, agent.cookie, { displayName: '  Ana Souza  ' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ membershipId: agent.membershipId, displayName: 'Ana Souza' });
+    expect(await storedDisplayName(agent.membershipId)).toBe('Ana Souza');
+  });
+
+  it('RF-HUM-03 a name of 40 characters is accepted and 41 or an empty name is refused', async () => {
+    const app = buildTestApp();
+    const owner = await signUp(app);
+    const orgId = owner.body.organization.id;
+
+    const accepted = await renameSelf(app, orgId, owner.cookie, { displayName: 'a'.repeat(40) });
+    const tooLong = await renameSelf(app, orgId, owner.cookie, { displayName: 'a'.repeat(41) });
+    const blank = await renameSelf(app, orgId, owner.cookie, { displayName: '   ' });
+    const missing = await renameSelf(app, orgId, owner.cookie, {});
+
+    expect(accepted.status).toBe(200);
+    expect([tooLong.status, blank.status, missing.status]).toEqual([400, 400, 400]);
+    expect(tooLong.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('RF-HUM-03 null goes back to the account name', async () => {
+    const app = buildTestApp();
+    const owner = await signUp(app);
+    const orgId = owner.body.organization.id;
+    await renameSelf(app, orgId, owner.cookie, { displayName: 'Desk' });
+
+    const response = await renameSelf(app, orgId, owner.cookie, { displayName: null });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ displayName: owner.body.user.name });
+    expect(await storedDisplayName(await ownerMembershipId(owner))).toBeNull();
+  });
+
+  it('RF-HUM-03 the name is per organization and touches no other member', async () => {
+    const app = buildTestApp();
+    const owner = await signUp(app);
+    const orgId = owner.body.organization.id;
+    const agent = await signUpMemberOf(app, orgId, 'agent');
+
+    await renameSelf(app, orgId, agent.cookie, { displayName: 'Only here' });
+
+    expect(await storedDisplayName(await ownerMembershipId(owner))).toBeNull();
+    expect(await storedDisplayName(agent.membershipId)).toBe('Only here');
+  });
+
+  it('SEG-05 renaming without a session answers UNAUTHENTICATED', async () => {
+    const app = buildTestApp();
+    const owner = await signUp(app);
+
+    const response = await request(app)
+      .patch(membersUrl(owner.body.organization.id, '/me'))
+      .set('Origin', webOrigin)
+      .send({ displayName: 'x' });
+
+    expect(response.status).toBe(401);
+  });
+
+  it('RN-01 renaming in an organization the user does not belong to answers NOT_FOUND', async () => {
+    const app = buildTestApp();
+    const owner = await signUp(app);
+    const outsider = await signUp(app);
+
+    const response = await renameSelf(app, owner.body.organization.id, outsider.cookie, {
+      displayName: 'x',
+    });
+
+    expect(response.status).toBe(404);
+  });
+});

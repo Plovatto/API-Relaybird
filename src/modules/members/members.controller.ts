@@ -3,7 +3,11 @@ import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
 import { getAuth } from '../../middleware/authenticate.js';
 import { z } from '../../lib/zod.js';
-import { UpdateMemberRoleBodySchema, type MemberActor } from './members.model.js';
+import {
+  UpdateMemberRoleBodySchema,
+  UpdateOwnDisplayNameBodySchema,
+  type MemberActor,
+} from './members.model.js';
 import type { MembersService } from './members.service.js';
 
 export interface MembersControllerDeps {
@@ -51,5 +55,10 @@ export const createMembersController = ({ service }: MembersControllerDeps) => {
     res.status(204).end();
   };
 
-  return { list, update, remove, leave };
+  const renameSelf: RequestHandler = async (req, res) => {
+    const { displayName } = UpdateOwnDisplayNameBodySchema.parse(req.body);
+    res.json(await service.renameSelf(actorOf(req), displayName));
+  };
+
+  return { list, update, remove, leave, renameSelf };
 };
