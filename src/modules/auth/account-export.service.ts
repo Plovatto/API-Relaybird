@@ -2,6 +2,7 @@ import {
   ACCOUNT_EXPORT_AUDIT_EVENT_LIMIT,
   ACCOUNT_EXPORT_FORMAT,
   ACCOUNT_EXPORT_RATE_LIMIT,
+  ACCOUNT_EXPORT_SESSION_LIMIT,
   ACCOUNT_EXPORT_VERSION,
 } from '../../config/account-export.js';
 import type { Database } from '../../database/client.js';
@@ -39,7 +40,7 @@ export const createAccountExportService = ({ db, clock }: AccountExportServiceDe
     if (!user) throw new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
     const [memberships, sessions, recoveryCodes, auditEvents, agentMessages] = await Promise.all([
       listExportMemberships(db, userId),
-      listExportSessions(db, userId),
+      listExportSessions(db, userId, ACCOUNT_EXPORT_SESSION_LIMIT),
       countExportRecoveryCodes(db, userId),
       listExportAuditEvents(db, userId, ACCOUNT_EXPORT_AUDIT_EVENT_LIMIT),
       countExportAgentMessages(db, userId),

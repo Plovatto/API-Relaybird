@@ -41,7 +41,7 @@ export const listExportMemberships = (db: Database, userId: string) =>
     .where(and(eq(memberships.userId, userId), isNull(organizations.deletedAt)))
     .orderBy(memberships.createdAt, memberships.id);
 
-export const listExportSessions = (db: Database, userId: string) =>
+export const listExportSessions = (db: Database, userId: string, limit: number) =>
   db
     .select({
       id: sessions.id,
@@ -54,7 +54,8 @@ export const listExportSessions = (db: Database, userId: string) =>
     })
     .from(sessions)
     .where(eq(sessions.userId, userId))
-    .orderBy(desc(sessions.createdAt), desc(sessions.id));
+    .orderBy(desc(sessions.createdAt), desc(sessions.id))
+    .limit(limit);
 
 export const countExportRecoveryCodes = async (db: Database, userId: string) => {
   const [total] = await db
@@ -78,7 +79,8 @@ export const listExportAuditEvents = (db: Database, userId: string, limit: numbe
       ip: auditEvents.ip,
     })
     .from(auditEvents)
-    .where(eq(auditEvents.actorUserId, userId))
+    .innerJoin(organizations, eq(organizations.id, auditEvents.organizationId))
+    .where(and(eq(auditEvents.actorUserId, userId), isNull(organizations.deletedAt)))
     .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
     .limit(limit);
 
@@ -87,6 +89,13 @@ export const countExportAgentMessages = (db: Database, userId: string) =>
     .select({ organizationId: messages.organizationId, count: count() })
     .from(messages)
     .innerJoin(memberships, eq(memberships.id, messages.authorMembershipId))
-    .where(and(eq(memberships.userId, userId), eq(messages.authorType, 'agent')))
+    .innerJoin(organizations, eq(organizations.id, messages.organizationId))
+    .where(
+      and(
+        eq(memberships.userId, userId),
+        eq(messages.authorType, 'agent'),
+        isNull(organizations.deletedAt),
+      ),
+    )
     .groupBy(messages.organizationId)
     .orderBy(messages.organizationId);

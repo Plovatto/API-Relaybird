@@ -15,7 +15,7 @@ export const registerAccountExportOpenApi = (registry: OpenAPIRegistry): void =>
     path: '/api/me/export',
     summary: 'Download the data Relaybird holds about the signed-in user',
     description:
-      'Profile, live memberships, sessions, recovery code counts, own audit events (newest 5000, without metadata or target) and the count of agent messages per organization. Never includes password, token or code hashes, or message content. Sent as an attachment with Cache-Control no-store.',
+      'Profile, live memberships, newest 1000 sessions, recovery code counts, own audit events (newest 5000, without metadata or target) and the count of agent messages per organization. Never includes password, token or code hashes, or message content. Sent as an attachment with Cache-Control no-store.',
     tags: ['auth'],
     responses: {
       200: {
