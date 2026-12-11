@@ -18,7 +18,7 @@ const PlanLimitsSchema = z.object({
   conversationRetentionDays: z.number().int(),
 });
 
-export const SubscriptionOverviewSchema = z.object({
+const SubscriptionOverviewSchema = z.object({
   status: z.enum(PLAN_STATUSES),
   currentPeriodEnd: z.iso.datetime().nullable(),
   cancelAtPeriodEnd: z.boolean(),
