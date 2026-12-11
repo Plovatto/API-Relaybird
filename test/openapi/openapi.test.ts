@@ -33,6 +33,19 @@ describe('docs', () => {
     });
   });
 
+  it('RF-HUM-01 registers the conversation summary and staff message components', async () => {
+    const response = await request(buildTestApp()).get('/docs/openapi.json');
+
+    expect(response.body).toMatchObject({
+      components: {
+        schemas: {
+          ConversationSummary: { type: 'object' },
+          StaffMessage: { type: 'object' },
+        },
+      },
+    });
+  });
+
   it('serves the Swagger UI at /docs without relaxing the content security policy', async () => {
     const response = await request(buildTestApp()).get('/docs/');
 

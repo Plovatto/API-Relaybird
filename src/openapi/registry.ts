@@ -14,6 +14,7 @@ import {
   registerWidgetPublicOpenApi,
   registerWidgetSettingsOpenApi,
 } from '../modules/widget/index.js';
+import { ConversationSummarySchema, StaffMessageSchema } from '../sockets/staff-contracts.js';
 
 const ErrorBodySchema = z.object({
   code: z.string(),
@@ -24,6 +25,8 @@ const ErrorBodySchema = z.object({
 export const createRegistry = (): OpenAPIRegistry => {
   const registry = new OpenAPIRegistry();
   registry.register('ErrorBody', ErrorBodySchema);
+  registry.register('ConversationSummary', ConversationSummarySchema);
+  registry.register('StaffMessage', StaffMessageSchema);
   const healthResponse = registry.register('HealthResponse', HealthResponseSchema);
 
   registry.registerPath({

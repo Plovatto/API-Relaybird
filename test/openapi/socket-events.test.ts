@@ -94,7 +94,7 @@ describe('socket events catalog', () => {
     });
     const catalog = response.body as { namespaces: Record<string, { events: object }> };
     expect(Object.keys(catalog.namespaces).sort()).toEqual(['/staff', '/visitor']);
-    expect(Object.keys(catalog.namespaces['/staff']?.events ?? {})).not.toContain('message:send');
+    expect(Object.keys(catalog.namespaces['/staff']?.events ?? {})).not.toContain('message:done');
   });
 
   it('RF-WID-05 the same event name can live in two namespaces', () => {
