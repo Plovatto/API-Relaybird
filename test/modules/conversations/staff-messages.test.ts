@@ -195,6 +195,56 @@ describe('agent replies', () => {
     expect(chat.spy.conversationEventsOf(id, 'message:new')).toHaveLength(1);
   });
 
+  it('a repeated clientId after the conversation was closed returns the stored message', async () => {
+    const id = await mine();
+    const clientId = uuidv7();
+    const first = await reply(id, 'Before closing', clientId);
+    await chat.db
+      .update(conversations)
+      .set({ status: 'closed', closedAt: new Date() })
+      .where(eq(conversations.id, id));
+
+    const second = await reply(id, 'Before closing', clientId);
+    const fresh = await reply(id, 'After closing');
+
+    expect(second.status).toBe(201);
+    expect(second.body).toEqual(first.body);
+    expect(fresh.status).toBe(409);
+    expect(await chat.storedMessages(id)).toHaveLength(1);
+  });
+
+  it('a repeated clientId after the conversation was reassigned returns the stored message', async () => {
+    const other = await addStaff();
+    const id = await mine();
+    const clientId = uuidv7();
+    const first = await reply(id, 'Before handing over', clientId);
+    await chat.db
+      .update(conversations)
+      .set({ assignedTo: other.membershipId })
+      .where(eq(conversations.id, id));
+
+    const second = await reply(id, 'Before handing over', clientId);
+    const fresh = await reply(id, 'After handing over');
+
+    expect(second.status).toBe(201);
+    expect(second.body).toEqual(first.body);
+    expect(fresh.status).toBe(403);
+    expect(await chat.storedMessages(id)).toHaveLength(1);
+  });
+
+  it('whitespace-only content answers VALIDATION_FAILED for replies and notes', async () => {
+    const id = await mine();
+
+    const asReply = await reply(id, ' \t  ');
+    const asNote = await note(id, '   ');
+
+    for (const response of [asReply, asNote]) {
+      expect(response.status).toBe(400);
+      expect(codeOf(response.body)).toBe('VALIDATION_FAILED');
+    }
+    expect(await chat.storedMessages(id)).toHaveLength(0);
+  });
+
   it('a clientId already used by another author answers VALIDATION_FAILED', async () => {
     const id = await mine();
     await chat.seedMessage(id, { clientId: 'taken', authorType: 'visitor' });
