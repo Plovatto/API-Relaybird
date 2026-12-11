@@ -12,6 +12,13 @@ export class UrlUnreachableError extends Error {
   }
 }
 
+export class UrlTimeoutError extends UrlUnreachableError {
+  constructor() {
+    super('timeout');
+    this.name = 'UrlTimeoutError';
+  }
+}
+
 export class ResponseTooLargeError extends Error {
   constructor(readonly maxBytes: number) {
     super(`Response larger than ${String(maxBytes)} bytes`);

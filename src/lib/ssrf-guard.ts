@@ -101,7 +101,7 @@ export const isBlockedAddress = (address: string): boolean => {
   return true;
 };
 
-export const validateUrl = (input: string | URL): URL => {
+export const validateUrl = (input: string | URL, { anyPort = false } = {}): URL => {
   let url: URL;
   try {
     url = new URL(input);
@@ -110,7 +110,7 @@ export const validateUrl = (input: string | URL): URL => {
   }
   if (!ALLOWED_PROTOCOLS.has(url.protocol)) throw new UrlBlockedError('unsupported scheme');
   if (url.username !== '' || url.password !== '') throw new UrlBlockedError('credentials in URL');
-  if (!ALLOWED_PORTS.has(url.port)) throw new UrlBlockedError('port not allowed');
+  if (!anyPort && !ALLOWED_PORTS.has(url.port)) throw new UrlBlockedError('port not allowed');
   if (url.hostname === '') throw new UrlBlockedError('missing host');
   return url;
 };
