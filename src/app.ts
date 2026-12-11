@@ -34,6 +34,7 @@ import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
 import { createMembersModule } from './modules/members/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
+import { createWebhooksModule } from './modules/webhooks/index.js';
 import {
   createVisitorAuth,
   createWidgetPublicModule,
@@ -153,6 +154,16 @@ export const createApp = ({
       webOrigin: env.WEB_ORIGIN,
       requireSession: auth.requireSession,
       previewRateLimit: invitePreviewRateLimit,
+    }).router,
+  );
+  app.use(
+    createWebhooksModule({
+      db,
+      clock,
+      audit,
+      encryptionKey: env.ENCRYPTION_KEY,
+      production: env.NODE_ENV === 'production',
+      ...(urlResolver ? { urlResolver } : {}),
     }).router,
   );
   app.use(widget.sessionsRouter);
