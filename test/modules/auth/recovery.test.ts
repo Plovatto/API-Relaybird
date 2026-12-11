@@ -2,7 +2,12 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { Express } from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { loginFailures, recoveryCodes, sessions, users } from '../../../src/database/schema/index.js';
+import {
+  loginFailures,
+  recoveryCodes,
+  sessions,
+  users,
+} from '../../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { cookieToken, sessionCookie, signUp, TEST_PASSWORD } from '../../helpers/auth.js';
 

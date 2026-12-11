@@ -117,7 +117,9 @@ describe('POST /api/auth/demo', () => {
     const regular = only(
       await sharedDb().insert(organizations).values(buildOrganization()).returning(),
     );
-    await sharedDb().insert(memberships).values(buildMembership(regular.id, userId, 'agent'));
+    await sharedDb()
+      .insert(memberships)
+      .values(buildMembership(regular.id, userId, 'agent'));
 
     const response = await postDemo(demoApp());
 

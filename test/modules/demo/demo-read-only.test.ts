@@ -41,7 +41,10 @@ const ids = (): ResourceIds => ({
 });
 
 const markDemo = (organizationId: string) =>
-  sharedDb().update(organizations).set({ isDemo: true }).where(eq(organizations.id, organizationId));
+  sharedDb()
+    .update(organizations)
+    .set({ isDemo: true })
+    .where(eq(organizations.id, organizationId));
 
 describe('demo organization guard', () => {
   let ownerCookie = '';
@@ -144,7 +147,11 @@ describe('demo user guard', () => {
   };
 
   it.each([
-    ['post', '/api/me/password', { currentPassword: TEST_PASSWORD, newPassword: 'Another-Pass-77x' }],
+    [
+      'post',
+      '/api/me/password',
+      { currentPassword: TEST_PASSWORD, newPassword: 'Another-Pass-77x' },
+    ],
     ['post', '/api/me/recovery-codes', { password: TEST_PASSWORD }],
     ['delete', '/api/me', { password: TEST_PASSWORD }],
     ['delete', '/api/me/sessions', undefined],

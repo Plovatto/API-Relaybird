@@ -14,6 +14,7 @@ export const createRecoveryRouter = ({ requireSession, ...deps }: RecoveryRouter
     '/api/me/recovery-codes',
     ...requireSession,
     requireNotDemoUser,
-    controller.regenerateCodes);
+    controller.regenerateCodes,
+  );
   return router;
 };
