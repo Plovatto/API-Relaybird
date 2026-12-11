@@ -4,13 +4,11 @@ import {
   WebhookUrlBlockedError,
 } from '../../../src/modules/webhooks/webhook-url.js';
 
-const publicResolver = async () => ['93.184.216.34'];
+const publicResolver = () => Promise.resolve(['93.184.216.34']);
 
-const privateResolver = async () => ['10.0.0.8'];
+const privateResolver = () => Promise.resolve(['10.0.0.8']);
 
-const failingResolver = async (): Promise<string[]> => {
-  throw new Error('ENOTFOUND');
-};
+const failingResolver = (): Promise<string[]> => Promise.reject(new Error('ENOTFOUND'));
 
 const reasonOf = async (
   raw: string,
@@ -63,15 +61,21 @@ describe('assertWebhookUrl in production', () => {
   );
 
   it('SEG-12 refuses a host that resolves to a private address', async () => {
-    expect(await reasonOf('https://hooks.example.com/x', { production: true, resolver: privateResolver })).toBe(
-      'private_address',
-    );
+    expect(
+      await reasonOf('https://hooks.example.com/x', {
+        production: true,
+        resolver: privateResolver,
+      }),
+    ).toBe('private_address');
   });
 
   it('SEG-12 refuses a host that does not resolve', async () => {
-    expect(await reasonOf('https://hooks.example.com/x', { production: true, resolver: failingResolver })).toBe(
-      'unresolvable',
-    );
+    expect(
+      await reasonOf('https://hooks.example.com/x', {
+        production: true,
+        resolver: failingResolver,
+      }),
+    ).toBe('unresolvable');
   });
 });
 
