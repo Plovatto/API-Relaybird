@@ -369,6 +369,7 @@ describe('visitor messages service', () => {
     expect(stored.map(({ authorType, status, outcome }) => [authorType, status, outcome])).toEqual([
       ['visitor', 'final', null],
       ['ai', 'final', 'ai_unavailable'],
+      ['system', 'final', null],
     ]);
     expect(events('typing')).toEqual([
       { isTyping: true, by: 'ai' },
