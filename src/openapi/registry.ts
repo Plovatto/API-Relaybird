@@ -4,6 +4,7 @@ import { registerAnalyticsOpenApi } from '../modules/analytics/index.js';
 import { registerAssistantOpenApi } from '../modules/assistant/index.js';
 import { registerAuditOpenApi } from '../modules/audit/index.js';
 import { registerAuthOpenApi } from '../modules/auth/index.js';
+import { registerBillingOpenApi } from '../modules/billing/index.js';
 import {
   registerStaffConversationsOpenApi,
   registerStaffConversationDetailOpenApi,
@@ -62,6 +63,7 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerOrganizationsOpenApi(registry);
   registerAuditOpenApi(registry);
   registerMembersOpenApi(registry);
+  registerBillingOpenApi(registry);
   registerPresenceOpenApi(registry);
   registerInvitesOpenApi(registry);
   registerDocumentsOpenApi(registry);
