@@ -8,6 +8,7 @@ import {
   SignupResponseSchema,
 } from './auth.model.js';
 import { registerAccountDeletionOpenApi } from './account-deletion.openapi.js';
+import { registerAccountExportOpenApi } from './account-export.openapi.js';
 import { registerProfileOpenApi } from './profile.openapi.js';
 import { registerRecoveryOpenApi } from './recovery.openapi.js';
 import { registerSessionOpenApi } from './session.openapi.js';
@@ -15,6 +16,7 @@ import { registerSessionOpenApi } from './session.openapi.js';
 export const registerAuthOpenApi = (registry: OpenAPIRegistry): void => {
   registerSessionOpenApi(registry);
   registerAccountDeletionOpenApi(registry);
+  registerAccountExportOpenApi(registry);
   registerProfileOpenApi(registry);
   registerRecoveryOpenApi(registry);
   const signupBody = registry.register('SignupBody', SignupBodySchema);
