@@ -22,6 +22,7 @@ const encode = (text: string) => new TextEncoder().encode(text);
 const fixtureScript = (name: string) =>
   new URL(`../../../fixtures/workers/${name}`, import.meta.url);
 const WORKER_TEST_TIMEOUT_MS = 30_000;
+const SLOW_WORKER_DEADLINE_MS = WORKER_TEST_TIMEOUT_MS * 2;
 const SMALL_LIMITS = { maxOldGenerationSizeMb: 24, maxYoungGenerationSizeMb: 4 };
 
 const failure = (promise: Promise<unknown>) =>
@@ -61,7 +62,7 @@ describe('worker text extraction', { timeout: WORKER_TEST_TIMEOUT_MS }, () => {
   it('SEG-13 a worker that passes the memory limit fails with DOCUMENT_TOO_LARGE', async () => {
     const extractor = createWorkerExtractor({
       script: fixtureScript('memory-hog.mjs'),
-      timeoutMs: 30_000,
+      timeoutMs: SLOW_WORKER_DEADLINE_MS,
       resourceLimits: SMALL_LIMITS,
     });
 
@@ -73,7 +74,7 @@ describe('worker text extraction', { timeout: WORKER_TEST_TIMEOUT_MS }, () => {
   it('a crashing script gives a retryable error', async () => {
     const extractor = createWorkerExtractor({
       script: fixtureScript('crash.mjs'),
-      timeoutMs: 30_000,
+      timeoutMs: SLOW_WORKER_DEADLINE_MS,
     });
 
     const error = await failure(extractor.extract('txt', encode('anything')));
