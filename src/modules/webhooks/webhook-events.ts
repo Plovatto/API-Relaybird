@@ -66,7 +66,7 @@ export const WEBHOOK_EVENT_SCHEMAS = {
   }),
 } as const satisfies Record<WebhookEventType, z.ZodType>;
 
-export const WebhookTestEventSchema = z.strictObject({
+const WebhookTestEventSchema = z.strictObject({
   endpointId: z.uuid(),
   message: z.string(),
 });
