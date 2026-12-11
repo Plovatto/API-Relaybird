@@ -75,6 +75,7 @@
     "pino-http": "^11.0.0",
     "socket.io": "^4.8.4",
     "socket.io-adapter": "^2.5.9",
+    "stripe": "^23.3.0",
     "swagger-ui-express": "^5.0.1",
     "unpdf": "^3.0.0",
     "uuid": "^14.0.3",

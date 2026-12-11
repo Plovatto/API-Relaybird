@@ -4,6 +4,7 @@ import { WEBHOOK_DELIVER_JOB } from '../config/webhooks.js';
 import type { Database } from '../database/client.js';
 import type { Clock } from '../lib/clock.js';
 import type { LlmProvider } from '../llm/types.js';
+import type { StripeGateway } from '../modules/billing/index.js';
 import {
   createDocumentIngestionHandler,
   DOCUMENT_INGEST_HANDLER_OPTIONS,
@@ -35,6 +36,7 @@ export interface JobHandlerDeps {
   logger: Logger;
   embedDailyLimit: number;
   webhookDelivery?: { encryptionKey: string; allowLoopback: boolean };
+  stripe?: StripeGateway;
 }
 
 export const registerJobHandlers = ({
