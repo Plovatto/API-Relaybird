@@ -499,6 +499,7 @@ describe('recovery after a revocation', () => {
     server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
     await waitUntil(() => deltas.length === 1);
     await dropTransport(client);
+    await waitUntil(() => server.hub.countOrganizationSockets(orgId) === 0);
     return { orgId, agent, conversationId, client, deltas, probes };
   };
 
