@@ -35,6 +35,7 @@ export const createOrganizationsModule = ({
     db,
     clock,
     loginAttempts,
+    audit,
     ...(realtime ? { realtime } : {}),
   });
   const ownershipTransfer = createOwnershipTransferService({ db, clock, loginAttempts, audit });
