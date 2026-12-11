@@ -11,7 +11,7 @@ export interface PresenceMember {
   userId: string;
 }
 
-export interface PresenceStore {
+interface PresenceStore {
   loadChosen(member: PresenceMember): Promise<PresenceStatus>;
   saveChosen(member: PresenceMember, status: PresenceStatus): Promise<void>;
   touchLastSeen(member: PresenceMember, at: Date): Promise<void>;
@@ -135,5 +135,3 @@ export const createPresenceTracker = ({
 
   return { join, close, choose, statusOf, countOnline, onOffline };
 };
-
-export type PresenceTracker = ReturnType<typeof createPresenceTracker>;

@@ -22,13 +22,17 @@ describe('GET /api/me', () => {
     const { body, cookie } = await signUp(app);
 
     const response = await getMe(app, cookie);
+    const [stored] = await sharedDb()
+      .select()
+      .from(memberships)
+      .where(eq(memberships.userId, body.user.id));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       user: body.user,
       memberships: [
         {
-          membershipId: expect.any(String),
+          membershipId: stored?.id,
           displayName: body.user.name,
           organization: body.organization,
           role: 'owner',

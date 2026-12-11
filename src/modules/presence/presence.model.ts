@@ -3,7 +3,7 @@ import { z } from '../../lib/zod.js';
 
 export const PresenceParamsSchema = z.object({ orgId: z.uuid() });
 
-export const PresenceItemSchema = z.object({
+const PresenceItemSchema = z.object({
   membershipId: z.uuid(),
   displayName: z.string(),
   status: z.enum([...PRESENCE_STATUSES, 'offline']),
