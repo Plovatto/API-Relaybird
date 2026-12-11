@@ -225,7 +225,9 @@ export const createAuthService = ({
     const rows = await listMembershipsWithOrganizations(db, userId);
     return {
       user: toUserProfile(user),
-      memberships: rows.map(({ organization, role }) => ({
+      memberships: rows.map(({ organization, role, membershipId, displayName }) => ({
+        membershipId,
+        displayName,
         organization: toOrganizationSummary(organization),
         role,
         permissions: permissionsFor(role),

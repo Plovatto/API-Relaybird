@@ -17,7 +17,7 @@ import type { ObjectStorage } from './storage/index.js';
 import type { PasswordHasher } from './lib/password.js';
 import type { HostResolver } from './lib/ssrf-guard.js';
 import { createDocsRouter } from './openapi/index.js';
-import type { RealtimeHub } from './sockets/index.js';
+import { noopRealtimeHub, type RealtimeHub } from './sockets/index.js';
 import { createAnswerEngine, createAssistantModule } from './modules/assistant/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
@@ -34,6 +34,11 @@ import { createFaqModule } from './modules/faq/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
 import { createMembersModule } from './modules/members/index.js';
+import {
+  createPresenceModule,
+  createPresenceService,
+  type PresenceService,
+} from './modules/presence/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
 import { createWebhooksModule } from './modules/webhooks/index.js';
 import {
@@ -56,6 +61,7 @@ export interface AppDeps {
   passwordHasher: PasswordHasher;
   clock?: Clock;
   realtime?: RealtimeHub;
+  presence?: PresenceService;
   visitorMessaging?: VisitorMessagingPort;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
@@ -74,6 +80,12 @@ export const createApp = ({
   passwordHasher,
   clock = systemClock,
   realtime,
+  presence = createPresenceService({
+    db,
+    clock,
+    realtime: realtime ?? noopRealtimeHub,
+    logger,
+  }),
   visitorMessaging = createVisitorMessagingPort(clock),
   rateLimit = globalRateLimitFor(env.GLOBAL_RATE_LIMIT_PER_MINUTE),
   userRateLimit = USER_RATE_LIMIT,
@@ -123,6 +135,7 @@ export const createApp = ({
   );
   app.use(createAuditModule({ db, service: audit }).router);
   app.use(createMembersModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
+  app.use(createPresenceModule(presence).router);
   app.use(
     createDocumentsModule({
       db,

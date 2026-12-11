@@ -46,10 +46,15 @@ export const OrganizationSummarySchema = z.object({
   isDemo: z.boolean(),
 });
 
-export const MembershipSchema = z.object({
+export const OrganizationAccessSchema = z.object({
   organization: OrganizationSummarySchema,
   role: z.enum(ROLES),
   permissions: z.array(z.enum(PERMISSION_KEYS)),
+});
+
+const MembershipSchema = OrganizationAccessSchema.extend({
+  membershipId: z.uuid(),
+  displayName: z.string(),
 });
 
 export const SignupResponseSchema = z.object({

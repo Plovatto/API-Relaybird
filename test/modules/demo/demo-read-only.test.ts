@@ -27,7 +27,8 @@ const blockedCases = (): [string, OrgIsolationCase, OrgOperation][] =>
     const blocked =
       entry !== undefined &&
       ((entry.permission !== null && DEMO_BLOCKED_PERMISSIONS.has(entry.permission)) ||
-        operation.key === 'POST /api/orgs/{orgId}/members/me/leave');
+        operation.key === 'POST /api/orgs/{orgId}/members/me/leave' ||
+        operation.key === 'PATCH /api/orgs/{orgId}/members/me');
     return blocked ? [[operation.key, entry, operation]] : [];
   });
 
