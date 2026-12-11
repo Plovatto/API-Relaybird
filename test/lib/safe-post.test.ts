@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Transport, TransportResponse } from '../../src/lib/safe-fetch.js';
 import { safePost } from '../../src/lib/safe-post.js';
 import type { HostResolver } from '../../src/lib/ssrf-guard.js';
-import { UrlBlockedError, UrlTimeoutError, UrlUnreachableError } from '../../src/lib/url-errors.js';
+import {
+  RequestNotSentError,
+  UrlBlockedError,
+  UrlTimeoutError,
+  UrlUnreachableError,
+} from '../../src/lib/url-errors.js';
 import { createFakeTimers } from '../helpers/fake-timers.js';
 import { PUBLIC_IP, publicResolver } from '../helpers/stub-transport.js';
 
@@ -93,6 +98,60 @@ describe('SEG-12 safe post', () => {
     });
 
     expect(seen[0]?.headers).toEqual({ 'content-length': '5' });
+  });
+
+  it('SEG-12 drops the transfer-encoding, connection and expect headers a caller supplies', async () => {
+    const { transport, seen } = replying(204, []);
+
+    await safePost('https://hooks.example.com/', {
+      body: '{}',
+      headers: {
+        'Transfer-Encoding': 'chunked',
+        Connection: 'keep-alive',
+        Expect: '100-continue',
+        'X-Kept': 'yes',
+      },
+      resolver: publicResolver,
+      transport,
+    });
+
+    expect(seen[0]?.headers).toEqual({ 'X-Kept': 'yes', 'content-length': '2' });
+  });
+
+  it('SEG-12 a POST is not repeated on the next address once the body may have been sent', async () => {
+    const resolver: HostResolver = () => Promise.resolve([PUBLIC_IP, '93.184.216.35']);
+    const attempts: string[] = [];
+    const resetAfterSend: Transport = (request) => {
+      attempts.push(request.address.address);
+      return Promise.reject(new Error('ECONNRESET'));
+    };
+
+    await expect(
+      safePost('https://hooks.example.com/', { body: '{}', resolver, transport: resetAfterSend }),
+    ).rejects.toThrow(UrlUnreachableError);
+
+    expect(attempts).toEqual([PUBLIC_IP]);
+  });
+
+  it('SEG-12 a POST moves to the next address when nothing was sent to the first one', async () => {
+    const resolver: HostResolver = () => Promise.resolve([PUBLIC_IP, '93.184.216.35']);
+    const attempts: string[] = [];
+    const { transport: healthy } = replying(200, [encoder.encode('ok')]);
+    const refusedFirst: Transport = (request) => {
+      attempts.push(request.address.address);
+      return attempts.length === 1
+        ? Promise.reject(new RequestNotSentError({ cause: new Error('ECONNREFUSED') }))
+        : healthy(request);
+    };
+
+    const result = await safePost('https://hooks.example.com/', {
+      body: '{}',
+      resolver,
+      transport: refusedFirst,
+    });
+
+    expect(result.status).toBe(200);
+    expect(attempts).toEqual([PUBLIC_IP, '93.184.216.35']);
   });
 
   it('SEG-12 safePost refuses 127.0.0.1, 10.x, 169.254.169.254 and [::1] without allowLoopback', async () => {
