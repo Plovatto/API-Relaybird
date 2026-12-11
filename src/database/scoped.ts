@@ -8,9 +8,10 @@ export type ScopedRow<T extends ScopedTable> = T['$inferSelect'];
 
 export type ScopedInsert<T extends ScopedTable> = Omit<PgInsertValue<T>, 'organizationId'>;
 
-export type ScopedChanges<T extends ScopedTable> = Partial<
-  Omit<T['$inferInsert'], 'organizationId'>
->;
+export type ScopedChanges<T extends ScopedTable> = {
+  [K in keyof Omit<T['$inferInsert'], 'organizationId'>]?:
+    Omit<T['$inferInsert'], 'organizationId'>[K] | SQL;
+};
 
 export const scoped = (db: Database, organizationId: string) => {
   const inOrganization = (table: ScopedTable, where: SQL | undefined): SQL | undefined =>
