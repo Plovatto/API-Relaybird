@@ -37,7 +37,10 @@ afterEach(async () => {
     cleanups
       .splice(0)
       .map((id) =>
-        sharedDb().update(organizations).set({ deletedAt: new Date() }).where(eq(organizations.id, id)),
+        sharedDb()
+          .update(organizations)
+          .set({ deletedAt: new Date() })
+          .where(eq(organizations.id, id)),
       ),
   );
 });
@@ -76,13 +79,20 @@ describe('GET /api/orgs/:orgId/billing', () => {
       .insert(usageCounters)
       .values(buildUsageCounter(owner.orgId, { period: '2026-05', aiMessages: 80 }));
     const may = await billingOf(withClock(), owner.orgId, owner.cookie);
-    expect((may.body as OverviewBody).usage.aiReplies).toMatchObject({ used: 80, level: 'warning' });
+    expect((may.body as OverviewBody).usage.aiReplies).toMatchObject({
+      used: 80,
+      level: 'warning',
+    });
     const june = await billingOf(
       buildTestApp({ clock: () => new Date('2026-06-01T00:00:00Z') }),
       owner.orgId,
       owner.cookie,
     );
-    expect((june.body as OverviewBody).usage.aiReplies).toMatchObject({ used: 0, period: '2026-06', level: 'ok' });
+    expect((june.body as OverviewBody).usage.aiReplies).toMatchObject({
+      used: 0,
+      period: '2026-06',
+      level: 'ok',
+    });
   });
 
   it('RN-06 members usage counts members plus pending invites', async () => {

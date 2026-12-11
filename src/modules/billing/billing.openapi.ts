@@ -1,8 +1,5 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
-import {
-  BillingOrganizationParamsSchema,
-  BillingOverviewResponseSchema,
-} from './billing.model.js';
+import { BillingOrganizationParamsSchema, BillingOverviewResponseSchema } from './billing.model.js';
 
 const errorResponse = (description: string) => ({
   description,
