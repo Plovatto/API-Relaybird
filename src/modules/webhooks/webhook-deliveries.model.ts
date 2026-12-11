@@ -15,7 +15,7 @@ export const WebhookDeliveriesQuerySchema = PageQuerySchema.extend({
   status: z.enum(WEBHOOK_DELIVERY_STATUSES).optional(),
 });
 
-export const WebhookDeliveryBodySchema = z.object({
+const WebhookDeliveryBodySchema = z.object({
   id: z.string(),
   type: z.string(),
   createdAt: z.iso.datetime(),
