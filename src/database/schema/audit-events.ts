@@ -20,6 +20,14 @@ export const AUDIT_EVENT_TYPES = [
   'widget.updated',
   'widget.key_rotated',
   'conversations.exported',
+  'billing.checkout_started',
+  'billing.portal_opened',
+  'billing.plan_changed',
+  'webhook.created',
+  'webhook.updated',
+  'webhook.deleted',
+  'webhook.secret_rotated',
+  'webhook.disabled',
 ] as const;
 
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];

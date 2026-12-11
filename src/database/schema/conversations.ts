@@ -41,6 +41,8 @@ export const conversations = pgTable(
     handoffReason: text('handoff_reason').$type<HandoffReason>(),
     handoffAt: timestamp('handoff_at', { withTimezone: true }),
     assignedAt: timestamp('assigned_at', { withTimezone: true }),
+    firstHandoffAt: timestamp('first_handoff_at', { withTimezone: true }),
+    firstAssignedAt: timestamp('first_assigned_at', { withTimezone: true }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     closedBy: text('closed_by').$type<ConversationCloser>(),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
