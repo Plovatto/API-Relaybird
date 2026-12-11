@@ -57,6 +57,7 @@ export const messages = pgTable(
   },
   (table) => [
     index('messages_conversation_id_created_at_idx').on(table.conversationId, table.createdAt),
+    index('messages_author_membership_id_idx').on(table.authorMembershipId),
     unique('messages_conversation_id_client_id_unique').on(table.conversationId, table.clientId),
     check(
       'messages_author_type_check',

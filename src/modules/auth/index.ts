@@ -10,6 +10,7 @@ import type { RealtimeHub } from '../../sockets/realtime-hub.js';
 import { createAuthMiddleware, type AuthMiddleware } from '../../middleware/authenticate.js';
 import type { AuditService } from '../audit/index.js';
 import { createAccountDeletionService } from './account-deletion.service.js';
+import { createAccountExportService } from './account-export.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createLoginAttempts, type LoginAttempts } from './login-attempts.service.js';
 import { createAuthService } from './auth.service.js';
@@ -69,6 +70,7 @@ export const createAuthModule = ({
     loginAttempts,
     ...(realtime ? { realtime } : {}),
   });
+  const accountExport = createAccountExportService({ db, clock });
   const profile = createProfileService({
     db,
     clock,
@@ -83,6 +85,7 @@ export const createAuthModule = ({
     recovery,
     sessions,
     accountDeletion,
+    accountExport,
     profile,
     secureCookie: shouldUseSecureCookie(env),
     authenticate: middleware.authenticate,

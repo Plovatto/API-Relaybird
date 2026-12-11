@@ -1,0 +1,2 @@
+CREATE INDEX "audit_events_actor_user_id_created_at_idx" ON "audit_events" USING btree ("actor_user_id","created_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "messages_author_membership_id_idx" ON "messages" USING btree ("author_membership_id");

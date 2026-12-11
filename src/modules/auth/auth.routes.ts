@@ -3,6 +3,8 @@ import { DEMO_LOGIN_RATE_LIMIT } from '../../config/demo.js';
 import { globalRateLimit } from '../../middleware/rate-limit.js';
 import { createAccountDeletionRouter } from './account-deletion.routes.js';
 import type { AccountDeletionService } from './account-deletion.service.js';
+import { createAccountExportRouter } from './account-export.routes.js';
+import type { AccountExportService } from './account-export.service.js';
 import { createAuthController, type AuthControllerDeps } from './auth.controller.js';
 import { createProfileRouter } from './profile.routes.js';
 import type { ProfileService } from './profile.service.js';
@@ -16,6 +18,7 @@ export interface AuthRouterDeps extends AuthControllerDeps {
   requireSession: RequestHandler[];
   sessions: SessionService;
   accountDeletion: AccountDeletionService;
+  accountExport: AccountExportService;
   profile: ProfileService;
   recovery: RecoveryService;
 }
@@ -25,6 +28,7 @@ export const createAuthRouter = ({
   requireSession,
   sessions,
   accountDeletion,
+  accountExport,
   profile,
   recovery,
   ...deps
@@ -41,6 +45,7 @@ export const createAuthRouter = ({
   );
   router.use(createRecoveryRouter({ recovery, secureCookie: deps.secureCookie, requireSession }));
   router.use(createSessionRouter({ sessions, secureCookie: deps.secureCookie, requireSession }));
+  router.use(createAccountExportRouter({ accountExport, requireSession }));
   router.use(
     createAccountDeletionRouter({
       accountDeletion,
