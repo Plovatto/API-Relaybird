@@ -56,7 +56,7 @@ export const listPresenceRows = (db: Database, organizationId: string): Promise<
       displayName: sql<string>`coalesce(${memberships.displayName}, ${users.name})`,
       lastSeenAt: memberships.lastSeenAt,
     })
-    .from(memberships)
-    .innerJoin(users, eq(users.id, memberships.userId))
+    .from(users)
+    .innerJoin(memberships, eq(memberships.userId, users.id))
     .where(scoped(db, organizationId).within(memberships, undefined))
     .orderBy(memberships.createdAt, memberships.id);
