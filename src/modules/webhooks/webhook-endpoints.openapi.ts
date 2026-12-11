@@ -9,19 +9,15 @@ import {
   WebhookOrganizationParamsSchema,
   WebhookParamsSchema,
 } from './webhook-endpoints.model.js';
+import {
+  errorResponse,
+  FORBIDDEN,
+  NOT_FOUND_ENDPOINT,
+  NOT_FOUND_ORG,
+  RATE_LIMITED,
+  UNAUTHENTICATED,
+} from './webhooks.openapi-errors.js';
 
-const errorResponse = (description: string) => ({
-  description,
-  content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
-});
-
-const NOT_FOUND_ORG =
-  'NOT_FOUND: malformed id, unknown or deleted organization, or the user is not a member.';
-const NOT_FOUND_ENDPOINT = `${NOT_FOUND_ORG} Also when the endpoint id does not belong to this organization.`;
-const FORBIDDEN =
-  'FORBIDDEN: the role of the member lacks webhooks:write. DEMO_READ_ONLY: the organization is the read-only demo.';
-const RATE_LIMITED = 'RATE_LIMITED: more than 300 requests per minute for this user.';
-const UNAUTHENTICATED = 'UNAUTHENTICATED: no valid session cookie.';
 const URL_BLOCKED =
   'URL_BLOCKED: details.reason is invalid (not a URL, a fragment or over 2,048 characters), scheme (https is required, except http or https to localhost, 127.0.0.1 or [::1] when the server enables WEBHOOK_ALLOW_LOOPBACK, never in production), port (443 is required), credentials, private_address (a private, loopback, link-local, reserved or metadata address) or unresolvable.';
 

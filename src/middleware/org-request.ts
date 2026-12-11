@@ -20,8 +20,10 @@ export const membershipIdOf = (req: Request): string => {
   return req.membership.membershipId;
 };
 
-export const idParamOf = (req: Request): string => {
-  const parsed = z.uuid().safeParse(req.params['id']);
+export const uuidParamOf = (req: Request, name: string): string => {
+  const parsed = z.uuid().safeParse(req.params[name]);
   if (!parsed.success) throw notFound();
   return parsed.data;
 };
+
+export const idParamOf = (req: Request): string => uuidParamOf(req, 'id');
