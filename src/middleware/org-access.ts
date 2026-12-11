@@ -1,7 +1,9 @@
 import type { RequestHandler } from 'express';
 import { can, type PermissionKey } from '../config/permissions.js';
+import { DEMO_BLOCKED_PERMISSIONS } from '../config/demo.js';
 import { AppError } from '../lib/app-error.js';
 import { messages } from '../lib/messages.js';
+import { demoReadOnlyError } from './demo-guard.js';
 import type { OrganizationMembership } from '../modules/organizations/organizations.model.js';
 
 declare module 'express-serve-static-core' {
@@ -43,10 +45,18 @@ export const requirePermission = (key: PermissionKey): RequestHandler => {
       next(new AppError(403, 'FORBIDDEN', messages.FORBIDDEN));
       return;
     }
+    if (req.membership.organization.isDemo && DEMO_BLOCKED_PERMISSIONS.has(key)) {
+      next(demoReadOnlyError());
+      return;
+    }
     next();
   };
   guardedPermissions.set(guard, key);
   return guard;
+};
+
+export const requireWritableOrganization: RequestHandler = (req, _res, next) => {
+  next(req.membership?.organization.isDemo ? demoReadOnlyError() : undefined);
 };
 
 export const permissionGuardedBy = (handler: RequestHandler): PermissionKey | undefined =>
