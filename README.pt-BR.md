@@ -45,6 +45,49 @@ Depois de trocar o modelo de embeddings, rode `npm run reembed` num checkout com
 
 `npm run eval` faz as perguntas de `eval/*.yaml` (respondíveis, fora da base e tentativas de manipulação, em português e inglês) ao motor de respostas e escreve `eval/report.md` com acertos, recusas corretas, citações válidas e latência. Precisa de um provedor de LLM real no `.env` e da organização de demonstração já criada (`npm run db:seed`): recusa `LLM_PROVIDER=fake`, a menos que você passe `--allow-fake`, o que só serve para um teste rápido do fluxo. Em planos gratuitos, espace as perguntas com `npm run eval -- --delay-ms=4000` (milissegundos inteiros não negativos de espera entre os casos, padrão 0) para não estourar o limite de embeddings por minuto; o relatório informa o intervalo usado.
 
+## Webhooks
+
+O Relaybird envia eventos JSON assinados para os endpoints que você cadastrar, para ligar a um CRM, chat ou ferramenta de automação como n8n, Make ou Zapier.
+
+**Eventos.** `conversation.created`, `conversation.handoff_requested`, `conversation.assigned`, `conversation.closed`, `message.created` (só mensagens do visitante), `contact.captured`, `document.ready` e `document.failed`. A ação "Enviar evento de teste" manda `webhook.test`, que nunca se assina.
+
+**Envelope.** Toda requisição é um `POST` com este corpo, serializado com `JSON.stringify` sem espaços, nesta ordem de chaves:
+
+```json
+{ "id": "evt_...", "type": "conversation.handoff_requested", "createdAt": "2026-12-11T10:00:00.000Z", "organizationId": "...", "data": {} }
+```
+
+O `id` é o mesmo para todos os endpoints e para cada nova tentativa ou reenvio do mesmo evento, então deduplique pelo `id`. Cabeçalhos: `Content-Type: application/json`, `User-Agent: Relaybird-Webhooks/1.0`, `Relaybird-Event-Id`, `Relaybird-Event-Type` e `Relaybird-Signature: t=<segundos unix>,v1=<hex>`.
+
+**Verificando a assinatura.** `v1` é o HMAC-SHA256, em hexadecimal, de `t + "." + corpoBruto`, com a string inteira do segredo (`whsec_...`, exibida só ao criar ou girar; a rotação vale na hora, sem sobreposição) como chave. Use os bytes brutos recebidos, não um objeto reserializado, compare em tempo constante e rejeite um `t` a mais de 5 minutos do seu relógio:
+
+```js
+const crypto = require('crypto');
+
+const verify = (rawBody, header, secret, nowSeconds) => {
+  const parts = Object.fromEntries(header.split(',').map((part) => part.split('=')));
+  if (Math.abs(nowSeconds - Number(parts.t)) > 300) return false;
+  const expected = crypto.createHmac('sha256', secret).update(parts.t + '.' + rawBody).digest();
+  const received = Buffer.from(parts.v1 || '', 'hex');
+  return received.length === expected.length && crypto.timingSafeEqual(received, expected);
+};
+```
+
+Responda com qualquer status `2xx` em até 5 segundos; outras respostas e tempos esgotados são repetidos.
+
+### Fluxo de exemplo no n8n
+
+O arquivo [`n8n/relaybird-handoff.json`](n8n/relaybird-handoff.json) manda uma mensagem no Telegram para cada evento `conversation.handoff_requested` (e `webhook.test`): motivo, idioma e link da caixa de entrada, nunca as mensagens do visitante. Ele confere a assinatura antes e responde `401` quando não bate.
+
+1. No Telegram, converse com o [@BotFather](https://t.me/BotFather), envie `/newbot` e guarde o token do bot. Mande uma mensagem qualquer para o bot novo (ou adicione-o a um grupo e escreva lá).
+2. Descubra o id do chat: abra `https://api.telegram.org/bot<token>/getUpdates` no navegador e leia `message.chat.id` (negativo em grupos).
+3. No n8n, escolha **Import from File** e selecione `n8n/relaybird-handoff.json`.
+4. Abra o nó **Send Telegram message** e crie uma credencial do Telegram com o token do bot.
+5. Abra o nó **Config** e preencha `webhookSecret` com o segredo do endpoint (`whsec_...`) e `telegramChatId` com o id do chat.
+6. Ative o workflow, copie a URL de produção do nó **Webhook** (caminho `relaybird`) para um endpoint de webhook do Relaybird inscrito em `conversation.handoff_requested` e use "Enviar evento de teste" para conferir.
+
+No n8n self-hosted, o nó de código **Verify signature** precisa do módulo `crypto` do Node: defina `NODE_FUNCTION_ALLOW_BUILTIN=crypto` no ambiente do n8n e reinicie.
+
 ## Como contribuir
 
 Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês). Vulnerabilidades devem ser reportadas como descrito no [SECURITY.md](SECURITY.md).

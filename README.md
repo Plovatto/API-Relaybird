@@ -45,6 +45,49 @@ After changing the embedding model, run `npm run reembed` from a checkout with t
 
 `npm run eval` asks the questions in `eval/*.yaml` (answerable, out-of-scope and manipulation attempts, in Portuguese and English) to the answer engine and writes `eval/report.md` with accuracy, correct refusals, valid citations and latency. It needs a real LLM provider in `.env` and the seeded demo organization (`npm run db:seed`): it refuses `LLM_PROVIDER=fake` unless you pass `--allow-fake`, which only makes sense for a smoke run. On free tiers, pace the questions with `npm run eval -- --delay-ms=4000` (a non-negative number of milliseconds waited between cases, default 0) so the embedding limit per minute is not hit; the report states the delay used.
 
+## Webhooks
+
+Relaybird posts signed JSON events to the endpoints you register, so you can connect it to a CRM, chat or automation tool such as n8n, Make or Zapier.
+
+**Events.** `conversation.created`, `conversation.handoff_requested`, `conversation.assigned`, `conversation.closed`, `message.created` (visitor messages only), `contact.captured`, `document.ready` and `document.failed`. The "Send test event" action sends `webhook.test`, which you never subscribe to.
+
+**Envelope.** Every request is a `POST` with this body, serialized with `JSON.stringify` and no spacing, in this key order:
+
+```json
+{ "id": "evt_...", "type": "conversation.handoff_requested", "createdAt": "2026-12-11T10:00:00.000Z", "organizationId": "...", "data": {} }
+```
+
+`id` is the same for every endpoint and for every retry or redelivery of one event, so deduplicate by `id`. Headers: `Content-Type: application/json`, `User-Agent: Relaybird-Webhooks/1.0`, `Relaybird-Event-Id`, `Relaybird-Event-Type` and `Relaybird-Signature: t=<unix seconds>,v1=<hex>`.
+
+**Verifying the signature.** `v1` is the HMAC-SHA256, in hex, of `t + "." + rawBody`, keyed with the whole secret string (`whsec_...`, shown only when you create or rotate it; rotation takes effect at once, with no overlap). Use the raw bytes you received, not a re-serialized object, compare in constant time and reject a `t` more than 5 minutes away from your clock:
+
+```js
+const crypto = require('crypto');
+
+const verify = (rawBody, header, secret, nowSeconds) => {
+  const parts = Object.fromEntries(header.split(',').map((part) => part.split('=')));
+  if (Math.abs(nowSeconds - Number(parts.t)) > 300) return false;
+  const expected = crypto.createHmac('sha256', secret).update(parts.t + '.' + rawBody).digest();
+  const received = Buffer.from(parts.v1 || '', 'hex');
+  return received.length === expected.length && crypto.timingSafeEqual(received, expected);
+};
+```
+
+Answer with any `2xx` status within 5 seconds; other answers and timeouts are retried.
+
+### n8n sample flow
+
+[`n8n/relaybird-handoff.json`](n8n/relaybird-handoff.json) sends a Telegram message for every `conversation.handoff_requested` (and `webhook.test`) event: reason, language and a link to the inbox, never the visitor's messages. It checks the signature first and answers `401` when it does not match.
+
+1. In Telegram, talk to [@BotFather](https://t.me/BotFather), send `/newbot` and keep the bot token. Send any message to your new bot (or add it to a group and write there).
+2. Find the chat id: open `https://api.telegram.org/bot<token>/getUpdates` in a browser and read `message.chat.id` (negative for groups).
+3. In n8n, choose **Import from File** and select `n8n/relaybird-handoff.json`.
+4. Open the **Send Telegram message** node and create a Telegram credential with the bot token.
+5. Open the **Config** node and set `webhookSecret` to the endpoint secret (`whsec_...`) and `telegramChatId` to the chat id.
+6. Activate the workflow, copy the production URL of the **Webhook** node (path `relaybird`) into a Relaybird webhook endpoint subscribed to `conversation.handoff_requested`, and use "Send test event" to check it.
+
+On self-hosted n8n the **Verify signature** code node needs the Node `crypto` module: set `NODE_FUNCTION_ALLOW_BUILTIN=crypto` in the n8n environment and restart it.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
