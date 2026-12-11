@@ -29,6 +29,15 @@ export interface NewVisitorMessage {
   now: Date;
 }
 
+export interface NewAgentMessage {
+  conversationId: string;
+  clientId: string;
+  content: string;
+  isInternalNote: boolean;
+  authorMembershipId: string;
+  now: Date;
+}
+
 export interface AnswerFields {
   content: string;
   outcome: MessageOutcome;
@@ -92,6 +101,28 @@ export const insertVisitorMessage = async (
     },
   ]);
   if (!row) throw new Error('Visitor message insert returned no row');
+  return row;
+};
+
+export const insertAgentMessage = async (
+  db: Database,
+  organizationId: string,
+  { conversationId, clientId, content, isInternalNote, authorMembershipId, now }: NewAgentMessage,
+): Promise<Message> => {
+  const [row] = await scoped(db, organizationId).insert(messages, [
+    {
+      id: uuidv7(),
+      conversationId,
+      authorType: 'agent',
+      authorMembershipId,
+      content,
+      isInternalNote,
+      status: 'final',
+      clientId,
+      createdAt: now,
+    },
+  ]);
+  if (!row) throw new Error('Agent message insert returned no row');
   return row;
 };
 
@@ -258,7 +289,10 @@ export const listVisitorConversationMessages = async (
     includeNotes: false,
   });
   return rows
-    .map(({ message, accountName }) => ({ message, agentDisplayName: accountName }))
+    .map(({ message, displayName, accountName }) => ({
+      message,
+      agentDisplayName: displayName ?? accountName,
+    }))
     .reverse();
 };
 
