@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -29,7 +29,14 @@ let chat: Chat;
 let agent: TestAccount & { membershipId: string };
 
 const membershipIdOf = async (userId: string): Promise<string> =>
-  only(await chat.db.select().from(memberships).where(eq(memberships.userId, userId))).id;
+  only(
+    await chat.db
+      .select()
+      .from(memberships)
+      .where(
+        and(eq(memberships.userId, userId), eq(memberships.organizationId, chat.organizationId)),
+      ),
+  ).id;
 
 const addStaff = async (role: Role = 'agent') => {
   const account = await createAccount(chat.app, chat.organizationId, role);
