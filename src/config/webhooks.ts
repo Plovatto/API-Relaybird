@@ -16,6 +16,10 @@ export const WEBHOOK_EVENT_TYPES = [
 
 export const WEBHOOK_TEST_EVENT_TYPE = 'webhook.test';
 
+export const WEBHOOK_DELIVER_JOB = 'webhook.deliver';
+
+export const WEBHOOK_EVENT_ID_PREFIX = 'evt_';
+
 export const WEBHOOK_DELIVERY = {
   maxAttempts: 7,
   retryDelaysMs: [MINUTE_MS, 5 * MINUTE_MS, 30 * MINUTE_MS, 2 * HOUR_MS, 6 * HOUR_MS, 12 * HOUR_MS],
@@ -23,6 +27,7 @@ export const WEBHOOK_DELIVERY = {
   excerptBytes: 1024,
   disableAfterMs: 3 * DAY_MS,
   logRetentionMs: 30 * DAY_MS,
+  pruneBatchSize: 500,
 } as const;
 
 export const WEBHOOK_URL = {
