@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, parseEnv } from '../../src/config/env.js';
+import { billingConfigured, EnvError, parseEnv } from '../../src/config/env.js';
 import { validEnvSource } from '../fixtures/env.js';
 
 const messageOf = (source: Record<string, string | undefined>): string => {
@@ -17,6 +17,41 @@ describe('env', () => {
     const message = messageOf({ ...validEnvSource(), STRIPE_SECRET_KEY: 'sk_live_abc' });
 
     expect(message).toContain('STRIPE_SECRET_KEY');
+  });
+
+  it('RNF-14 a Stripe key that does not start with sk_test_ is still refused', () => {
+    const message = messageOf({ ...validEnvSource(), STRIPE_SECRET_KEY: 'rk_test_abc' });
+
+    expect(message).toContain('STRIPE_SECRET_KEY');
+  });
+
+  it('parses without any STRIPE_ variable', () => {
+    const env = parseEnv({
+      ...validEnvSource(),
+      STRIPE_SECRET_KEY: undefined,
+      STRIPE_WEBHOOK_SECRET: undefined,
+      STRIPE_PRICE_PRO: undefined,
+    });
+
+    expect(env).toMatchObject({ STRIPE_SECRET_KEY: undefined, STRIPE_PRICE_PRO: undefined });
+    expect(billingConfigured(env)).toBe(false);
+  });
+
+  it('refuses STRIPE_API_BASE_URL when NODE_ENV is production', () => {
+    const source = { ...validEnvSource(), STRIPE_API_BASE_URL: 'http://127.0.0.1:12111' };
+
+    expect(parseEnv(source).STRIPE_API_BASE_URL).toBe('http://127.0.0.1:12111');
+    expect(messageOf({ ...source, NODE_ENV: 'production' })).toContain('STRIPE_API_BASE_URL');
+  });
+
+  it('billingConfigured needs the secret key and the price', () => {
+    const configured = (overrides: Record<string, string | undefined>): boolean =>
+      billingConfigured(parseEnv({ ...validEnvSource(), ...overrides }));
+
+    expect(configured({})).toBe(true);
+    expect(configured({ STRIPE_PRICE_PRO: undefined })).toBe(false);
+    expect(configured({ STRIPE_SECRET_KEY: undefined })).toBe(false);
+    expect(configured({ STRIPE_WEBHOOK_SECRET: undefined })).toBe(true);
   });
 
   it('reports a missing required variable by name', () => {
@@ -105,6 +140,8 @@ describe('env', () => {
       ENCRYPTION_KEY: leakedKey,
       DATABASE_URL: 'not a url DO_NOT_LEAK_789',
       PORT: 'DO_NOT_LEAK_PORT',
+      STRIPE_API_BASE_URL: 'not a url DO_NOT_LEAK_STRIPE_URL',
+      STRIPE_PRICE_PRO: undefined,
     });
 
     expect(message).toContain('ENCRYPTION_KEY');
