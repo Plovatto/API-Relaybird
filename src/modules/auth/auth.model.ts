@@ -33,6 +33,7 @@ export const UserSchema = z.object({
   name: z.string(),
   locale: z.enum(LOCALES),
   theme: z.enum(THEMES),
+  isDemo: z.boolean(),
 });
 
 export const OrganizationSummarySchema = z.object({
@@ -42,6 +43,7 @@ export const OrganizationSummarySchema = z.object({
   timezone: z.string(),
   defaultLocale: z.enum(LOCALES),
   plan: z.enum(PLANS),
+  isDemo: z.boolean(),
 });
 
 export const MembershipSchema = z.object({
@@ -60,6 +62,11 @@ export const LoginResponseSchema = z.object({
   user: UserSchema,
 });
 
+export const DemoLoginResponseSchema = z.object({
+  user: UserSchema,
+  organizationId: z.uuid(),
+});
+
 export const MeResponseSchema = z.object({
   user: UserSchema,
   memberships: z.array(MembershipSchema),
@@ -68,6 +75,7 @@ export const MeResponseSchema = z.object({
 export type SignupBody = z.infer<typeof SignupBodySchema>;
 export type LoginBody = z.infer<typeof LoginBodySchema>;
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
+export type DemoLoginResponse = z.infer<typeof DemoLoginResponseSchema>;
 export type UserProfile = z.infer<typeof UserSchema>;
 export type OrganizationSummary = z.infer<typeof OrganizationSummarySchema>;
 export type SignupResponse = z.infer<typeof SignupResponseSchema>;
@@ -81,4 +89,5 @@ export interface ClientContext {
 export interface AuthContext {
   userId: string;
   sessionId: string;
+  isDemo: boolean;
 }

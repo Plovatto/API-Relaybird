@@ -51,6 +51,7 @@ export const createAuthModule = ({
     sessions,
     loginAttempts,
     audit,
+    demoEnabled: env.DEMO_ENABLED,
     ...(realtime ? { realtime } : {}),
   });
   const recovery = createRecoveryService({

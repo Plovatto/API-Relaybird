@@ -26,10 +26,15 @@ export const readSessionTokenFromHeader = (header: string | undefined): string |
 export const readSessionToken = (req: Request): string | undefined =>
   readSessionTokenFromHeader(req.get('cookie'));
 
-export const setSessionCookie = (res: Response, token: string, secure: boolean): void => {
+export const setSessionCookie = (
+  res: Response,
+  token: string,
+  secure: boolean,
+  maxAgeMs: number = SESSION_ABSOLUTE_TTL_MS,
+): void => {
   res.cookie(SESSION_COOKIE_NAME, token, {
     ...baseOptions(secure),
-    maxAge: SESSION_ABSOLUTE_TTL_MS,
+    maxAge: maxAgeMs,
   });
 };
 

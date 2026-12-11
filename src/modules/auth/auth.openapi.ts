@@ -1,5 +1,6 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import {
+  DemoLoginResponseSchema,
   LoginBodySchema,
   LoginResponseSchema,
   MeResponseSchema,
@@ -19,6 +20,7 @@ export const registerAuthOpenApi = (registry: OpenAPIRegistry): void => {
   const signupBody = registry.register('SignupBody', SignupBodySchema);
   const loginBody = registry.register('LoginBody', LoginBodySchema);
   const loginResponse = registry.register('LoginResponse', LoginResponseSchema);
+  const demoLoginResponse = registry.register('DemoLoginResponse', DemoLoginResponseSchema);
   const meResponse = registry.register('MeResponse', MeResponseSchema);
   const signupResponse = registry.register('SignupResponse', SignupResponseSchema);
 
@@ -67,6 +69,28 @@ export const registerAuthOpenApi = (registry: OpenAPIRegistry): void => {
       429: {
         description:
           'ACCOUNT_LOCKED after 5 failures for the email in 15 minutes, or RATE_LIMITED after 20 failures from the IP. Retry-After and details.retryAfterSeconds say when to retry.',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
+      },
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/auth/demo',
+    summary: 'Sign in as the agent of the demo organization with one click',
+    tags: ['auth'],
+    responses: {
+      200: {
+        description:
+          'Signed in as the demo agent. Sets an rb_session cookie that expires after 2 hours idle or 8 hours in total.',
+        content: { 'application/json': { schema: demoLoginResponse } },
+      },
+      404: {
+        description: 'NOT_FOUND: the demo is disabled or not set up.',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
+      },
+      429: {
+        description: 'RATE_LIMITED: more than 10 demo logins per hour from this IP.',
         content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
       },
     },

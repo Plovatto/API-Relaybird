@@ -49,3 +49,23 @@ export const listMembershipsWithOrganizations = (db: Database, userId: string) =
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
     .where(and(eq(memberships.userId, userId), isNull(organizations.deletedAt)))
     .orderBy(asc(organizations.createdAt), asc(organizations.id));
+
+export const findDemoOrganizationId = async (
+  db: Database,
+  userId: string,
+): Promise<string | undefined> => {
+  const [row] = await db
+    .select({ organizationId: memberships.organizationId })
+    .from(memberships)
+    .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
+    .where(
+      and(
+        eq(memberships.userId, userId),
+        eq(organizations.isDemo, true),
+        isNull(organizations.deletedAt),
+      ),
+    )
+    .orderBy(asc(organizations.createdAt), asc(organizations.id))
+    .limit(1);
+  return row?.organizationId;
+};

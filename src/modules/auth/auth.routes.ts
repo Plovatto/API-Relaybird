@@ -1,4 +1,6 @@
 import { Router, type RequestHandler } from 'express';
+import { DEMO_LOGIN_RATE_LIMIT } from '../../config/demo.js';
+import { globalRateLimit } from '../../middleware/rate-limit.js';
 import { createAccountDeletionRouter } from './account-deletion.routes.js';
 import type { AccountDeletionService } from './account-deletion.service.js';
 import { createAuthController, type AuthControllerDeps } from './auth.controller.js';
@@ -31,6 +33,7 @@ export const createAuthRouter = ({
   const router = Router();
   router.post('/api/auth/signup', controller.signup);
   router.post('/api/auth/login', controller.login);
+  router.post('/api/auth/demo', globalRateLimit(DEMO_LOGIN_RATE_LIMIT), controller.demoLogin);
   router.post('/api/auth/logout', authenticate, controller.logout);
   router.get('/api/me', ...requireSession, controller.me);
   router.use(

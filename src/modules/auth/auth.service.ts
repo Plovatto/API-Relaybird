@@ -1,5 +1,6 @@
 import { v7 as uuidv7 } from 'uuid';
 import type { AuditService } from '../audit/index.js';
+import { DEMO_ACCOUNT_EMAIL } from '../../config/demo.js';
 import { permissionsFor } from '../../config/permissions.js';
 import type { Database } from '../../database/client.js';
 import type { Organization, User } from '../../database/schema/index.js';
@@ -18,6 +19,7 @@ import {
   ORGANIZATION_NAME_MAX_LENGTH,
   type AuthContext,
   type ClientContext,
+  type DemoLoginResponse,
   type LoginBody,
   type LoginResponse,
   type MeResponse,
@@ -32,6 +34,7 @@ import {
   findUserById,
   insertUser,
   findActiveUserByEmail,
+  findDemoOrganizationId,
   listMembershipsWithOrganizations,
 } from './auth.repository.js';
 import { insertMembership, insertOrganization } from '../organizations/organizations.repository.js';
@@ -46,7 +49,13 @@ export interface AuthServiceDeps {
   sessions: SessionService;
   loginAttempts: LoginAttempts;
   audit: AuditService;
+  demoEnabled?: boolean;
   realtime?: RealtimeHub;
+}
+
+export interface DemoLoginResult {
+  body: DemoLoginResponse;
+  sessionToken: string;
 }
 
 export interface SignupContext extends ClientContext {
@@ -69,6 +78,7 @@ export const toUserProfile = (user: User): UserProfile => ({
   name: user.name,
   locale: user.locale,
   theme: user.theme,
+  isDemo: user.isDemo,
 });
 
 export const toOrganizationSummary = (organization: Organization): OrganizationSummary => ({
@@ -78,6 +88,7 @@ export const toOrganizationSummary = (organization: Organization): OrganizationS
   timezone: organization.timezone,
   defaultLocale: organization.defaultLocale,
   plan: organization.plan,
+  isDemo: organization.isDemo,
 });
 
 export const createAuthService = ({
@@ -87,6 +98,7 @@ export const createAuthService = ({
   sessions,
   loginAttempts,
   audit,
+  demoEnabled = false,
   realtime = noopRealtimeHub,
 }: AuthServiceDeps) => {
   const signup = async (input: SignupBody, context: SignupContext): Promise<SignupResult> => {
@@ -144,8 +156,28 @@ export const createAuthService = ({
     });
   };
 
+  const startLoginSession = async (
+    user: User,
+    context: ClientContext,
+    metadata?: Record<string, unknown>,
+  ): Promise<string> => {
+    const { token, evictedSessionIds } = await db.transaction(async (tx) => {
+      const created = await sessions.create(user.id, context, tx, user.isDemo);
+      await audit.recordForUser(tx, user.id, {
+        type: 'auth.login',
+        actorUserId: user.id,
+        ...(metadata ? { metadata } : {}),
+        ...(context.ip ? { ip: context.ip } : {}),
+      });
+      return created;
+    });
+    realtime.disconnectSessions(evictedSessionIds);
+    return token;
+  };
+
   const login = async (input: LoginBody, context: ClientContext): Promise<LoginResult> => {
-    const user = await findActiveUserByEmail(db, input.email);
+    const found = await findActiveUserByEmail(db, input.email);
+    const user = found?.isDemo ? undefined : found;
     try {
       await loginAttempts.attempt({
         email: input.email,
@@ -167,17 +199,18 @@ export const createAuthService = ({
     if (!user) {
       throw new AppError(401, 'INVALID_CREDENTIALS', authMessages.INVALID_CREDENTIALS);
     }
-    const { token: sessionToken, evictedSessionIds } = await db.transaction(async (tx) => {
-      const created = await sessions.create(user.id, context, tx);
-      await audit.recordForUser(tx, user.id, {
-        type: 'auth.login',
-        actorUserId: user.id,
-        ...(context.ip ? { ip: context.ip } : {}),
-      });
-      return created;
-    });
-    realtime.disconnectSessions(evictedSessionIds);
+    const sessionToken = await startLoginSession(user, context);
     return { sessionToken, body: { user: toUserProfile(user) } };
+  };
+
+  const demoLogin = async (context: ClientContext): Promise<DemoLoginResult> => {
+    const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
+    if (!demoEnabled) throw notFound();
+    const user = await findActiveUserByEmail(db, DEMO_ACCOUNT_EMAIL);
+    const organizationId = user?.isDemo ? await findDemoOrganizationId(db, user.id) : undefined;
+    if (!user || !organizationId) throw notFound();
+    const sessionToken = await startLoginSession(user, context, { demo: true });
+    return { sessionToken, body: { user: toUserProfile(user), organizationId } };
   };
 
   const logout = async (auth: AuthContext | undefined): Promise<void> => {
@@ -200,7 +233,7 @@ export const createAuthService = ({
     };
   };
 
-  return { signup, login, logout, getMe };
+  return { signup, login, demoLogin, logout, getMe };
 };
 
 export type AuthService = ReturnType<typeof createAuthService>;
