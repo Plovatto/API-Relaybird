@@ -4,7 +4,7 @@ import { AppError } from '../../lib/app-error.js';
 import { billingMessages } from './billing.messages.js';
 import { subscriptionSnapshot, type SubscriptionSnapshot } from './plan-state.js';
 
-export type CheckoutLocale = 'pt-BR' | 'en';
+type CheckoutLocale = 'pt-BR' | 'en';
 
 export interface CheckoutSessionInput {
   organizationId: string;
