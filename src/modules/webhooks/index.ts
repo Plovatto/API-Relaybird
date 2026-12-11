@@ -29,5 +29,12 @@ export const createWebhooksModule = ({
 });
 
 export { createWebhookDeliveryHandler } from './webhook-delivery.job.js';
+export {
+  createWebhookEventsPort,
+  noopWebhookEventsPort,
+  type WebhookEventsPort,
+} from './webhook-dispatch.js';
+export { emitWebhookEvent } from './webhook-events.js';
+export { registerWebhookEventsOpenApi } from './webhook-events.openapi.js';
 export { createWebhookSecretBox } from './webhook-secret.js';
 export { registerWebhookEndpointsOpenApi } from './webhook-endpoints.openapi.js';

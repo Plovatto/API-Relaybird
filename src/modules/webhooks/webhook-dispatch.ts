@@ -27,6 +27,8 @@ export interface WebhookEventsPort {
   ): Promise<void>;
 }
 
+export const noopWebhookEventsPort: WebhookEventsPort = { emit: () => Promise.resolve() };
+
 interface WebhookEventsDeps {
   db: Database;
   clock: Clock;
