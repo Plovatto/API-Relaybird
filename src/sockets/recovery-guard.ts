@@ -26,7 +26,8 @@ export interface RecoveryGuard {
 }
 
 const identityOf = (data: unknown): { userId: unknown; sessionId: unknown } => {
-  const auth: unknown = typeof data === 'object' && data !== null ? Reflect.get(data, 'auth') : null;
+  const auth: unknown =
+    typeof data === 'object' && data !== null ? Reflect.get(data, 'auth') : null;
   if (typeof auth !== 'object' || auth === null) return { userId: undefined, sessionId: undefined };
   return { userId: Reflect.get(auth, 'userId'), sessionId: Reflect.get(auth, 'sessionId') };
 };
@@ -76,12 +77,16 @@ export const createRecoveryGuard = (clock: Clock): RecoveryGuard => {
   };
 };
 
+type RestoredSession = Awaited<ReturnType<SessionAwareAdapter['restoreSession']>>;
+
+const refusedSession = null as unknown as RestoredSession;
+
 export const createRecoveryGuardAdapter = (guard: RecoveryGuard) =>
   class RecoveryGuardAdapter extends SessionAwareAdapter {
     override async restoreSession(
       ...args: Parameters<SessionAwareAdapter['restoreSession']>
     ): ReturnType<SessionAwareAdapter['restoreSession']> {
       const session = await super.restoreSession(...args);
-      return session && !guard.blocks(session) ? session : null;
+      return guard.blocks(session) ? refusedSession : session;
     }
   };
