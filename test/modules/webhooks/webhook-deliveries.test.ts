@@ -75,7 +75,10 @@ const listDeliveries = (
   organizationId: string,
   endpointId: string,
   query = '',
-) => request(app).get(deliveriesUrl(organizationId, endpointId, query)).set('Cookie', cookie);
+) =>
+  request(app)
+    .get(deliveriesUrl(organizationId, endpointId, query))
+    .set('Cookie', cookie);
 
 const redeliver = (
   app: Express,
@@ -330,21 +333,13 @@ describe('webhook redelivery', () => {
   it('RN-01 another organization delivery id under an own endpoint answers NOT_FOUND', async () => {
     const { app, cookie, organizationId, endpointId } = await setup();
     const stranger = await signUp(app);
-    const strangerEndpoint = await seedWebhookEndpoint(
-      sharedDb(),
-      stranger.body.organization.id,
-    );
+    const strangerEndpoint = await seedWebhookEndpoint(sharedDb(), stranger.body.organization.id);
     const foreign = await seed(stranger.body.organization.id, strangerEndpoint.id, {
       status: 'failed',
     });
 
     const response = await redeliver(app, cookie, organizationId, endpointId, foreign);
-    const listing = await listDeliveries(
-      app,
-      cookie,
-      organizationId,
-      strangerEndpoint.id,
-    );
+    const listing = await listDeliveries(app, cookie, organizationId, strangerEndpoint.id);
 
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({ code: 'NOT_FOUND' });
@@ -384,7 +379,9 @@ describe('webhook test event', () => {
 
     const response = await sendTest(app, cookie, organizationId, inactive.id);
     const { delivery } = response.body as SingleBody;
-    await handler(buildJobContext(WEBHOOK_DELIVER_JOB, { organizationId, deliveryId: delivery.id }));
+    await handler(
+      buildJobContext(WEBHOOK_DELIVER_JOB, { organizationId, deliveryId: delivery.id }),
+    );
 
     expect(response.status).toBe(202);
     expect(delivery).toMatchObject({
@@ -421,9 +418,7 @@ describe('webhook send limits and permissions', () => {
 
     for (let index = 0; index < 15; index += 1) {
       expect((await sendTest(app, cookie, organizationId, endpointId)).status).toBe(202);
-      expect((await redeliver(app, cookie, organizationId, endpointId, finished)).status).toBe(
-        202,
-      );
+      expect((await redeliver(app, cookie, organizationId, endpointId, finished)).status).toBe(202);
     }
     const limited = await sendTest(app, cookie, organizationId, endpointId);
 

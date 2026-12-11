@@ -18,10 +18,7 @@ import type {
   WebhookDeliveryListResponse,
   WebhookDeliveryResponse,
 } from './webhook-deliveries.model.js';
-import {
-  findEndpointDelivery,
-  listEndpointDeliveries,
-} from './webhook-deliveries.repository.js';
+import { findEndpointDelivery, listEndpointDeliveries } from './webhook-deliveries.repository.js';
 import { queueWebhookDeliveries } from './webhook-delivery-queue.js';
 import { deliveryEnvelope, newWebhookEventId } from './webhook-envelope.js';
 import { findWebhookEndpoint } from './webhook-endpoints.repository.js';

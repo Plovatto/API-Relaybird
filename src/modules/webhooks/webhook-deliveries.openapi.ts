@@ -32,7 +32,10 @@ export const registerWebhookDeliveriesOpenApi = (registry: OpenAPIRegistry): voi
     tags: ['webhooks'],
     request: { params: WebhookParamsSchema, query: WebhookDeliveriesQuerySchema },
     responses: {
-      200: { description: 'A page of deliveries.', content: { 'application/json': { schema: list } } },
+      200: {
+        description: 'A page of deliveries.',
+        content: { 'application/json': { schema: list } },
+      },
       400: errorResponse('VALIDATION_FAILED: invalid status, limit (1 to 100) or cursor.'),
       401: errorResponse(UNAUTHENTICATED),
       403: errorResponse(FORBIDDEN),
