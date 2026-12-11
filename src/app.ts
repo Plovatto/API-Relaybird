@@ -30,6 +30,7 @@ import { createAuditModule, createAuditService } from './modules/audit/index.js'
 import { createAuthModule } from './modules/auth/index.js';
 import { createBillingModule, type StripeGateway } from './modules/billing/index.js';
 import {
+  createConversationWebhooks,
   createStaffConversationsModule,
   createStaffConversationDetailModule,
   createInactivityPort,
@@ -57,7 +58,11 @@ import {
   type RetentionSummaryStore,
 } from './modules/metrics/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
-import { createWebhooksModule } from './modules/webhooks/index.js';
+import {
+  createWebhookEventsPort,
+  createWebhooksModule,
+  type WebhookEventsPort,
+} from './modules/webhooks/index.js';
 import {
   createVisitorAuth,
   createWidgetPublicModule,
@@ -82,6 +87,7 @@ export interface AppDeps {
   visitorMessaging?: VisitorMessagingPort;
   inactivity?: InactivityPort;
   staffSockets?: StaffSocketPort;
+  webhookEvents?: WebhookEventsPort;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;
@@ -111,6 +117,7 @@ export const createApp = ({
   visitorMessaging = createVisitorMessagingPort(clock),
   inactivity = createInactivityPort(),
   staffSockets = createStaffSocketPort(clock),
+  webhookEvents = createWebhookEventsPort({ db, clock, logger }),
   rateLimit = globalRateLimitFor(env.GLOBAL_RATE_LIMIT_PER_MINUTE),
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
@@ -120,6 +127,11 @@ export const createApp = ({
   retentionSummary = createRetentionSummaryStore(),
   urlResolver,
 }: AppDeps): Express => {
+  const conversationWebhooks = createConversationWebhooks({
+    db,
+    webhooks: webhookEvents,
+    webOrigin: env.WEB_ORIGIN,
+  });
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
@@ -188,8 +200,13 @@ export const createApp = ({
   app.use(createExportsModule({ db, storage, clock, audit }).router);
   app.use(createStaffConversationDetailModule({ db }).router);
   app.use(
-    createStaffTransitionsModule({ db, clock, inactivity, ...(realtime ? { realtime } : {}) })
-      .router,
+    createStaffTransitionsModule({
+      db,
+      clock,
+      inactivity,
+      webhooks: conversationWebhooks,
+      ...(realtime ? { realtime } : {}),
+    }).router,
   );
   app.use(
     createStaffMessagesModule({
@@ -243,6 +260,7 @@ export const createApp = ({
       requireVisitor: createVisitorAuth({ db, clock }).requireVisitor,
       port: visitorMessaging,
       inactivity,
+      webhooks: conversationWebhooks,
       ...(realtime ? { realtime } : {}),
     }).router,
   );

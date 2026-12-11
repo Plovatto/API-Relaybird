@@ -16,6 +16,7 @@ import {
 import type { Clock } from '../../src/lib/clock.js';
 import { FakeLlmProvider } from '../../src/llm/fake-provider.js';
 import type { LlmProvider } from '../../src/llm/types.js';
+import type { WebhookEventsPort } from '../../src/modules/webhooks/index.js';
 import type { SendWidgetMessageResponse } from '../../src/modules/conversations/widget-messages.model.js';
 import { buildTestApp, sharedDb } from '../fixtures/app.js';
 import { insertKnowledge, type KnowledgeEntry } from './assistant-knowledge.js';
@@ -47,6 +48,7 @@ export interface VisitorChatOptions {
   clock?: Clock;
   logger?: Logger;
   env?: Record<string, string>;
+  webhookEvents?: WebhookEventsPort;
 }
 
 export interface SendOptions {
@@ -75,6 +77,7 @@ export const setupVisitorChat = async (options: VisitorChatOptions = {}) => {
     {
       clock,
       ...(options.logger ? { logger: options.logger } : {}),
+      ...(options.webhookEvents ? { webhookEvents: options.webhookEvents } : {}),
       realtime: spy.realtime,
       llm: options.llm ?? new FakeLlmProvider(options.answers ?? []),
     },

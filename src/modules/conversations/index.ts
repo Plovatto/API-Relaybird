@@ -5,6 +5,7 @@ import type { Clock } from '../../lib/clock.js';
 import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { StaffSocketPort } from '../../sockets/staff-port.js';
 import type { AnswerEngine } from '../assistant/answer-engine.js';
+import type { ConversationWebhooks } from './conversation-webhooks.js';
 import { findConversationOrganization } from './conversations.repository.js';
 import { createConversationsService } from './conversations.service.js';
 import type { InactivityPort } from './inactivity-port.js';
@@ -31,6 +32,7 @@ export interface VisitorMessagingModuleDeps {
   port: VisitorMessagingPort;
   realtime?: RealtimeHub;
   inactivity?: InactivityPort;
+  webhooks?: ConversationWebhooks;
 }
 
 export const createVisitorMessagingModule = ({
@@ -42,6 +44,7 @@ export const createVisitorMessagingModule = ({
   port,
   realtime = noopRealtimeHub,
   inactivity,
+  webhooks,
 }: VisitorMessagingModuleDeps): { router: Router } => {
   const conversations = createConversationsService({
     clock,
@@ -55,8 +58,15 @@ export const createVisitorMessagingModule = ({
     realtime,
     conversations,
     limits: createVisitorMessageLimits({ db, clock }),
+    ...(webhooks ? { webhooks } : {}),
   });
-  const actions = createVisitorActionsService({ db, clock, conversations, realtime });
+  const actions = createVisitorActionsService({
+    db,
+    clock,
+    conversations,
+    realtime,
+    ...(webhooks ? { webhooks } : {}),
+  });
   port.bind(service.handleSocketMessage);
   return {
     router: createWidgetMessagesRouter({
@@ -106,11 +116,13 @@ export const createStaffTransitionsModule = ({
   clock,
   realtime = noopRealtimeHub,
   inactivity,
+  webhooks,
 }: {
   db: Database;
   clock: Clock;
   realtime?: RealtimeHub;
   inactivity?: InactivityPort;
+  webhooks?: ConversationWebhooks;
 }): { router: Router } => ({
   router: createStaffTransitionsRouter({
     service: createStaffTransitionsService({
@@ -118,10 +130,12 @@ export const createStaffTransitionsModule = ({
       clock,
       realtime,
       ...(inactivity ? { inactivity } : {}),
+      ...(webhooks ? { webhooks } : {}),
     }),
   }),
 });
 
+export { createConversationWebhooks } from './conversation-webhooks.js';
 export { createInactivityPort, type InactivityPort } from './inactivity-port.js';
 export { createInactivitySweeper } from './inactivity-sweeper.js';
 export { registerStaffTransitionsOpenApi } from './staff-transitions.openapi.js';

@@ -28,6 +28,7 @@ import { isFallback, isRateable } from './answer-outcomes.js';
 import { createDeltaGate } from './answer-stream.js';
 import { insertCitations } from './citations.repository.js';
 import { createConversationQueue } from './conversation-queue.js';
+import { noopConversationWebhooks, type ConversationWebhooks } from './conversation-webhooks.js';
 import { lockConversationStatus, touchLastMessage } from './conversations.repository.js';
 import type { ConversationsService } from './conversations.service.js';
 import {
@@ -52,6 +53,7 @@ export interface VisitorMessagesDeps {
   conversations: ConversationsService;
   realtime: Pick<RealtimeHub, 'publishToVisitor'>;
   limits: VisitorMessageLimits;
+  webhooks?: ConversationWebhooks;
 }
 
 export interface SendVisitorMessageInput {
@@ -128,6 +130,7 @@ export const createVisitorMessagesService = ({
   conversations,
   realtime,
   limits,
+  webhooks = noopConversationWebhooks,
 }: VisitorMessagesDeps) => {
   const queue = createConversationQueue();
 
@@ -147,8 +150,9 @@ export const createVisitorMessagesService = ({
 
   const openConversation = async (visitor: VisitorContext, pageUrl: string | undefined) => {
     const { organizationId, visitorId, locale } = visitor;
+    let created: Conversation;
     try {
-      return await conversations.create(db, organizationId, {
+      created = await conversations.create(db, organizationId, {
         visitorId,
         locale,
         ...(pageUrl === undefined ? {} : { pageUrl }),
@@ -158,6 +162,8 @@ export const createVisitorMessagesService = ({
       if (!raced) throw error;
       return raced;
     }
+    await webhooks.created(created);
+    return created;
   };
 
   const storeVisitorMessage = async (
@@ -227,6 +233,7 @@ export const createVisitorMessagesService = ({
             )
           : null;
       });
+      await webhooks.handoffRequested(visitor.organizationId, conversation.id);
       return { moved: true, system };
     } catch (error) {
       if (error instanceof AppError && error.code === 'INVALID_TRANSITION') {
@@ -414,6 +421,7 @@ export const createVisitorMessagesService = ({
         return { message, reply: Promise.resolve({ answer: null, status: conversation.status }) };
       }
       publish(visitorId, VISITOR_EVENTS.messageNew, message);
+      await webhooks.visitorMessage(organizationId, conversation.id, row);
       if (conversation.status !== 'ai') {
         return { message, reply: Promise.resolve({ answer: null, status: conversation.status }) };
       }

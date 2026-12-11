@@ -18,6 +18,8 @@ import { LlmRateLimitError } from '../../llm/errors.js';
 import type { LlmProvider } from '../../llm/types.js';
 import type { RealtimeHub } from '../../sockets/index.js';
 import type { ObjectStorage } from '../../storage/index.js';
+import { noopWebhookEventsPort, type WebhookEventsPort } from '../webhooks/index.js';
+import { createDocumentWebhooks } from './document-webhooks.js';
 import { chunkBlocks, faqChunk, type Chunk } from '../retrieval/chunking.js';
 import { publishDocumentStatus } from './document-status.js';
 import { sumDocumentTotals } from './documents.repository.js';
@@ -48,6 +50,7 @@ export interface DocumentIngestionDeps {
   clock: Clock;
   logger: Logger;
   embedDailyLimit: number;
+  webhooks?: WebhookEventsPort;
   batchSize?: number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -102,9 +105,12 @@ export const createDocumentIngestionHandler = ({
   clock,
   logger,
   embedDailyLimit,
+  webhooks = noopWebhookEventsPort,
   batchSize = EMBEDDING.batchSize,
   sleep = (ms) => delay(ms),
 }: DocumentIngestionDeps): JobHandler => {
+  const documentWebhooks = createDocumentWebhooks({ db, webhooks });
+
   const changeState = async (run: IngestionRun, state: IngestionState): Promise<boolean> => {
     const changed = await setIngestionState(db, run, state, clock());
     if (changed) {
@@ -114,8 +120,11 @@ export const createDocumentIngestionHandler = ({
     return changed;
   };
 
-  const fail = (run: IngestionRun, errorCode: DocumentErrorCode): Promise<boolean> =>
-    changeState(run, { status: 'failed', progress: 0, errorCode });
+  const fail = async (run: IngestionRun, errorCode: DocumentErrorCode): Promise<boolean> => {
+    const changed = await changeState(run, { status: 'failed', progress: 0, errorCode });
+    if (changed) await documentWebhooks.failed(run, errorCode);
+    return changed;
+  };
 
   const assertWithinPlanTotal = async (
     document: IngestionDocument,
@@ -239,6 +248,7 @@ export const createDocumentIngestionHandler = ({
       progress: 100,
       errorCode: null,
     });
+    await documentWebhooks.ready(run);
     logger.info(
       {
         documentId: document.id,

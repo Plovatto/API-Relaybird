@@ -13,6 +13,7 @@ import { widgetPublicMessages } from '../widget/widget-public.messages.js';
 import { isFallback, isRateable } from './answer-outcomes.js';
 import { listCitationsForMessages } from './citations.repository.js';
 import { invalidTransition } from './conversation.state.js';
+import { noopConversationWebhooks, type ConversationWebhooks } from './conversation-webhooks.js';
 import { lockConversationStatus } from './conversations.repository.js';
 import type { ConversationsService } from './conversations.service.js';
 import {
@@ -37,6 +38,7 @@ export interface VisitorActionsDeps {
   clock: Clock;
   conversations: ConversationsService;
   realtime: Pick<RealtimeHub, 'publishToVisitor' | 'countOnlineMembers'>;
+  webhooks?: ConversationWebhooks;
 }
 
 const conversationClosed = (): AppError =>
@@ -58,6 +60,7 @@ export const createVisitorActionsService = ({
   clock,
   conversations,
   realtime,
+  webhooks = noopConversationWebhooks,
 }: VisitorActionsDeps) => {
   const publishStatus = (visitorId: string, status: ConversationStatus): void => {
     realtime.publishToVisitor(visitorId, VISITOR_EVENTS.conversationStatus, { status });
@@ -143,6 +146,7 @@ export const createVisitorActionsService = ({
       presentVisitorMessage(announcement),
     );
     publishStatus(visitorId, 'waiting');
+    await webhooks.handoffRequested(organizationId, open.id);
     return {
       status: 'waiting',
       agentsOnline: realtime.countOnlineMembers(organizationId) > 0,
@@ -157,7 +161,15 @@ export const createVisitorActionsService = ({
     const open = await conversations.findOpen(db, organizationId, visitorId);
     if (!open) throw conversationClosed();
     if (open.status !== 'waiting') throw invalidTransition();
-    await saveVisitorContact(db, organizationId, visitorId, { name, email, consentAt: clock() });
+    const consentAt = clock();
+    await saveVisitorContact(db, organizationId, visitorId, { name, email, consentAt });
+    await webhooks.contactCaptured(organizationId, {
+      conversationId: open.id,
+      visitorId,
+      name,
+      email,
+      consentAt,
+    });
     return { saved: true };
   };
 
@@ -186,6 +198,7 @@ export const createVisitorActionsService = ({
       presentVisitorMessage(announcement),
     );
     publishStatus(visitorId, 'closed');
+    await webhooks.closed(organizationId, open.id);
     return { status: 'closed' };
   };
 

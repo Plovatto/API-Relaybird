@@ -9,6 +9,7 @@ import {
   type ConversationChange,
   type ConversationRealtime,
 } from './conversation-events.js';
+import { noopConversationWebhooks, type ConversationWebhooks } from './conversation-webhooks.js';
 import type { InactivityPort } from './inactivity-port.js';
 import { invalidTransition } from './conversation.state.js';
 import { conversationsMessages } from './conversations.messages.js';
@@ -35,6 +36,7 @@ export interface StaffTransitionsDeps {
   clock: Clock;
   realtime: ConversationRealtime;
   inactivity?: Pick<InactivityPort, 'poke'>;
+  webhooks?: ConversationWebhooks;
 }
 
 interface TransitionPlan {
@@ -85,6 +87,7 @@ export const createStaffTransitionsService = ({
   clock,
   realtime,
   inactivity,
+  webhooks = noopConversationWebhooks,
 }: StaffTransitionsDeps) => {
   const conversations = createConversationsService({ clock });
   const events = createConversationEvents(realtime);
@@ -121,6 +124,8 @@ export const createStaffTransitionsService = ({
       citations: [],
     });
     events.visitorStatus({ visitorId: target.visitorId, status: summary.status }, displayName);
+    if (change === 'assigned') await webhooks.assigned(organizationId, conversationId);
+    if (change === 'closed') await webhooks.closed(organizationId, conversationId);
     return { conversation: summary };
   };
 

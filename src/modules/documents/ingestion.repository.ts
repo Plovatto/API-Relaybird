@@ -106,6 +106,22 @@ export const setIngestionState = async (
   return updated.length > 0;
 };
 
+interface DocumentEventRow {
+  id: string;
+  title: string;
+  sourceType: DocumentSourceType;
+  chunkCount: number;
+}
+
+export const findDocumentEventRow = async (
+  db: Database,
+  organizationId: string,
+  documentId: string,
+): Promise<DocumentEventRow | undefined> => {
+  const [row] = await scoped(db, organizationId).select(documents, eq(documents.id, documentId));
+  return row;
+};
+
 export interface FetchedPageChanges {
   sizeBytes?: number;
   title?: string;
