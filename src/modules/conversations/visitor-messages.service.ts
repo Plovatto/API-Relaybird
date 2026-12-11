@@ -169,7 +169,11 @@ export const createVisitorMessagesService = ({
 
   const storeVisitorMessage = async (
     conversation: Conversation,
-    { clientId, content, pageUrl }: Pick<SendVisitorMessageInput, 'clientId' | 'content' | 'pageUrl'>,
+    {
+      clientId,
+      content,
+      pageUrl,
+    }: Pick<SendVisitorMessageInput, 'clientId' | 'content' | 'pageUrl'>,
     opened: boolean,
   ): Promise<StoredVisitorMessage | null> => {
     const { organizationId, id: conversationId } = conversation;
@@ -437,7 +441,11 @@ export const createVisitorMessagesService = ({
       publish(visitorId, VISITOR_EVENTS.messageNew, message);
       staff.messageStored(row);
       if (opened) inactivity.poke();
-      await staff.conversationChanged(organizationId, conversation.id, opened ? 'created' : 'message');
+      await staff.conversationChanged(
+        organizationId,
+        conversation.id,
+        opened ? 'created' : 'message',
+      );
       if (conversation.status !== 'ai') {
         return { message, reply: Promise.resolve({ answer: null, status: conversation.status }) };
       }

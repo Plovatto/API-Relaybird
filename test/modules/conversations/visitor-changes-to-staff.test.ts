@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { conversations, memberships, usageCounters, users } from '../../../src/database/schema/index.js';
+import {
+  conversations,
+  memberships,
+  usageCounters,
+  users,
+} from '../../../src/database/schema/index.js';
 import { buildUsageCounter } from '../../helpers/assistant-rows.js';
 import { buildMembership, buildUser } from '../../helpers/identity-rows.js';
 import {
@@ -86,9 +91,9 @@ describe('visitor changes published to staff', () => {
     const answerId = body.answer?.id;
     const deltas = chat.spy.conversationEventsOf(conversationId, 'message:delta');
     expect(deltas.length).toBeGreaterThan(0);
-    expect(deltas).toEqual(
-      deltas.map((delta) => expect.objectContaining({ conversationId, messageId: answerId })),
-    );
+    for (const delta of deltas) {
+      expect(delta).toMatchObject({ conversationId, messageId: answerId });
+    }
     const finals = chat.spy
       .conversationEventsOf(conversationId, 'message:new')
       .filter((payload) => (payload as { authorType: string }).authorType === 'ai');
@@ -96,12 +101,14 @@ describe('visitor changes published to staff', () => {
       {
         id: answerId,
         status: 'final',
-        citations: [{ ordinal: 1, documentTitle: 'Delivery policy', score: expect.any(Number) }],
+        citations: [{ ordinal: 1, documentTitle: 'Delivery policy' }],
       },
     ]);
-    const [staffCitation] = (finals[0] as { citations: { documentId: string | null }[] })
-      .citations;
-    expect(staffCitation?.documentId).toEqual(expect.any(String));
+    const [staffCitation] = (
+      finals[0] as { citations: { documentId: string | null; score: number }[] }
+    ).citations;
+    expect(typeof staffCitation?.documentId).toBe('string');
+    expect(typeof staffCitation?.score).toBe('number');
     expect(Object.keys(body.answer?.citations[0] ?? {}).sort()).toEqual([
       'documentTitle',
       'ordinal',
@@ -156,7 +163,13 @@ describe('visitor changes published to staff', () => {
     await chat.act('contact', CONTACT);
 
     expect(upserts(chat)).toMatchObject([
-      { payload: { id: open.id, change: 'contact', visitor: { name: 'Maria Silva', hasContact: true } } },
+      {
+        payload: {
+          id: open.id,
+          change: 'contact',
+          visitor: { name: 'Maria Silva', hasContact: true },
+        },
+      },
     ]);
     expect(JSON.stringify(upserts(chat))).not.toContain(CONTACT.email);
   });
@@ -177,7 +190,10 @@ describe('visitor changes published to staff', () => {
 
   it('RF-HUM-04 page_url follows the latest pageUrl', async () => {
     const chat = await setupVisitorChat({ assistant: HANDOFF_ON });
-    const open = await chat.seedConversation({ status: 'waiting', pageUrl: 'https://shop.example/a' });
+    const open = await chat.seedConversation({
+      status: 'waiting',
+      pageUrl: 'https://shop.example/a',
+    });
 
     await chat.reply('first', { pageUrl: 'https://shop.example/b' });
     await chat.reply('second');
@@ -210,7 +226,9 @@ describe('visitor changes published to staff', () => {
     const { body } = await chat.reply(DELIVERY_ANSWER_TEXT);
 
     expect(chat.spy.events.length).toBeGreaterThan(0);
-    expect(chat.spy.events.every(({ organizationId }) => organizationId === chat.organizationId)).toBe(true);
+    expect(
+      chat.spy.events.every(({ organizationId }) => organizationId === chat.organizationId),
+    ).toBe(true);
     expect(other.spy.events).toEqual([]);
     expect(other.spy.conversationEventsOf(body.message.conversationId, 'message:new')).toEqual([]);
   });
