@@ -8,7 +8,12 @@ import { sharedDb, webOrigin } from '../fixtures/app.js';
 import { signUp } from '../helpers/auth.js';
 import { addMember, addOrganization } from '../helpers/staff-members.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
-import { collect, dropTransport, emitWithAck, reconnectAfterDrop } from '../helpers/socket-harness.js';
+import {
+  collect,
+  dropTransport,
+  emitWithAck,
+  reconnectAfterDrop,
+} from '../helpers/socket-harness.js';
 import { pause, waitUntil } from '../helpers/waiting.js';
 
 let now = new Date();

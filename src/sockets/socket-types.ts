@@ -9,7 +9,9 @@ export type ServerEvents = Record<string, (...args: unknown[]) => void>;
 export const handshakeError = (code: string): Error =>
   Object.assign(new Error(code), { data: { code } });
 
-export type AckCallback = (ack: SocketAck | VisitorMessageSendAck | StaffAck | StaffMessageSendAck) => void;
+export type AckCallback = (
+  ack: SocketAck | VisitorMessageSendAck | StaffAck | StaffMessageSendAck,
+) => void;
 
 export const asAck = (candidate: unknown): AckCallback =>
   typeof candidate === 'function' ? (candidate as AckCallback) : () => undefined;

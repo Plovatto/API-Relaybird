@@ -355,7 +355,10 @@ export const createRealtimeServer = (
 
   staff.on('connection', (socket) => {
     const allow = createEventLimiter(SOCKET_EVENT_RATE_LIMIT, clock);
-    const allowTyping = createEventLimiter({ windowMs: STAFF_SOCKET.typingIntervalMs, limit: 1 }, clock);
+    const allowTyping = createEventLimiter(
+      { windowMs: STAFF_SOCKET.typingIntervalMs, limit: 1 },
+      clock,
+    );
     const sender = actorKey(socket.data.auth);
     socket.use(([event, ...args], next) => {
       const reply = asAck(args[args.length - 1]);
@@ -395,9 +398,7 @@ export const createRealtimeServer = (
       );
     });
     socket.on(STAFF_EVENTS.messageSend, (payload, ack) => {
-      sendMessage(socket, payload, ack).catch(
-        reportFailure(STAFF_EVENTS.messageSend, asAck(ack)),
-      );
+      sendMessage(socket, payload, ack).catch(reportFailure(STAFF_EVENTS.messageSend, asAck(ack)));
     });
     socket.on(STAFF_EVENTS.presenceSet, (payload, ack) => {
       const reply = asAck(ack);

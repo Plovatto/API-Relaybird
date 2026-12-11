@@ -4,7 +4,12 @@ import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLogger } from '../../src/config/logger.js';
 import { STAFF_MESSAGE_RATE_LIMIT, STAFF_SOCKET } from '../../src/config/conversations.js';
-import { conversations, memberships, visitors, type Role } from '../../src/database/schema/index.js';
+import {
+  conversations,
+  memberships,
+  visitors,
+  type Role,
+} from '../../src/database/schema/index.js';
 import type { StaffMessageInput, StaffTypingInput } from '../../src/sockets/staff-port.js';
 import { sharedDb } from '../fixtures/app.js';
 import { signUp } from '../helpers/auth.js';
@@ -71,7 +76,9 @@ const memberOf = (organizationId: string, role: Role) =>
 const seedConversation = async (organizationId: string) => {
   const visitorId = uuidv7();
   const id = uuidv7();
-  await sharedDb().insert(visitors).values(buildVisitor(organizationId, { id: visitorId }));
+  await sharedDb()
+    .insert(visitors)
+    .values(buildVisitor(organizationId, { id: visitorId }));
   await sharedDb()
     .insert(conversations)
     .values(buildConversation(organizationId, visitorId, { id }));
@@ -110,7 +117,7 @@ describe('conversation rooms', () => {
     await waitUntil(() => deltas.length === 1);
   });
 
-  it('SEG-01 conversation:open for another organization\'s conversation answers NOT_FOUND', async () => {
+  it("SEG-01 conversation:open for another organization's conversation answers NOT_FOUND", async () => {
     const owner = await signUp(server.app);
     const outsider = await signUp(server.app);
     const foreignId = await seedConversation(outsider.body.organization.id);
@@ -150,9 +157,7 @@ describe('conversation rooms', () => {
 
     expect(await openConversation(client, 'not-a-uuid')).toEqual(invalid);
     expect(await emitWithAck(client, 'conversation:open', undefined)).toEqual(invalid);
-    expect(await emitWithAck(client, 'conversation:leave', { conversationId: 7 })).toEqual(
-      invalid,
-    );
+    expect(await emitWithAck(client, 'conversation:leave', { conversationId: 7 })).toEqual(invalid);
   });
 
   it('conversation:leave stops the events of that conversation', async () => {
@@ -227,7 +232,7 @@ describe('conversation rooms', () => {
     await waitUntil(() => deltas.length === 1);
   });
 
-  it('RF-ORG-07 a removed member\'s sockets leave every conversation room at once', async () => {
+  it("RF-ORG-07 a removed member's sockets leave every conversation room at once", async () => {
     const owner = await signUp(server.app);
     const orgId = owner.body.organization.id;
     const agent = await memberOf(orgId, 'agent');
@@ -403,7 +408,9 @@ describe('outbound staff events', () => {
       text: 42,
       secret: 'do-not-log-this',
     });
-    server.hub.publishToConversation(conversationId, 'unknown:event', { secret: 'do-not-log-this' });
+    server.hub.publishToConversation(conversationId, 'unknown:event', {
+      secret: 'do-not-log-this',
+    });
     server.hub.publishToOrganization(orgId, 'presence:update', {
       membershipId: 'bad',
       status: 'online',

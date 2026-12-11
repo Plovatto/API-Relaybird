@@ -25,12 +25,12 @@ export interface StaffTypingInput {
   isTyping: boolean;
 }
 
-export interface StaffPresenceInput {
+interface StaffPresenceInput {
   member: StaffSocketMember;
   status: PresenceStatus;
 }
 
-export interface StaffSocketHandlers {
+interface StaffSocketHandlers {
   handleMessage(input: StaffMessageInput): Promise<StaffMessageSendAck>;
   handleTyping(input: StaffTypingInput): void;
   handlePresence(input: StaffPresenceInput): Promise<StaffAck>;

@@ -11,7 +11,10 @@ import { createPasswordHasher } from './lib/password.js';
 import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
-import { createStaffConversationAccess, createVisitorMessagingPort } from './modules/conversations/index.js';
+import {
+  createStaffConversationAccess,
+  createVisitorMessagingPort,
+} from './modules/conversations/index.js';
 import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';

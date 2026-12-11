@@ -71,7 +71,7 @@ export const createLateBoundRealtimeHub = (): LateBoundRealtimeHub => {
 
 export interface NamespaceRealtimeHubDeps {
   logger: Logger;
-  endMembership(socket: StaffSocket): void;
+  endMembership: (socket: StaffSocket) => void;
 }
 
 export const createNamespaceRealtimeHub = (

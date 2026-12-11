@@ -36,8 +36,6 @@ const SocketAckSchema = z.discriminatedUnion('ok', [
 
 export type SocketAck = z.infer<typeof SocketAckSchema>;
 
-export type SocketAckErrorCode = (typeof SOCKET_ACK_ERROR_CODES)[number];
-
 export const organizationRoom = (orgId: string): string => `org:${orgId}`;
 
 export const userRoom = (userId: string): string => `user:${userId}`;
