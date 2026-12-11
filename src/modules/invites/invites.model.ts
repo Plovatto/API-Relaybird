@@ -5,7 +5,7 @@ import {
   type Organization,
 } from '../../database/schema/index.js';
 import { z } from '../../lib/zod.js';
-import { MembershipSchema } from '../auth/auth.model.js';
+import { OrganizationAccessSchema } from '../auth/auth.model.js';
 
 export const InviteOrganizationParamsSchema = z.object({ orgId: z.uuid() });
 
@@ -56,7 +56,7 @@ export const InvitePreviewResponseSchema = z.object({
   expiresAt: z.iso.datetime(),
 });
 
-export const AcceptInviteResponseSchema = MembershipSchema;
+export const AcceptInviteResponseSchema = OrganizationAccessSchema;
 
 export type InvitePreviewResponse = z.infer<typeof InvitePreviewResponseSchema>;
 export type AcceptInviteResponse = z.infer<typeof AcceptInviteResponseSchema>;

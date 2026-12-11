@@ -21,6 +21,7 @@ import {
 import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
+import { createPresenceService } from './modules/presence/index.js';
 import { createVisitorSocketAccess } from './modules/widget/index.js';
 import {
   createLateBoundRealtimeHub,
@@ -75,6 +76,13 @@ const realtimeHub = createLateBoundRealtimeHub();
 const visitorMessaging = createVisitorMessagingPort(systemClock);
 const staffSockets = createStaffSocketPort(systemClock);
 const inactivity = createInactivityPort();
+const presence = createPresenceService({
+  db,
+  clock: systemClock,
+  realtime: realtimeHub,
+  logger,
+});
+staffSockets.bind(presence.socketHandlers);
 
 const app = createApp({
   env,
@@ -84,6 +92,7 @@ const app = createApp({
   storage,
   passwordHasher: createPasswordHasher(),
   realtime: realtimeHub,
+  presence,
   visitorMessaging,
   inactivity,
 });
@@ -103,7 +112,7 @@ const realtime = createRealtimeServer(httpServer, {
   staff: { port: staffSockets, ...createStaffConversationAccess(db) },
 });
 
-realtimeHub.bind(realtime.hub);
+realtimeHub.bind({ ...realtime.hub, countOnlineMembers: presence.countOnlineMembers });
 
 const sweeper = createInactivitySweeper({
   db,

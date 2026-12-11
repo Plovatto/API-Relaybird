@@ -7,6 +7,7 @@ export const createMembersRouter = (deps: MembersControllerDeps): Router => {
   const router = Router();
   router.get('/api/orgs/:orgId/members', requirePermission('members:read'), controller.list);
   router.post('/api/orgs/:orgId/members/me/leave', requireWritableOrganization, controller.leave);
+  router.patch('/api/orgs/:orgId/members/me', requireWritableOrganization, controller.renameSelf);
   router.patch(
     '/api/orgs/:orgId/members/:memberId',
     requirePermission('members:write'),

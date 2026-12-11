@@ -56,6 +56,17 @@ describe('late-bound realtime hub visitor and presence operations', () => {
     expect(countOrganizationSockets).toHaveBeenCalledExactlyOnceWith('org-1');
   });
 
+  it('RF-WID-06 counts no online members until a target is bound', () => {
+    const hub = createLateBoundRealtimeHub();
+    const countOnlineMembers = vi.fn(() => 2);
+
+    expect(hub.countOnlineMembers('org-1')).toBe(0);
+    hub.bind({ ...noopRealtimeHub, countOnlineMembers });
+
+    expect(hub.countOnlineMembers('org-1')).toBe(2);
+    expect(countOnlineMembers).toHaveBeenCalledExactlyOnceWith('org-1');
+  });
+
   it('RN-18 delegates events for one visitor to the bound target', () => {
     const hub = createLateBoundRealtimeHub();
     const publishToVisitor = vi.fn();

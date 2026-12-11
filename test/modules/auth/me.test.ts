@@ -22,17 +22,42 @@ describe('GET /api/me', () => {
     const { body, cookie } = await signUp(app);
 
     const response = await getMe(app, cookie);
+    const [stored] = await sharedDb()
+      .select()
+      .from(memberships)
+      .where(eq(memberships.userId, body.user.id));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       user: body.user,
       memberships: [
         {
+          membershipId: stored?.id,
+          displayName: body.user.name,
           organization: body.organization,
           role: 'owner',
           permissions: permissionsFor('owner'),
         },
       ],
+    });
+  });
+
+  it('RF-HUM-03 returns the membership id and the display name chosen in the organization', async () => {
+    const app = buildTestApp();
+    const { body, cookie } = await signUp(app);
+    await sharedDb()
+      .update(memberships)
+      .set({ displayName: 'Front Desk' })
+      .where(eq(memberships.userId, body.user.id));
+
+    const response = await getMe(app, cookie);
+    const stored = await sharedDb()
+      .select()
+      .from(memberships)
+      .where(eq(memberships.userId, body.user.id));
+
+    expect(response.body).toMatchObject({
+      memberships: [{ membershipId: stored[0]?.id, displayName: 'Front Desk' }],
     });
   });
 
