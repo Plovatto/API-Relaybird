@@ -17,8 +17,13 @@ export const ASSIGNED_CONVERSATIONS_LIMIT = 5;
 
 export const INACTIVITY_LIMITS_MS = {
   ai: 30 * MINUTE_MS,
-  waiting: 2 * HOUR_MS,
-  assigned: 24 * HOUR_MS,
+  assigned: 2 * HOUR_MS,
+  waiting: 24 * HOUR_MS,
+} as const;
+
+export const INACTIVITY_SWEEP = {
+  batchSize: 100,
+  minDelayMs: MINUTE_MS,
 } as const;
 
 export const OFFLINE_REQUEUE = {
