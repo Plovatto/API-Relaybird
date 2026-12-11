@@ -17,6 +17,7 @@ import { HealthResponseSchema } from '../modules/health/index.js';
 import { registerInvitesOpenApi } from '../modules/invites/index.js';
 import { registerMembersOpenApi } from '../modules/members/index.js';
 import { registerPresenceOpenApi } from '../modules/presence/index.js';
+import { registerMetricsOpenApi } from '../modules/metrics/index.js';
 import { registerOrganizationsOpenApi } from '../modules/organizations/index.js';
 import { registerWebhookEndpointsOpenApi } from '../modules/webhooks/index.js';
 import {
@@ -55,6 +56,7 @@ export const createRegistry = (): OpenAPIRegistry => {
     },
   });
 
+  registerMetricsOpenApi(registry);
   registerAuthOpenApi(registry);
   registerOrganizationsOpenApi(registry);
   registerAuditOpenApi(registry);

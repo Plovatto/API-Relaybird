@@ -8,6 +8,7 @@ import {
   USER_RATE_LIMIT,
   type RateLimitConfig,
 } from './config/limits.js';
+import { METRICS_RATE_LIMIT } from './config/metrics.js';
 import { VISITOR_SESSION_RATE_LIMIT, WIDGET_CONFIG_RATE_LIMIT } from './config/widget.js';
 import type { Env } from './config/env.js';
 import type { Database } from './database/client.js';
@@ -49,6 +50,11 @@ import {
   createPresenceService,
   type PresenceService,
 } from './modules/presence/index.js';
+import {
+  createMetricsModule,
+  createRetentionSummaryStore,
+  type RetentionSummaryStore,
+} from './modules/metrics/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
 import { createWebhooksModule } from './modules/webhooks/index.js';
 import {
@@ -80,6 +86,8 @@ export interface AppDeps {
   invitePreviewRateLimit?: RateLimitConfig;
   widgetConfigRateLimit?: RateLimitConfig;
   visitorSessionRateLimit?: RateLimitConfig;
+  metricsRateLimit?: RateLimitConfig;
+  retentionSummary?: RetentionSummaryStore;
   urlResolver?: HostResolver;
   stripe?: StripeGateway;
 }
@@ -107,13 +115,26 @@ export const createApp = ({
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
   widgetConfigRateLimit = WIDGET_CONFIG_RATE_LIMIT,
   visitorSessionRateLimit = VISITOR_SESSION_RATE_LIMIT,
+  metricsRateLimit = METRICS_RATE_LIMIT,
+  retentionSummary = createRetentionSummaryStore(),
   urlResolver,
 }: AppDeps): Express => {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.use(createHttpLogger(logger));
+  const metrics = createMetricsModule({
+    db,
+    clock,
+    realtime: realtime ?? noopRealtimeHub,
+    retention: retentionSummary,
+    metricsToken: env.METRICS_TOKEN,
+    rateLimit: metricsRateLimit,
+    limits: { llm: env.PLATFORM_DAILY_LLM_LIMIT, embed: env.PLATFORM_DAILY_EMBED_LIMIT },
+  });
+  app.use(metrics.httpCounters.middleware);
   app.use(securityHeaders());
+  app.use(metrics.router);
   const widget = createWidgetPublicModule({
     db,
     clock,

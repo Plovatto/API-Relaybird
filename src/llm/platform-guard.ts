@@ -6,7 +6,7 @@ const DAY_LENGTH = 10;
 
 export type PlatformColumn = 'llmCalls' | 'embedCalls';
 
-const utcDay = (now: Date): string => now.toISOString().slice(0, DAY_LENGTH);
+export const utcDay = (now: Date): string => now.toISOString().slice(0, DAY_LENGTH);
 
 const valueOf = <T>(column: PlatformColumn, value: T) =>
   column === 'llmCalls' ? { llmCalls: value } : { embedCalls: value };

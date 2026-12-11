@@ -63,7 +63,7 @@ const envSchema = z
     STRIPE_WEBHOOK_SECRET: nonEmpty.optional(),
     STRIPE_PRICE_PRO: nonEmpty.optional(),
     STRIPE_API_BASE_URL: z.url().optional(),
-    METRICS_TOKEN: z.string().min(32, 'must be at least 32 characters'),
+    METRICS_TOKEN: z.string().trim().min(32, 'must be at least 32 characters'),
     WEBHOOK_ALLOW_LOOPBACK: z
       .enum(['true', 'false'])
       .default('false')
