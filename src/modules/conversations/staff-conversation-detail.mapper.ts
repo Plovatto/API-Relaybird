@@ -1,23 +1,15 @@
+import { maskEmail } from '../../lib/mask-email.js';
 import type { z } from '../../lib/zod.js';
-import type { ConversationSummarySchema, StaffMessageSchema } from '../../sockets/staff-contracts.js';
+import type { StaffMessageSchema } from '../../sockets/staff-contracts.js';
 import type { StaffConversationDetailSchema } from './staff-conversation-detail.model.js';
 import type {
-  LastMessageRow,
-  StaffConversationRow,
+  ConversationExtras,
   StaffMessageRow,
 } from './staff-conversation-detail.repository.js';
-import { maskEmail } from '../../lib/mask-email.js';
+import type { ConversationSummary } from './staff-conversation.mapper.js';
 
 type StaffMessage = z.infer<typeof StaffMessageSchema>;
-type ConversationSummary = z.infer<typeof ConversationSummarySchema>;
 type ConversationDetail = z.infer<typeof StaffConversationDetailSchema>;
-
-const PREVIEW_MAX_LENGTH = 140;
-
-const iso = (date: Date | null): string | null => (date === null ? null : date.toISOString());
-
-export const toPreview = (content: string): string =>
-  content.replace(/\s+/gu, ' ').trim().slice(0, PREVIEW_MAX_LENGTH);
 
 export const toStaffMessage = ({ message, author, citations }: StaffMessageRow): StaffMessage => ({
   id: message.id,
@@ -41,48 +33,19 @@ export const toStaffMessage = ({ message, author, citations }: StaffMessageRow):
   })),
 });
 
-export const toConversationSummary = (
-  { conversation, visitor, assignee }: StaffConversationRow,
-  last: LastMessageRow | undefined,
-): ConversationSummary => ({
-  id: conversation.id,
-  status: conversation.status,
-  locale: conversation.locale,
-  createdAt: conversation.createdAt.toISOString(),
-  lastMessageAt: conversation.lastMessageAt.toISOString(),
-  visitor: { id: visitor.id, name: visitor.name, hasContact: visitor.email !== null },
-  assignee,
-  handoffReason: conversation.handoffReason,
-  handoffAt: iso(conversation.handoffAt),
-  assignedAt: iso(conversation.assignedAt),
-  closedAt: iso(conversation.closedAt),
-  closedBy: conversation.closedBy,
-  lastMessage: last
-    ? {
-        authorType: last.authorType,
-        preview: toPreview(last.content),
-        createdAt: last.createdAt.toISOString(),
-      }
-    : null,
-});
-
 export const toConversationDetail = (
-  row: StaffConversationRow,
-  last: LastMessageRow | undefined,
+  summary: ConversationSummary,
+  extras: ConversationExtras,
   masked: boolean,
-): ConversationDetail => {
-  const { conversation, visitor } = row;
-  const summary = toConversationSummary(row, last);
-  return {
-    ...summary,
-    visitor: {
-      ...summary.visitor,
-      email: visitor.email !== null && masked ? maskEmail(visitor.email) : visitor.email,
-      consentAt: iso(visitor.consentAt),
-      locale: visitor.locale,
-      firstSeenAt: visitor.firstSeenAt.toISOString(),
-    },
-    pageUrl: conversation.pageUrl,
-    visitorSeenAt: iso(conversation.visitorSeenAt),
-  };
-};
+): ConversationDetail => ({
+  ...summary,
+  visitor: {
+    ...summary.visitor,
+    email: extras.email !== null && masked ? maskEmail(extras.email) : extras.email,
+    consentAt: extras.consentAt?.toISOString() ?? null,
+    locale: extras.locale,
+    firstSeenAt: extras.firstSeenAt.toISOString(),
+  },
+  pageUrl: extras.pageUrl,
+  visitorSeenAt: extras.visitorSeenAt?.toISOString() ?? null,
+});

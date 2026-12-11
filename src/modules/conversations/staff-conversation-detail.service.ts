@@ -3,19 +3,16 @@ import { AppError } from '../../lib/app-error.js';
 import { messages } from '../../lib/messages.js';
 import { decodeCursor, encodeCursor } from '../../lib/pagination.js';
 import type { z } from '../../lib/zod.js';
-import {
-  toConversationDetail,
-  toStaffMessage,
-} from './staff-conversation-detail.mapper.js';
+import { toConversationDetail, toStaffMessage } from './staff-conversation-detail.mapper.js';
 import type {
   StaffConversationDetailResponseSchema,
   StaffConversationMessagesResponseSchema,
 } from './staff-conversation-detail.model.js';
 import {
-  findLastPreviewableMessage,
-  findStaffConversation,
+  findConversationExtras,
   listStaffMessages,
 } from './staff-conversation-detail.repository.js';
+import { findConversationSummary } from './staff-conversations.repository.js';
 import { isDemoOrganization } from './visitor-limits.repository.js';
 
 const DETAIL_MESSAGE_LIMIT = 100;
@@ -54,15 +51,20 @@ export const createStaffConversationDetailService = ({
     };
   };
 
-  const detail = async (organizationId: string, conversationId: string): Promise<DetailResponse> => {
-    const row = await findStaffConversation(db, organizationId, conversationId);
-    if (!row) throw notFound();
-    const [last, demo, page] = await Promise.all([
-      findLastPreviewableMessage(db, organizationId, conversationId),
+  const detail = async (
+    organizationId: string,
+    conversationId: string,
+  ): Promise<DetailResponse> => {
+    const [summary, extras] = await Promise.all([
+      findConversationSummary(db, organizationId, conversationId),
+      findConversationExtras(db, organizationId, conversationId),
+    ]);
+    if (!summary || !extras) throw notFound();
+    const [demo, page] = await Promise.all([
       isDemoOrganization(db, organizationId),
       loadMessages(organizationId, conversationId, DETAIL_MESSAGE_LIMIT),
     ]);
-    return { conversation: toConversationDetail(row, last, demo), ...page };
+    return { conversation: toConversationDetail(summary, extras, demo), ...page };
   };
 
   const olderMessages = async (
@@ -71,7 +73,7 @@ export const createStaffConversationDetailService = ({
     limit: number,
     cursor?: string,
   ): Promise<MessagesResponse> => {
-    if (!(await findStaffConversation(db, organizationId, conversationId))) throw notFound();
+    if (!(await findConversationExtras(db, organizationId, conversationId))) throw notFound();
     return loadMessages(organizationId, conversationId, limit, cursor);
   };
 

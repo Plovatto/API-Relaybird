@@ -77,7 +77,9 @@ export const createStaffConversationDetailModule = ({
 }: {
   db: Database;
 }): { router: Router } => ({
-  router: createStaffConversationDetailRouter({ service: createStaffConversationDetailService({ db }) }),
+  router: createStaffConversationDetailRouter({
+    service: createStaffConversationDetailService({ db }),
+  }),
 });
 
 export { registerStaffConversationDetailOpenApi } from './staff-conversation-detail.openapi.js';
