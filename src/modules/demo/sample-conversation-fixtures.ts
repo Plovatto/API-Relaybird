@@ -83,7 +83,8 @@ export const ANSWERED_SAMPLES: AnsweredSample[] = [
   {
     locale: 'pt',
     question: 'Quanto custa uma jiboia pequena?',
-    answer: 'A jiboia (golden pothos) em vaso de 4 polegadas custa $12 e a de 6 polegadas custa $22.',
+    answer:
+      'A jiboia (golden pothos) em vaso de 4 polegadas custa $12 e a de 6 polegadas custa $22.',
     documentTitle: 'Catalog and prices',
     snippet: 'Golden pothos, 4 inch, $12. Golden pothos, 6 inch, $22.',
     feedback: 'helpful',
@@ -94,7 +95,8 @@ export const ANSWERED_SAMPLES: AnsweredSample[] = [
     answer:
       'Store pickup is free. Orders placed online or by phone are ready for pickup within 2 hours during opening hours, and we hold them for 7 days.',
     documentTitle: 'Delivery and pickup',
-    snippet: 'Store pickup is free. Orders are ready for pickup within 2 hours during opening hours.',
+    snippet:
+      'Store pickup is free. Orders are ready for pickup within 2 hours during opening hours.',
     feedback: 'helpful',
   },
   {
@@ -120,7 +122,8 @@ export const ANSWERED_SAMPLES: AnsweredSample[] = [
     answer:
       'Sim. Vasos, ferramentas e suprimentos podem ser devolvidos em até 14 dias, sem uso e sem danos, com reembolso na forma de pagamento original.',
     documentTitle: 'Returns and exchanges',
-    snippet: 'Pots, tools and supplies: 14 days from purchase. Refund to the original payment method.',
+    snippet:
+      'Pots, tools and supplies: 14 days from purchase. Refund to the original payment method.',
     feedback: 'helpful',
   },
   {
@@ -234,5 +237,6 @@ export const WAITING_SAMPLES: WaitingSample[] = [
 export const OPEN_AI_SAMPLE = {
   locale: 'en',
   question: 'Do you sell self-watering pots?',
-  reply: 'Our catalog lists pots and supplies. Tell me the size and I can point you to the options.',
+  reply:
+    'Our catalog lists pots and supplies. Tell me the size and I can point you to the options.',
 } as const;

@@ -60,10 +60,7 @@ describe('demo account and sample conversations in the seed', () => {
       await sharedDb().select().from(users).where(eq(users.email, DEMO_ACCOUNT_EMAIL)),
     );
     const membership = only(
-      await sharedDb()
-        .select()
-        .from(memberships)
-        .where(eq(memberships.userId, user.id)),
+      await sharedDb().select().from(memberships).where(eq(memberships.userId, user.id)),
     );
 
     expect(user.isDemo).toBe(true);
@@ -169,7 +166,10 @@ describe('demo account and sample conversations in the seed', () => {
 
       expect(await conversationRows()).toHaveLength(SAMPLE_COUNT);
       expect(
-        await sharedDb().select().from(memberships).where(eq(memberships.organizationId, organizationId)),
+        await sharedDb()
+          .select()
+          .from(memberships)
+          .where(eq(memberships.organizationId, organizationId)),
       ).toHaveLength(2);
     },
     PGLITE_TIMEOUT_MS + SEED_TIMEOUT_MS,
