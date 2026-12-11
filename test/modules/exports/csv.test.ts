@@ -64,4 +64,13 @@ describe('export period', () => {
     expect(newYork.start.toISOString()).toBe('2026-03-07T05:00:00.000Z');
     expect(newYork.end.toISOString()).toBe('2026-03-09T04:00:00.000Z');
   });
+
+  it('RF-HUM-10 a day starts at the first instant that belongs to it when local midnight does not exist', () => {
+    const before = periodBounds('2026-09-05', '2026-09-05', 'America/Santiago');
+    expect(before.start.toISOString()).toBe('2026-09-05T04:00:00.000Z');
+    expect(before.end.toISOString()).toBe('2026-09-06T04:00:00.000Z');
+    const gapDay = periodBounds('2026-09-06', '2026-09-06', 'America/Santiago');
+    expect(gapDay.start.toISOString()).toBe('2026-09-06T04:00:00.000Z');
+    expect(gapDay.end.toISOString()).toBe('2026-09-07T03:00:00.000Z');
+  });
 });

@@ -16,19 +16,6 @@ const wallClock = (instant: number, timeZone: string): Record<string, number> =>
   return values;
 };
 
-const offsetMs = (instant: number, timeZone: string): number => {
-  const wall = wallClock(instant, timeZone);
-  const asUtc = Date.UTC(
-    wall['year'] ?? 0,
-    (wall['month'] ?? 1) - 1,
-    wall['day'] ?? 1,
-    wall['hour'] ?? 0,
-    wall['minute'] ?? 0,
-    wall['second'] ?? 0,
-  );
-  return asUtc - Math.floor(instant / 1000) * 1000;
-};
-
 const utcDay = (date: string): number =>
   Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
 
@@ -44,10 +31,18 @@ export const localDate = (instant: Date, timeZone: string): string => {
   return isoDay(Date.UTC(wall['year'] ?? 0, (wall['month'] ?? 1) - 1, wall['day'] ?? 1));
 };
 
+const SEARCH_SPAN_MS = 36 * 60 * 60 * 1000;
+
 const zonedMidnight = (date: string, timeZone: string): Date => {
   const wall = utcDay(date);
-  const first = wall - offsetMs(wall, timeZone);
-  return new Date(wall - offsetMs(first, timeZone));
+  let low = Math.floor((wall - SEARCH_SPAN_MS) / 1000);
+  let high = Math.floor((wall + SEARCH_SPAN_MS) / 1000);
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (localDate(new Date(middle * 1000), timeZone) >= date) high = middle;
+    else low = middle + 1;
+  }
+  return new Date(low * 1000);
 };
 
 export interface PeriodBounds {
