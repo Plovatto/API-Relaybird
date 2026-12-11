@@ -54,6 +54,9 @@ const resolver = (hostname: string): Promise<string[]> => {
 
 const buildApp = (): Express => buildTestApp({ urlResolver: resolver });
 
+const buildLoopbackApp = (): Express =>
+  buildTestApp({ urlResolver: resolver }, { WEBHOOK_ALLOW_LOOPBACK: 'true' });
+
 const PUBLIC_URL = 'https://hooks.example.com/relaybird';
 
 const webhooksUrl = (orgId: string, suffix = '') => `/api/orgs/${orgId}/webhooks${suffix}`;
@@ -154,8 +157,8 @@ describe('POST /api/orgs/:orgId/webhooks', () => {
     expect(() => secretBox().open(stored.secretEncrypted, stored.organizationId)).toThrow();
   });
 
-  it('RF-HOOK-01 http://localhost is accepted outside production and other http addresses are refused', async () => {
-    const app = buildApp();
+  it('RF-HOOK-01 http://localhost is accepted only with WEBHOOK_ALLOW_LOOPBACK and other http addresses are refused', async () => {
+    const app = buildLoopbackApp();
     const owner = await proOwner(app);
 
     const local = await create(
@@ -174,6 +177,62 @@ describe('POST /api/orgs/:orgId/webhooks', () => {
     expect(local.status).toBe(201);
     expect(plain.status).toBe(400);
     expect(plain.body).toMatchObject({ code: 'URL_BLOCKED', details: { reason: 'scheme' } });
+  });
+
+  it('SEG-12 http://localhost is refused by default, even outside production', async () => {
+    const app = buildApp();
+    const owner = await signUp(app);
+
+    const response = await create(
+      app,
+      owner.body.organization.id,
+      owner.cookie,
+      validBody({ url: 'http://localhost:5678/webhook/relaybird' }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code: 'URL_BLOCKED', details: { reason: 'scheme' } });
+  });
+
+  it('SEG-12 the stored url is the normalized one', async () => {
+    const app = buildApp();
+    const owner = await signUp(app);
+
+    const response = await create(
+      app,
+      owner.body.organization.id,
+      owner.cookie,
+      validBody({ url: 'https://HOOKS.example.com:443/a/../relaybird?x=1' }),
+    );
+
+    expect(response.status).toBe(201);
+    const { endpoint } = response.body as CreatedBody;
+    expect(endpoint.url).toBe('https://hooks.example.com/relaybird?x=1');
+    expect((await storedEndpoint(endpoint.id)).url).toBe('https://hooks.example.com/relaybird?x=1');
+  });
+
+  it.each([
+    ['a decimal address', 'https://2130706433/hook'],
+    ['a hexadecimal address', 'https://0x7f.1/hook'],
+    ['an IPv4-mapped IPv6 address', 'https://[::ffff:127.0.0.1]/hook'],
+    ['the unspecified address', 'https://0.0.0.0/hook'],
+    ['a unique local IPv6 address', 'https://[fd00::1]/hook'],
+  ])('SEG-12 %s is refused as a private address', async (_label, url) => {
+    const app = buildApp();
+    const owner = await signUp(app);
+
+    const response = await create(
+      app,
+      owner.body.organization.id,
+      owner.cookie,
+      validBody({ url }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'URL_BLOCKED',
+      details: { reason: 'private_address' },
+    });
   });
 
   it.each([
@@ -347,6 +406,15 @@ describe('PATCH /api/orgs/:orgId/webhooks/:id', () => {
     });
     expect(allowed.status).toBe(200);
     expect((await storedEndpoint(id)).url).toBe('https://hooks.example.com/other');
+  });
+
+  it('SEG-12 a changed url is stored normalized', async () => {
+    const app = buildApp();
+    const { orgId, cookie, id } = await createdEndpoint(app);
+
+    await patch(app, orgId, id, cookie, { url: 'https://Hooks.Example.com:443/Other' });
+
+    expect((await storedEndpoint(id)).url).toBe('https://hooks.example.com/Other');
   });
 
   it('RF-HOOK-07 edits the description, the events and the active flag', async () => {
