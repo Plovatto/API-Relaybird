@@ -11,6 +11,7 @@ import {
   type NewDocument,
 } from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
+import { escapeLike } from '../../lib/sql-like.js';
 import type { DocumentRecord, DocumentTotals } from './documents.model.js';
 import { queuedRevisionChanges } from './queued-revision.repository.js';
 
@@ -56,8 +57,6 @@ const selectRecords = (db: Database, organizationId: string) => {
     .leftJoin(users, eq(users.id, documents.createdBy))
     .leftJoin(totals, eq(totals.documentId, documents.id));
 };
-
-const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (match) => `\\${match}`);
 
 export const listDocuments = (
   db: Database,

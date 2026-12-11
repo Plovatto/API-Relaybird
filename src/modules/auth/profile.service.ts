@@ -4,6 +4,7 @@ import type { Clock } from '../../lib/clock.js';
 import { isCommonPassword } from '../../lib/common-passwords.js';
 import { messages } from '../../lib/messages.js';
 import type { PasswordHasher } from '../../lib/password.js';
+import { demoReadOnlyError } from '../../middleware/demo-guard.js';
 import type { AuthContext, ClientContext } from './auth.model.js';
 import { authMessages } from './auth.messages.js';
 import { findUserById } from './auth.repository.js';
@@ -39,9 +40,10 @@ export const createProfileService = ({
   realtime = noopRealtimeHub,
 }: ProfileServiceDeps) => {
   const updateProfile = async (
-    { userId }: AuthContext,
+    { userId, isDemo }: AuthContext,
     changes: UpdateProfileBody,
   ): Promise<ProfileResponse> => {
+    if (isDemo && changes.name !== undefined) throw demoReadOnlyError();
     const user = await updateUserProfile(db, userId, changes, clock());
     if (!user) throw unauthenticated();
     return { user: toUserProfile(user) };

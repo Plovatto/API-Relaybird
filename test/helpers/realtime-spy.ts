@@ -17,9 +17,13 @@ export const createRealtimeSpy = () => {
   const events: PublishedEvent[] = [];
   const visitorEvents: PublishedVisitorEvent[] = [];
   const visitorDisconnections: string[] = [];
+  const sessionDisconnections: string[] = [];
   let staffSockets = 0;
   const realtime: RealtimeHub = {
     ...noopRealtimeHub,
+    disconnectSessions: (sessionIds) => {
+      sessionDisconnections.push(...sessionIds);
+    },
     publishToOrganization: (organizationId, event, payload) => {
       events.push({ organizationId, event, payload });
     },
@@ -46,6 +50,7 @@ export const createRealtimeSpy = () => {
     events,
     visitorEvents,
     visitorDisconnections,
+    sessionDisconnections,
     realtime,
     publishedTo,
     visitorEventsOf,

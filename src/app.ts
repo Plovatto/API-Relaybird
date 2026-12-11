@@ -22,6 +22,8 @@ import { createAnswerEngine, createAssistantModule } from './modules/assistant/i
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import {
+  createStaffConversationsModule,
+  createStaffConversationDetailModule,
   createVisitorMessagingModule,
   createVisitorMessagingPort,
   type VisitorMessagingPort,
@@ -132,6 +134,7 @@ export const createApp = ({
     }).router,
   );
   app.use(createExportsModule({ db, storage, clock, audit }).router);
+  app.use(createStaffConversationDetailModule({ db }).router);
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   const engine = createAnswerEngine({
     db,
@@ -166,6 +169,7 @@ export const createApp = ({
       ...(realtime ? { realtime } : {}),
     }).router,
   );
+  app.use(createStaffConversationsModule({ db }).router);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

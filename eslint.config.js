@@ -46,6 +46,9 @@ export default tseslint.config(
                 'citations',
                 'unansweredQuestions',
                 'exports',
+                'stripeEvents',
+                'webhookEndpoints',
+                'webhookDeliveries',
               ],
               message:
                 'Business tables are queried only inside src/database and *.repository.ts, through scoped(db, organizationId).',

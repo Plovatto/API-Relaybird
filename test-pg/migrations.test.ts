@@ -217,4 +217,23 @@ describe('database migrations on real Postgres', () => {
     );
     expect(exportColumns.rows).toHaveLength(14);
   });
+
+  it('RF-DASH-01 the billing and webhook migration creates its indexes', async () => {
+    const { db } = await openDb();
+
+    const result = await db.execute(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = current_schema() AND tablename IN ('organizations', 'unanswered_questions', 'webhook_endpoints', 'webhook_deliveries')`,
+    );
+
+    const definitions = new Map(
+      result.rows.map((row) => [String(row['indexname']), String(row['indexdef'])]),
+    );
+    expect(definitions.get('organizations_stripe_customer_id_idx')).toContain(
+      'stripe_customer_id IS NOT NULL',
+    );
+    expect(definitions.has('unanswered_questions_message_id_idx')).toBe(true);
+    expect(definitions.has('webhook_endpoints_organization_id_created_at_idx')).toBe(true);
+    expect(definitions.has('webhook_deliveries_endpoint_id_created_at_idx')).toBe(true);
+    expect(definitions.has('webhook_deliveries_organization_id_created_at_idx')).toBe(true);
+  });
 });
