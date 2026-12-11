@@ -354,4 +354,66 @@ describe('conversations service on PGlite', { timeout: PGLITE_TIMEOUT_MS }, () =
       expect(stored).toMatchObject({ authorType: 'system', content: key });
     },
   );
+
+  describe('first times', () => {
+    const FIRST = new Date('2026-06-01T12:00:00.000Z');
+    const LATER = new Date('2026-06-01T13:00:00.000Z');
+    const LATEST = new Date('2026-06-01T14:00:00.000Z');
+    let current = FIRST;
+    const timedService = createConversationsService({ clock: () => current });
+
+    const move = async (
+      organizationId: string,
+      conversationId: string,
+      from: ConversationStatus,
+      target:
+        | { to: 'ai' }
+        | { to: 'waiting' }
+        | { to: 'assigned'; assignedTo: string },
+      at: Date,
+    ) => {
+      current = at;
+      return timedService.transition(db, {
+        organizationId,
+        conversationId,
+        from,
+        handoffEnabled: true,
+        ...target,
+      });
+    };
+
+    it('RF-DASH-01 the first handoff time survives release, return to AI and a second handoff', async () => {
+      const { organizationId, conversationId } = await seedConversation();
+      const assignedTo = await seedMembership(organizationId);
+
+      await move(organizationId, conversationId, 'ai', { to: 'waiting' }, FIRST);
+      await move(organizationId, conversationId, 'waiting', { to: 'assigned', assignedTo }, FIRST);
+      await move(organizationId, conversationId, 'assigned', { to: 'waiting' }, LATER);
+      expect(await readConversation(conversationId)).toMatchObject({
+        handoffAt: LATER,
+        firstHandoffAt: FIRST,
+      });
+
+      await move(organizationId, conversationId, 'waiting', { to: 'ai' }, LATER);
+      await move(organizationId, conversationId, 'ai', { to: 'waiting' }, LATEST);
+      expect(await readConversation(conversationId)).toMatchObject({
+        handoffAt: LATEST,
+        firstHandoffAt: FIRST,
+      });
+    });
+
+    it('RF-DASH-01 the first claim time survives release and a second claim', async () => {
+      const { organizationId, conversationId } = await seedConversation('waiting');
+      const assignedTo = await seedMembership(organizationId);
+
+      await move(organizationId, conversationId, 'waiting', { to: 'assigned', assignedTo }, FIRST);
+      await move(organizationId, conversationId, 'assigned', { to: 'waiting' }, LATER);
+      await move(organizationId, conversationId, 'waiting', { to: 'assigned', assignedTo }, LATEST);
+
+      expect(await readConversation(conversationId)).toMatchObject({
+        assignedAt: LATEST,
+        firstAssignedAt: FIRST,
+      });
+    });
+  });
 });
