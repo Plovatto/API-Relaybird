@@ -5,6 +5,7 @@ import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
 import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { AuditService } from '../audit/index.js';
+import { createConversationRequeue, type InactivityPort } from '../conversations/index.js';
 import type {
   AssignableRole,
   MemberActor,
@@ -27,6 +28,7 @@ export interface MembersServiceDeps {
   clock: Clock;
   audit: AuditService;
   realtime?: RealtimeHub;
+  inactivity?: Pick<InactivityPort, 'poke'>;
 }
 
 const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
@@ -54,7 +56,15 @@ export const createMembersService = ({
   clock,
   audit,
   realtime = noopRealtimeHub,
+  inactivity,
 }: MembersServiceDeps) => {
+  const requeue = createConversationRequeue({
+    db,
+    clock,
+    realtime,
+    ...(inactivity ? { inactivity } : {}),
+  });
+
   const list = async (organizationId: string): Promise<MemberListResponse> => ({
     items: (await listMembers(db, organizationId)).map(toResponse),
   });
@@ -85,10 +95,15 @@ export const createMembersService = ({
     });
 
   const remove = async (actor: MemberActor, memberId: string): Promise<void> => {
-    const removedUserId = await db.transaction(async (tx) => {
+    const { removedUserId, requeued } = await db.transaction(async (tx) => {
       const target = await findMember(tx, actor.organizationId, memberId);
       if (!target) throw notFound();
       assertCanManage(actor, target);
+      const released = await requeue.requeueAssigned(tx, {
+        organizationId: actor.organizationId,
+        membershipId: memberId,
+        key: 'requeued_member_removed',
+      });
       if (!(await deleteMember(tx, actor.organizationId, memberId))) throw notFound();
       await audit.record(tx, {
         organizationId: actor.organizationId,
@@ -99,14 +114,20 @@ export const createMembersService = ({
         metadata: { userId: target.userId, role: target.role },
         ...(actor.ip ? { ip: actor.ip } : {}),
       });
-      return target.userId;
+      return { removedUserId: target.userId, requeued: released };
     });
+    await requeue.publish(requeued);
     realtime.detachMember(removedUserId, actor.organizationId);
   };
 
   const leave = async (actor: MemberActor): Promise<void> => {
     if (actor.role === 'owner') throw ownerRequired();
-    await db.transaction(async (tx) => {
+    const requeued = await db.transaction(async (tx) => {
+      const released = await requeue.requeueAssigned(tx, {
+        organizationId: actor.organizationId,
+        membershipId: actor.membershipId,
+        key: 'requeued_member_removed',
+      });
       if (!(await deleteMember(tx, actor.organizationId, actor.membershipId))) throw notFound();
       await audit.record(tx, {
         organizationId: actor.organizationId,
@@ -117,7 +138,9 @@ export const createMembersService = ({
         metadata: { role: actor.role },
         ...(actor.ip ? { ip: actor.ip } : {}),
       });
+      return released;
     });
+    await requeue.publish(requeued);
     realtime.detachMember(actor.userId, actor.organizationId);
   };
 

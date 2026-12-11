@@ -9,6 +9,7 @@ import { createRecoveryCodeHasher } from '../../lib/tokens.js';
 import type { RealtimeHub } from '../../sockets/realtime-hub.js';
 import { createAuthMiddleware, type AuthMiddleware } from '../../middleware/authenticate.js';
 import type { AuditService } from '../audit/index.js';
+import type { InactivityPort } from '../conversations/index.js';
 import { createAccountDeletionService } from './account-deletion.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createLoginAttempts, type LoginAttempts } from './login-attempts.service.js';
@@ -25,6 +26,7 @@ export interface AuthModuleDeps {
   userRateLimit: RateLimitConfig;
   audit: AuditService;
   realtime?: RealtimeHub;
+  inactivity?: InactivityPort;
 }
 
 export interface AuthModule extends AuthMiddleware {
@@ -40,6 +42,7 @@ export const createAuthModule = ({
   userRateLimit,
   audit,
   realtime,
+  inactivity,
 }: AuthModuleDeps): AuthModule => {
   const sessions = createSessionService({ db, clock, ...(realtime ? { realtime } : {}) });
   const loginAttempts = createLoginAttempts({ db, clock, passwordHasher });
@@ -67,6 +70,7 @@ export const createAuthModule = ({
     db,
     clock,
     loginAttempts,
+    ...(inactivity ? { inactivity } : {}),
     ...(realtime ? { realtime } : {}),
   });
   const profile = createProfileService({

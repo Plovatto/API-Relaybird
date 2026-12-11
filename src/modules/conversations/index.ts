@@ -126,6 +126,10 @@ export { createInactivityPort, type InactivityPort } from './inactivity-port.js'
 export { createInactivitySweeper } from './inactivity-sweeper.js';
 export { registerStaffTransitionsOpenApi } from './staff-transitions.openapi.js';
 
+export { createConversationRequeue } from './conversation-requeue.js';
+export { createOfflineRequeue } from './offline-requeue.js';
+export type { RequeuedConversation } from './conversations.service.js';
+
 export const createStaffMessagesModule = ({
   db,
   clock,

@@ -5,4 +5,6 @@ export type SystemMessageKey =
   | 'released_to_queue'
   | 'returned_to_ai'
   | 'closed_by_agent'
-  | 'closed_inactive';
+  | 'closed_inactive'
+  | 'requeued_offline'
+  | 'requeued_member_removed';
