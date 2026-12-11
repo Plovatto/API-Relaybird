@@ -32,13 +32,14 @@ describe('organization purge on real Postgres', () => {
       type: ORGANIZATION_PURGE_JOB,
       payload: { organizationId: organization.id },
     });
+    const logger = createLogger({ level: 'silent' });
     const worker = new Worker({
       db,
       registry: new HandlerRegistry().register(
         ORGANIZATION_PURGE_JOB,
-        createOrganizationPurgeHandler(db, new MemoryStorage()),
+        createOrganizationPurgeHandler(db, new MemoryStorage(), logger),
       ),
-      logger: createLogger({ level: 'silent' }),
+      logger,
     });
 
     while (await worker.runOnce()) {

@@ -28,6 +28,8 @@ export const AUDIT_EVENT_TYPES = [
   'webhook.deleted',
   'webhook.secret_rotated',
   'webhook.disabled',
+  'conversation.deleted',
+  'org.deleted',
 ] as const;
 
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
@@ -54,6 +56,7 @@ export const auditEvents = pgTable(
       table.organizationId,
       table.createdAt.desc(),
     ),
+    index('audit_events_created_at_idx').on(table.createdAt),
     check('audit_events_type_check', sql`${table.type} in (${typeList})`),
   ],
 );

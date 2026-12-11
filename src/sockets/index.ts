@@ -1,5 +1,5 @@
 export { createRealtimeServer } from './realtime-server.js';
-export { createStaffSocketPort } from './staff-port.js';
+export { createStaffSocketPort, type StaffSocketPort } from './staff-port.js';
 export { createLateBoundRealtimeHub, noopRealtimeHub, type RealtimeHub } from './realtime-hub.js';
 export {
   rejectVisitorMessage,

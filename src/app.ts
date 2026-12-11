@@ -17,7 +17,12 @@ import type { ObjectStorage } from './storage/index.js';
 import type { PasswordHasher } from './lib/password.js';
 import type { HostResolver } from './lib/ssrf-guard.js';
 import { createDocsRouter } from './openapi/index.js';
-import { noopRealtimeHub, type RealtimeHub } from './sockets/index.js';
+import {
+  createStaffSocketPort,
+  noopRealtimeHub,
+  type RealtimeHub,
+  type StaffSocketPort,
+} from './sockets/index.js';
 import { createAnswerEngine, createAssistantModule } from './modules/assistant/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
@@ -25,6 +30,7 @@ import {
   createStaffConversationsModule,
   createStaffConversationDetailModule,
   createInactivityPort,
+  createStaffMessagesModule,
   createStaffTransitionsModule,
   createVisitorMessagingModule,
   createVisitorMessagingPort,
@@ -66,6 +72,7 @@ export interface AppDeps {
   presence?: PresenceService;
   visitorMessaging?: VisitorMessagingPort;
   inactivity?: InactivityPort;
+  staffSockets?: StaffSocketPort;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;
@@ -91,6 +98,7 @@ export const createApp = ({
   }),
   visitorMessaging = createVisitorMessagingPort(clock),
   inactivity = createInactivityPort(),
+  staffSockets = createStaffSocketPort(clock),
   rateLimit = globalRateLimitFor(env.GLOBAL_RATE_LIMIT_PER_MINUTE),
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
@@ -155,6 +163,15 @@ export const createApp = ({
   app.use(
     createStaffTransitionsModule({ db, clock, inactivity, ...(realtime ? { realtime } : {}) })
       .router,
+  );
+  app.use(
+    createStaffMessagesModule({
+      db,
+      clock,
+      logger,
+      port: staffSockets,
+      ...(realtime ? { realtime } : {}),
+    }).router,
   );
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   const engine = createAnswerEngine({

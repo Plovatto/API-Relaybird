@@ -150,6 +150,14 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ conversationId }) => ({ params: { id: conversationId } }),
     true,
   ),
+  'POST /api/orgs/{orgId}/conversations/{id}/messages': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({
+      params: { id: conversationId },
+      body: { content: 'Hello', isInternalNote: true, clientId: 'isolation-1' },
+    }),
+    true,
+  ),
   'GET /api/orgs/{orgId}/assistant': guarded('assistant:read'),
   'PUT /api/orgs/{orgId}/assistant': guarded('assistant:write', () => ({
     params: {},
