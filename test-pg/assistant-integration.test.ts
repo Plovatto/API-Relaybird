@@ -177,11 +177,15 @@ describe('assistant integration on Postgres', { timeout: KNOWLEDGE_BASE_TIMEOUT_
     const answerable = Array.from({ length: 12 }, () => DELIVERY_TEXT);
     const unrelated = Array.from({ length: 4 }, () => OFF_TOPIC_QUESTION);
 
-    const results = await Promise.all(
-      [...answerable, ...unrelated].map((question) =>
-        engineOn(knowledgeBase.connect(), new FakeLlmProvider(), owner.organizationId)(question),
-      ),
-    );
+    const askConcurrently = (questions: string[]) =>
+      Promise.all(
+        questions.map((question) =>
+          engineOn(knowledgeBase.connect(), new FakeLlmProvider(), owner.organizationId)(question),
+        ),
+      );
+    const unrelatedResults = await askConcurrently(unrelated);
+    const answerableResults = await askConcurrently(answerable);
+    const results = [...answerableResults, ...unrelatedResults];
 
     const count = (outcome: string) =>
       results.filter((result) => result.outcome === outcome).length;
