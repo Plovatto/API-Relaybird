@@ -301,7 +301,7 @@ describe('dashboard conversation metrics', () => {
     'SEG-02 every role reads the dashboard (%s)',
     async (role) => {
       const owner = await freshOrganization();
-      const member = await addMember(app, owner.organizationId, role);
+      const member = role === 'owner' ? owner : await addMember(app, owner.organizationId, role);
 
       const response = await getAnalytics(member.cookie, owner.organizationId);
 
