@@ -113,6 +113,7 @@ const app = createApp({
   presence,
   visitorMessaging,
   inactivity,
+  staffSockets,
 });
 
 const httpServer = createServer(app);
@@ -151,6 +152,10 @@ const registry = registerJobHandlers({
   clock: systemClock,
   logger,
   embedDailyLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
+  webhookDelivery: {
+    encryptionKey: env.ENCRYPTION_KEY,
+    allowLoopback: env.WEBHOOK_ALLOW_LOOPBACK,
+  },
 });
 
 const worker = new Worker({ db, registry, logger });
