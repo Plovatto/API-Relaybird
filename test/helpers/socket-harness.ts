@@ -31,6 +31,7 @@ export interface SocketTestServer {
   connectVisitor(auth: Record<string, unknown> | undefined, options?: ClientOptions): Socket;
   settle(client: Socket): Promise<string>;
   resume(client: Socket): Promise<string>;
+  dropFromServer(client: Socket): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -131,12 +132,36 @@ export const startSocketServerOn = async (
     return outcome;
   };
 
+  const dropFromServer = async (client: Socket): Promise<void> => {
+    const closed = new Promise<void>((resolve) => {
+      client.once('disconnect', () => {
+        resolve();
+      });
+    });
+    if (client.id === undefined || !realtime.dropTransport(client.id)) {
+      throw new Error('no server socket for the client');
+    }
+    await closed;
+  };
+
   const close = async (): Promise<void> => {
     for (const client of clients) client.close();
     await realtime.close();
   };
 
-  return { app, hub, staffPort, url, visitorUrl, connect, connectVisitor, settle, resume, close };
+  return {
+    app,
+    hub,
+    staffPort,
+    url,
+    visitorUrl,
+    connect,
+    connectVisitor,
+    settle,
+    resume,
+    dropFromServer,
+    close,
+  };
 };
 
 export const dropTransport = (client: Socket): Promise<void> =>

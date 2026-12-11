@@ -24,6 +24,7 @@ import {
   openConversation,
   reconnectAfterDrop,
 } from '../helpers/socket-harness.js';
+import { PGLITE_TIMEOUT_MS } from '../helpers/test-db.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
 import { pause, waitUntil } from '../helpers/waiting.js';
 import { seedVisitorSession } from '../helpers/widget-public-rows.js';
@@ -519,20 +520,19 @@ describe('outbound staff events', () => {
   });
 });
 
-describe('recovery after a revocation', () => {
+describe('recovery after a revocation', { timeout: PGLITE_TIMEOUT_MS }, () => {
   const droppedFollower = async () => {
     const owner = await signUp(server.app);
     const orgId = owner.body.organization.id;
     const agent = await memberOf(orgId, 'agent');
     const conversationId = await seedConversation(orgId);
-    const client = await joined(agent.cookie, orgId, { reconnection: true });
+    const client = await joined(agent.cookie, orgId);
     await openConversation(client, conversationId);
     const deltas = collect(client, 'message:delta');
     const probes = collect(client, 'probe');
     server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
     await waitUntil(() => deltas.length === 1);
-    await dropTransport(client);
-    await waitUntil(() => server.hub.countOrganizationSockets(orgId) === 0, 500);
+    await server.dropFromServer(client);
     return { orgId, agent, conversationId, client, deltas, probes };
   };
 
@@ -587,7 +587,7 @@ describe('recovery after a revocation', () => {
     publishWhileDropped(dropped.orgId, dropped.conversationId);
     expect(await server.resume(dropped.client)).toBe('connected');
 
-    await waitUntil(() => dropped.deltas.length === 2 && dropped.probes.length === 1, 400);
+    await waitUntil(() => dropped.deltas.length === 2 && dropped.probes.length === 1);
     expect(dropped.client.recovered).toBe(true);
   });
 
@@ -601,7 +601,7 @@ describe('recovery after a revocation', () => {
     const hold = holdMembershipLookups();
 
     const joining = joinOrganization(client, orgId);
-    await waitUntil(() => hold.reached, 500);
+    await waitUntil(() => hold.reached);
     await removeMembership(orgId, agent.body.user.id);
     server.hub.detachMember(agent.body.user.id, orgId);
     releaseMembershipLookups(hold);
@@ -622,7 +622,7 @@ describe('recovery after a revocation', () => {
     const hold = holdMembershipLookups();
 
     const resumed = server.resume(dropped.client);
-    await waitUntil(() => hold.reached, 500);
+    await waitUntil(() => hold.reached);
     await removeMembership(dropped.orgId, dropped.agent.body.user.id);
     server.hub.detachMember(dropped.agent.body.user.id, dropped.orgId);
     releaseMembershipLookups(hold);

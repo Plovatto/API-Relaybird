@@ -74,6 +74,7 @@ export interface RealtimeServerDeps {
 
 export interface RealtimeServer {
   hub: RealtimeHub;
+  dropTransport(socketId: string): boolean;
   close(): Promise<void>;
 }
 
@@ -433,6 +434,12 @@ export const createRealtimeServer = (
 
   return {
     hub: createNamespaceRealtimeHub(staff, visitorHub, { logger, endMembership, recoveryGuard }),
+    dropTransport: (socketId) => {
+      const socket = staff.sockets.get(socketId);
+      if (!socket) return false;
+      socket.conn.close();
+      return true;
+    },
     close: () => io.close(),
   };
 };
