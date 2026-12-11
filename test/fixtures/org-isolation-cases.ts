@@ -7,6 +7,8 @@ export interface ResourceIds {
   inviteId: string;
   documentId: string;
   faqEntryId: string;
+  conversationId: string;
+  exportId: string;
 }
 
 export interface OrgIsolationCase {
@@ -92,6 +94,8 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ documentId }) => ({ params: { id: documentId }, body: { title: 'Renamed document' } }),
     true,
   ),
+  'GET /api/orgs/{orgId}/conversations': guarded('conversations:read'),
+  'GET /api/orgs/{orgId}/conversations/counts': guarded('conversations:read'),
   'GET /api/orgs/{orgId}/faq': guarded('documents:read'),
   'POST /api/orgs/{orgId}/faq': guarded('documents:write', () => ({
     params: {},
@@ -105,6 +109,16 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
   'DELETE /api/orgs/{orgId}/faq/{id}': guarded(
     'documents:write',
     ({ faqEntryId }) => ({ params: { id: faqEntryId } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/conversations/{id}': guarded(
+    'conversations:read',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/conversations/{id}/messages': guarded(
+    'conversations:read',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
     true,
   ),
   'GET /api/orgs/{orgId}/assistant': guarded('assistant:read'),

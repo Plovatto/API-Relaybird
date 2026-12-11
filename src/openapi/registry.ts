@@ -3,7 +3,11 @@ import { z } from '../lib/zod.js';
 import { registerAssistantOpenApi } from '../modules/assistant/index.js';
 import { registerAuditOpenApi } from '../modules/audit/index.js';
 import { registerAuthOpenApi } from '../modules/auth/index.js';
-import { registerWidgetMessagesOpenApi } from '../modules/conversations/index.js';
+import {
+  registerStaffConversationsOpenApi,
+  registerStaffConversationDetailOpenApi,
+  registerWidgetMessagesOpenApi,
+} from '../modules/conversations/index.js';
 import { registerDocumentsOpenApi } from '../modules/documents/index.js';
 import { registerFaqOpenApi } from '../modules/faq/index.js';
 import { HealthResponseSchema } from '../modules/health/index.js';
@@ -57,6 +61,8 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerWidgetSettingsOpenApi(registry);
   registerWidgetPublicOpenApi(registry);
   registerWidgetMessagesOpenApi(registry);
+  registerStaffConversationsOpenApi(registry);
+  registerStaffConversationDetailOpenApi(registry);
 
   return registry;
 };

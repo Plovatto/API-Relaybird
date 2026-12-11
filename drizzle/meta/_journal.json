@@ -71,6 +71,13 @@
       "when": 1796950767327,
       "tag": "0009_human_handoff_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796959023703,
+      "tag": "0010_billing_webhooks_analytics",
+      "breakpoints": true
     }
   ]
 }

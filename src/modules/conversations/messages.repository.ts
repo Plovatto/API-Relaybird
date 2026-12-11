@@ -11,6 +11,7 @@ import {
   type MessageOutcome,
 } from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
+import type { PageCursor } from '../../lib/pagination.js';
 import { RATEABLE_OUTCOMES } from './answer-outcomes.js';
 import type { SystemMessageKey } from './system-messages.js';
 
@@ -197,14 +198,32 @@ export interface VisitorConversationMessage {
   agentDisplayName: string | null;
 }
 
-export const listVisitorConversationMessages = async (
+export interface FinalMessageWithAuthor {
+  message: Message;
+  membershipId: string | null;
+  displayName: string | null;
+  accountName: string | null;
+}
+
+export interface FinalMessagesFilter {
+  limit: number;
+  includeNotes: boolean;
+  before?: PageCursor;
+}
+
+export const listFinalMessagesWithAuthor = async (
   db: Database,
   organizationId: string,
   conversationId: string,
-  limit: number,
-): Promise<VisitorConversationMessage[]> => {
-  const rows = await db
-    .select({ message: messages, agentDisplayName: users.name })
+  { limit, includeNotes, before }: FinalMessagesFilter,
+): Promise<FinalMessageWithAuthor[]> =>
+  db
+    .select({
+      message: messages,
+      membershipId: memberships.id,
+      displayName: memberships.displayName,
+      accountName: users.name,
+    })
     .from(messages)
     .leftJoin(memberships, eq(memberships.id, messages.authorMembershipId))
     .leftJoin(users, eq(users.id, memberships.userId))
@@ -214,13 +233,31 @@ export const listVisitorConversationMessages = async (
         and(
           eq(messages.conversationId, conversationId),
           eq(messages.status, 'final'),
-          eq(messages.isInternalNote, false),
+          includeNotes ? undefined : eq(messages.isInternalNote, false),
+          before &&
+            or(
+              lt(messages.createdAt, before.createdAt),
+              and(eq(messages.createdAt, before.createdAt), lt(messages.id, before.id)),
+            ),
         ),
       ),
     )
     .orderBy(desc(messages.createdAt), desc(messages.id))
     .limit(limit);
-  return rows.reverse();
+
+export const listVisitorConversationMessages = async (
+  db: Database,
+  organizationId: string,
+  conversationId: string,
+  limit: number,
+): Promise<VisitorConversationMessage[]> => {
+  const rows = await listFinalMessagesWithAuthor(db, organizationId, conversationId, {
+    limit,
+    includeNotes: false,
+  });
+  return rows
+    .map(({ message, accountName }) => ({ message, agentDisplayName: accountName }))
+    .reverse();
 };
 
 export const setVisitorFeedback = async (

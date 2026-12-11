@@ -20,6 +20,7 @@ export const unansweredQuestions = pgTable(
       table.organizationId,
       table.normalizedText,
     ),
+    index('unanswered_questions_message_id_idx').on(table.messageId),
   ],
 );
 
