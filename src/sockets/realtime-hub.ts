@@ -13,7 +13,7 @@ import type { RecoveryGuard } from './recovery-guard.js';
 import type { StaffNamespace, StaffSocket } from './realtime-server.js';
 import type { VisitorHub } from './visitor-namespace.js';
 
-export interface SocketCounts {
+interface SocketCounts {
   staff: number;
   visitor: number;
 }

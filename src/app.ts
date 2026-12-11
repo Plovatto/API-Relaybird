@@ -42,7 +42,11 @@ import {
   createPresenceService,
   type PresenceService,
 } from './modules/presence/index.js';
-import { createMetricsModule, createRetentionSummaryStore, type RetentionSummaryStore } from './modules/metrics/index.js';
+import {
+  createMetricsModule,
+  createRetentionSummaryStore,
+  type RetentionSummaryStore,
+} from './modules/metrics/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
 import { createWebhooksModule } from './modules/webhooks/index.js';
 import {

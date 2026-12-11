@@ -41,16 +41,27 @@ describe('internal metrics endpoint', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
-      process: { rssBytes: expect.any(Number), heapUsedBytes: expect.any(Number) },
+      process: {
+        rssBytes: expect.any(Number) as number,
+        heapUsedBytes: expect.any(Number) as number,
+      },
       http: { requests: 1, responses4xx: 1, responses5xx: 0 },
       jobs: {
         queued: 2,
         running: 1,
         doneLast24h: 1,
         failedLast24h: 1,
-        byType: { ingest: { queued: 2, failedLast24h: 0 }, export: { queued: 0, failedLast24h: 1 } },
+        byType: {
+          ingest: { queued: 2, failedLast24h: 0 },
+          export: { queued: 0, failedLast24h: 1 },
+        },
       },
-      ai: { llmCalls: 7, embedCalls: 9, llmLimit: expect.any(Number), embedLimit: expect.any(Number) },
+      ai: {
+        llmCalls: 7,
+        embedCalls: 9,
+        llmLimit: expect.any(Number) as number,
+        embedLimit: expect.any(Number) as number,
+      },
       sockets: { staff: 0, visitor: 0 },
       retention: null,
     });

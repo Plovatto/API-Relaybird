@@ -41,4 +41,3 @@ export const createMetricsModule = ({
 
 export { registerMetricsOpenApi } from './metrics.openapi.js';
 export { createRetentionSummaryStore, type RetentionSummaryStore } from './metrics.service.js';
-export type { RetentionSummary } from './metrics.model.js';

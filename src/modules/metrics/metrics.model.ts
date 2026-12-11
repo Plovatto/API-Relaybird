@@ -1,6 +1,6 @@
 import { z } from '../../lib/zod.js';
 
-export const RetentionSummarySchema = z
+const RetentionSummarySchema = z
   .object({
     startedAt: z.string(),
     finishedAt: z.string(),

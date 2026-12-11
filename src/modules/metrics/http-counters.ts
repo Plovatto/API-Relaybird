@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-export interface HttpCounts {
+interface HttpCounts {
   requests: number;
   responses4xx: number;
   responses5xx: number;
