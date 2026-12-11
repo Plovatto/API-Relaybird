@@ -60,7 +60,9 @@ export const registerMembersOpenApi = (registry: OpenAPIRegistry): void => {
         description: 'The membership with its effective display name.',
         content: { 'application/json': { schema: own } },
       },
-      400: errorResponse('VALIDATION_FAILED: displayName is empty, longer than 40 characters or not a string or null.'),
+      400: errorResponse(
+        'VALIDATION_FAILED: displayName is empty, longer than 40 characters or not a string or null.',
+      ),
       401: errorResponse('UNAUTHENTICATED: no valid session cookie.'),
       403: errorResponse('DEMO_READ_ONLY: the organization is a demo organization.'),
       404: errorResponse(NOT_FOUND_ORG),

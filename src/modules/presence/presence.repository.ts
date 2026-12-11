@@ -29,7 +29,11 @@ export const saveChosenPresence = async (
   membershipId: string,
   presence: PresenceStatus,
 ): Promise<void> => {
-  await scoped(db, organizationId).update(memberships, { presence }, eq(memberships.id, membershipId));
+  await scoped(db, organizationId).update(
+    memberships,
+    { presence },
+    eq(memberships.id, membershipId),
+  );
 };
 
 export const saveLastSeen = async (
