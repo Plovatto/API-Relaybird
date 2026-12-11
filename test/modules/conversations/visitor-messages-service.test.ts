@@ -411,6 +411,7 @@ describe('visitor messages service', () => {
     expect(stored.map(({ status, outcome }) => [status, outcome])).toEqual([
       ['final', null],
       ['final', 'ai_unavailable'],
+      ['final', null],
     ]);
     expect(
       await chat.db
