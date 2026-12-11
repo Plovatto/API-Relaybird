@@ -1,17 +1,20 @@
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Express } from 'express';
+import type { Logger } from 'pino';
 import { io, type ManagerOptions, type Socket, type SocketOptions } from 'socket.io-client';
 import type { AppDeps } from '../../src/app.js';
 import { parseEnv } from '../../src/config/env.js';
 import { createLogger } from '../../src/config/logger.js';
 import type { Database } from '../../src/database/client.js';
+import { createStaffConversationAccess } from '../../src/modules/conversations/index.js';
 import { createSessionService } from '../../src/modules/auth/session.service.js';
 import { createOrganizationsService } from '../../src/modules/organizations/organizations.service.js';
 import { createVisitorSocketAccess } from '../../src/modules/widget/index.js';
 import {
   createLateBoundRealtimeHub,
   createRealtimeServer,
+  createStaffSocketPort,
   type VisitorSocketDeps,
 } from '../../src/sockets/index.js';
 import { validEnvSource } from '../fixtures/env.js';
@@ -20,6 +23,7 @@ import { buildAppOn, webOrigin } from './build-app.js';
 export interface SocketTestServer {
   app: Express;
   hub: ReturnType<typeof createLateBoundRealtimeHub>;
+  staffPort: ReturnType<typeof createStaffSocketPort>;
   url: string;
   visitorUrl: string;
   connect(cookie: string | undefined, options?: ClientOptions): Socket;
@@ -56,16 +60,19 @@ export const startSocketServerOn = async (
   clock: () => Date = () => new Date(),
   appOverrides: Partial<Omit<AppDeps, 'env' | 'clock' | 'realtime'>> = {},
   visitorOverrides: Partial<VisitorSocketDeps> = {},
+  logger: Logger = createLogger({ level: 'silent' }),
 ): Promise<SocketTestServer> => {
   const hub = createLateBoundRealtimeHub();
   const app = buildAppOn(db, { ...appOverrides, clock, realtime: hub });
+  const staffPort = createStaffSocketPort(clock);
   const httpServer = createServer(app);
   const realtime = createRealtimeServer(httpServer, {
     env: parseEnv(validEnvSource()),
-    logger: createLogger({ level: 'silent' }),
+    logger,
     sessions: createSessionService({ db, clock }),
     resolveMembership: createOrganizationsService({ db }).resolveMembership,
     visitors: { ...createVisitorSocketAccess(db), ...visitorOverrides },
+    staff: { port: staffPort, ...createStaffConversationAccess(db) },
     clock,
   });
   hub.bind(realtime.hub);
@@ -127,7 +134,7 @@ export const startSocketServerOn = async (
     await realtime.close();
   };
 
-  return { app, hub, url, visitorUrl, connect, connectVisitor, settle, resume, close };
+  return { app, hub, staffPort, url, visitorUrl, connect, connectVisitor, settle, resume, close };
 };
 
 export const dropTransport = (client: Socket): Promise<void> =>
@@ -149,4 +156,22 @@ export const collect = (client: Socket, event: string): unknown[] => {
     received.push(payload);
   });
   return received;
+};
+
+export const joinOrganization = (client: Socket, orgId: string) =>
+  emitWithAck(client, 'org:join', { orgId });
+
+export const openConversation = (client: Socket, conversationId: string) =>
+  emitWithAck(client, 'conversation:open', { conversationId });
+
+export const reconnectAfterDrop = async (client: Socket): Promise<void> => {
+  const reconnected = new Promise<void>((resolve) => {
+    client.once('disconnect', () => {
+      client.once('connect', () => {
+        resolve();
+      });
+    });
+  });
+  client.io.engine.close();
+  await reconnected;
 };

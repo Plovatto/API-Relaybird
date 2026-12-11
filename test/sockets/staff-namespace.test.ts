@@ -6,12 +6,10 @@ import { memberships, organizations, type Role } from '../../src/database/schema
 import { SESSION_ABSOLUTE_TTL_MS } from '../../src/config/session.js';
 import { sharedDb, webOrigin } from '../fixtures/app.js';
 import { signUp } from '../helpers/auth.js';
-import { buildMembership, buildOrganization } from '../helpers/identity-rows.js';
+import { addMember, addOrganization } from '../helpers/staff-members.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
-import { collect, dropTransport, emitWithAck } from '../helpers/socket-harness.js';
+import { collect, dropTransport, emitWithAck, reconnectAfterDrop } from '../helpers/socket-harness.js';
 import { pause, waitUntil } from '../helpers/waiting.js';
-
-type Actor = Awaited<ReturnType<typeof signUp>>;
 
 let now = new Date();
 let server: SocketTestServer;
@@ -32,22 +30,8 @@ const connected = async (cookie: string, options?: { reconnection?: boolean }) =
 
 const join = (client: Socket, orgId: string) => emitWithAck(client, 'org:join', { orgId });
 
-const memberOf = async (organizationId: string, role: Role) => {
-  const member = await signUp(server.app);
-  await sharedDb()
-    .insert(memberships)
-    .values(buildMembership(organizationId, member.body.user.id, role));
-  return member;
-};
-
-const extraOrganization = async (owner: Actor) => {
-  const organization = buildOrganization();
-  await sharedDb().insert(organizations).values(organization);
-  await sharedDb()
-    .insert(memberships)
-    .values(buildMembership(organization.id, owner.body.user.id, 'owner'));
-  return organization.id;
-};
+const memberOf = (organizationId: string, role: Role) =>
+  addMember(server.app, organizationId, role);
 
 describe('/staff handshake', () => {
   it('SEG-05 a handshake from another Origin is refused', async () => {
@@ -150,7 +134,7 @@ describe('org:join', () => {
   it('joining organization B leaves the room of organization A', async () => {
     const owner = await signUp(server.app);
     const orgA = owner.body.organization.id;
-    const orgB = await extraOrganization(owner);
+    const orgB = await addOrganization(owner);
     const client = await connected(owner.cookie);
     const events = collect(client, 'probe');
 
@@ -205,15 +189,7 @@ describe('org:join', () => {
       .where(
         and(eq(memberships.organizationId, orgId), eq(memberships.userId, agent.body.user.id)),
       );
-    const reconnected = new Promise<void>((resolve) => {
-      client.once('disconnect', () => {
-        client.once('connect', () => {
-          resolve();
-        });
-      });
-    });
-    client.io.engine.close();
-    await reconnected;
+    await reconnectAfterDrop(client);
     await pause(150);
     server.hub.publishToOrganization(orgId, 'probe', { n: 2 });
     await pause(150);
