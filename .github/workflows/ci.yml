@@ -59,8 +59,8 @@ jobs:
         run: npm run check:arch
       - name: Typecheck
         run: npm run typecheck
-      - name: Unit and route tests
-        run: npm test
+      - name: Unit and route tests with the coverage gate
+        run: npm run test:coverage
       - name: Postgres integration tests
         run: npm run test:pg
       - name: Build
