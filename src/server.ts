@@ -23,6 +23,7 @@ import {
 import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
+import { createRetentionSummaryStore } from './modules/metrics/index.js';
 import { createPresenceService } from './modules/presence/index.js';
 import { createAdvisoryLock, ensureRetentionJob } from './modules/retention/index.js';
 import { createVisitorSocketAccess } from './modules/widget/index.js';
@@ -88,6 +89,8 @@ const presence = createPresenceService({
 staffSockets.bind(presence.socketHandlers);
 const stripe = billingConfigured(env) ? createStripeGateway(env) : undefined;
 
+const retentionSummary = createRetentionSummaryStore();
+
 const app = createApp({
   env,
   logger,
@@ -100,6 +103,7 @@ const app = createApp({
   visitorMessaging,
   inactivity,
   staffSockets,
+  retentionSummary,
   ...(stripe === undefined ? {} : { stripe }),
 });
 
@@ -147,6 +151,7 @@ const registry = registerJobHandlers({
   retention: {
     mode: env.RETENTION_MODE,
     lock: createAdvisoryLock(pool, RETENTION_LOCK_NAME),
+    summary: retentionSummary,
   },
 });
 

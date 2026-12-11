@@ -82,7 +82,7 @@ export const registerJobHandlers = ({
       RETENTION_JOB,
       createRetentionHandler({
         db,
-        clock: ingestion.clock,
+        clock,
         logger: ingestion.logger,
         ...retention,
       }),
