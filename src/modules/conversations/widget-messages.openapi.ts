@@ -137,7 +137,7 @@ export const registerWidgetMessagesOpenApi = (registry: OpenAPIRegistry): void =
     path: '/api/widget/handoff',
     summary: 'Ask for a person',
     description:
-      'Moves the open conversation from the assistant to waiting, stores the handoff_requested system message and sends message:new and conversation:status to the visitor. agentsOnline is true when at least one staff socket of the organization is connected. The body is optional; reason is visitor_request unless the widget accepted the offer made after two fallbacks (two_fallbacks).',
+      'Moves the open conversation from the assistant to waiting, stores the handoff_requested system message and sends message:new and conversation:status to the visitor. agentsOnline is true when at least one member of the organization is online; away members do not count. The body is optional; reason is visitor_request unless the widget accepted the offer made after two fallbacks (two_fallbacks).',
     tags: ['widget'],
     security: [{ VisitorToken: [] }],
     request: {

@@ -18,6 +18,7 @@ export interface RealtimeHub {
   publishToConversation(conversationId: string, event: string, payload: unknown): void;
   publishToVisitor(visitorId: string, event: string, payload: unknown): void;
   countOrganizationSockets(orgId: string): number;
+  countOnlineMembers(orgId: string): number;
   disconnectSessions(sessionIds: readonly string[]): void;
   detachMember(userId: string, orgId: string): void;
   closeOrganization(orgId: string): void;
@@ -29,6 +30,7 @@ export const noopRealtimeHub: RealtimeHub = {
   publishToConversation: () => undefined,
   publishToVisitor: () => undefined,
   countOrganizationSockets: () => 0,
+  countOnlineMembers: () => 0,
   disconnectSessions: () => undefined,
   detachMember: () => undefined,
   closeOrganization: () => undefined,
@@ -52,6 +54,7 @@ export const createLateBoundRealtimeHub = (): LateBoundRealtimeHub => {
       target.publishToVisitor(visitorId, event, payload);
     },
     countOrganizationSockets: (orgId) => target.countOrganizationSockets(orgId),
+    countOnlineMembers: (orgId) => target.countOnlineMembers(orgId),
     disconnectSessions: (sessionIds) => {
       target.disconnectSessions(sessionIds);
     },
@@ -117,6 +120,7 @@ export const createNamespaceRealtimeHub = (
     },
     countOrganizationSockets: (orgId) =>
       namespace.adapter.rooms.get(organizationRoom(orgId))?.size ?? 0,
+    countOnlineMembers: () => 0,
     disconnectSessions: (sessionIds) => {
       if (sessionIds.length === 0) return;
       recoveryGuard.revokeSessions(sessionIds);

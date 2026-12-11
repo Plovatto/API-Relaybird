@@ -13,12 +13,19 @@ interface PublishedVisitorEvent {
   payload: unknown;
 }
 
+interface PublishedConversationEvent {
+  conversationId: string;
+  event: string;
+  payload: unknown;
+}
+
 export const createRealtimeSpy = () => {
   const events: PublishedEvent[] = [];
+  const conversationEvents: PublishedConversationEvent[] = [];
   const visitorEvents: PublishedVisitorEvent[] = [];
   const visitorDisconnections: string[] = [];
   const sessionDisconnections: string[] = [];
-  let staffSockets = 0;
+  let onlineMembers = 0;
   const realtime: RealtimeHub = {
     ...noopRealtimeHub,
     disconnectSessions: (sessionIds) => {
@@ -27,10 +34,13 @@ export const createRealtimeSpy = () => {
     publishToOrganization: (organizationId, event, payload) => {
       events.push({ organizationId, event, payload });
     },
+    publishToConversation: (conversationId, event, payload) => {
+      conversationEvents.push({ conversationId, event, payload });
+    },
     publishToVisitor: (visitorId, event, payload) => {
       visitorEvents.push({ visitorId, event, payload });
     },
-    countOrganizationSockets: () => staffSockets,
+    countOnlineMembers: () => onlineMembers,
     disconnectVisitors: (organizationId) => {
       visitorDisconnections.push(organizationId);
     },
@@ -43,18 +53,23 @@ export const createRealtimeSpy = () => {
         (entry) => entry.visitorId === visitorId && (event === undefined || entry.event === event),
       )
       .map((entry) => entry.payload);
-  const setStaffSockets = (count: number): void => {
-    staffSockets = count;
+  const setOnlineMembers = (count: number): void => {
+    onlineMembers = count;
   };
+  const conversationEventsOf = (conversationId: string, event: string): unknown[] =>
+    conversationEvents
+      .filter((entry) => entry.conversationId === conversationId && entry.event === event)
+      .map((entry) => entry.payload);
   return {
     events,
+    conversationEventsOf,
     visitorEvents,
     visitorDisconnections,
     sessionDisconnections,
     realtime,
     publishedTo,
     visitorEventsOf,
-    setStaffSockets,
+    setOnlineMembers,
   };
 };
 
