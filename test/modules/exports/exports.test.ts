@@ -364,6 +364,70 @@ describe('conversation export', () => {
     expect(rows[1]?.[12]).toBe('Bea');
   });
 
+  it('SEG-20 the export masks visitor emails in a demo organization', async () => {
+    const owner = await newOwner();
+    await sharedDb()
+      .update(organizations)
+      .set({ isDemo: true })
+      .where(eq(organizations.id, owner.organizationId));
+    const conversation = await seedConversation(owner.organizationId, '2026-06-10T15:00:00.000Z', {
+      email: 'ana@gmail.com',
+      consentAt: new Date('2026-06-10T14:00:00.000Z'),
+    });
+    await seedMessage(owner.organizationId, conversation.id, {});
+    const id = await queuedExportId(owner, '2026-06-10', '2026-06-10');
+    await runJob(owner.organizationId, id);
+    const text = ((await download(owner, id)).body as Buffer).toString('utf8');
+    expect(parseCsvRows(text.slice(1))[1]?.[7]).toBe('a•••@g•••.com');
+    expect(text.includes('ana@gmail.com')).toBe(false);
+  });
+
+  it('RN-01 the CSV never contains another organization conversations', async () => {
+    const owner = await newOwner();
+    const other = await newOwner();
+    const mine = await seedConversation(owner.organizationId, '2026-06-10T15:00:00.000Z');
+    const theirs = await seedConversation(other.organizationId, '2026-06-10T15:00:00.000Z');
+    await seedMessage(owner.organizationId, mine.id, {});
+    await seedMessage(other.organizationId, theirs.id, { content: 'secret of the other org' });
+    const id = await queuedExportId(owner, '2026-06-10', '2026-06-10');
+    await runJob(owner.organizationId, id);
+    const text = ((await download(owner, id)).body as Buffer).toString('utf8');
+    const ids = parseCsvRows(text.slice(1))
+      .slice(1)
+      .map((row) => row[0]);
+    expect(ids).toEqual([mine.id]);
+    expect(text.includes('secret of the other org')).toBe(false);
+  });
+
+  it('PRIV-05 a file stored before a failed publish is deleted on the final attempt', async () => {
+    const owner = await newOwner();
+    const row = buildExport(owner.organizationId, {
+      periodFrom: '2026-06-01',
+      periodTo: '2026-06-02',
+    });
+    await sharedDb().insert(exports).values(row);
+    let calls = 0;
+    const flaky = () => {
+      calls += 1;
+      if (calls === 2) throw new Error('clock down');
+      return NOW;
+    };
+    const handler = createConversationExportHandler({ db: sharedDb(), storage, clock: flaky });
+    await expect(
+      handler(
+        buildJobContext(
+          'conversations.export',
+          { organizationId: owner.organizationId, exportId: row.id },
+          { isFinalAttempt: true },
+        ),
+      ),
+    ).rejects.toThrow('clock down');
+    expect(await storage.get(exportKey(owner.organizationId, row.id))).toBeUndefined();
+    expect((await readExport(owner, row.id)).body).toMatchObject({
+      export: { status: 'failed', errorCode: 'PROCESSING_FAILED' },
+    });
+  });
+
   it('RF-HUM-10 an export larger than the cap fails with EXPORT_TOO_LARGE', async () => {
     const owner = await newOwner();
     const conversation = await seedConversation(owner.organizationId, '2026-06-10T15:00:00.000Z');

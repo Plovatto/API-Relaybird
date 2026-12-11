@@ -49,15 +49,20 @@ export const listExportsSince = async (
 ): Promise<ExportRow[]> =>
   scoped(db, organizationId).select(exports, gte(exports.createdAt, since));
 
-export const findOrganizationTimezone = async (
+export interface ExportOrganization {
+  timezone: string;
+  isDemo: boolean;
+}
+
+export const findExportOrganization = async (
   db: Database,
   organizationId: string,
-): Promise<string | undefined> => {
+): Promise<ExportOrganization | undefined> => {
   const [row] = await db
-    .select({ timezone: organizations.timezone })
+    .select({ timezone: organizations.timezone, isDemo: organizations.isDemo })
     .from(organizations)
     .where(eq(organizations.id, organizationId));
-  return row?.timezone;
+  return row;
 };
 
 export interface ExportConversationRow {

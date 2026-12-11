@@ -1,3 +1,4 @@
+import { maskEmail } from '../../lib/mask-email.js';
 import { csvRow } from './csv.js';
 import type { ExportConversationRow, ExportMessageRow } from './exports.repository.js';
 
@@ -35,6 +36,7 @@ export const conversationCsvRows = (
   conversation: ExportConversationRow,
   conversationMessages: readonly ExportMessageRow[],
   memberNames: ReadonlyMap<string, string>,
+  maskEmails: boolean,
 ): string[] =>
   conversationMessages.map((message) =>
     csvRow([
@@ -45,7 +47,9 @@ export const conversationCsvRows = (
       conversation.handoffReason,
       conversation.locale,
       conversation.visitorName,
-      conversation.visitorEmail,
+      maskEmails && conversation.visitorEmail !== null
+        ? maskEmail(conversation.visitorEmail)
+        : conversation.visitorEmail,
       conversation.pageUrl,
       message.id,
       message.createdAt.toISOString(),

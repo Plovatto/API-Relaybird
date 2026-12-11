@@ -9,7 +9,7 @@ import { withBom } from './csv.js';
 import { periodBounds } from './export-period.js';
 import {
   findExport,
-  findOrganizationTimezone,
+  findExportOrganization,
   listConversationBatch,
   listFinalMessages,
   listMemberNames,
@@ -49,6 +49,7 @@ export const createConversationExportHandler = ({
   const buildCsv = async (
     organizationId: string,
     period: { start: Date; end: Date },
+    maskEmails: boolean,
   ): Promise<BuiltCsv> => {
     const header = conversationCsvHeader();
     const parts = [header];
@@ -81,6 +82,7 @@ export const createConversationExportHandler = ({
           conversation,
           finalMessages.filter((message) => message.conversationId === conversation.id),
           memberNames,
+          maskEmails,
         );
         for (const row of rows) bytes += Buffer.byteLength(row);
         if (bytes > EXPORT_LIMITS.maxBytes) throw new ExportTooLargeError();
@@ -135,15 +137,17 @@ export const createConversationExportHandler = ({
     const { organizationId, exportId } = ExportPayloadSchema.parse(job.payload);
     const row = await findExport(db, organizationId, exportId);
     if (row?.status !== 'queued' && row?.status !== 'running') return;
-    const timezone = await findOrganizationTimezone(db, organizationId);
-    if (timezone === undefined) return;
+    const organization = await findExportOrganization(db, organizationId);
+    if (organization === undefined) return;
     await updateExport(db, organizationId, exportId, { status: 'running', updatedAt: clock() });
+    let storageKey: string | undefined;
     try {
       const built = await buildCsv(
         organizationId,
-        periodBounds(row.periodFrom, row.periodTo, timezone),
+        periodBounds(row.periodFrom, row.periodTo, organization.timezone),
+        organization.isDemo,
       );
-      const storageKey = exportKey(organizationId, exportId);
+      storageKey = exportKey(organizationId, exportId);
       await storage.put(storageKey, built.body);
       await publish(organizationId, exportId, storageKey, built);
     } catch (error) {
@@ -151,7 +155,10 @@ export const createConversationExportHandler = ({
         await fail(organizationId, exportId, 'EXPORT_TOO_LARGE');
         return;
       }
-      if (job.isFinalAttempt) await fail(organizationId, exportId, 'PROCESSING_FAILED');
+      if (job.isFinalAttempt) {
+        if (storageKey !== undefined) await storage.delete(storageKey).catch(() => undefined);
+        await fail(organizationId, exportId, 'PROCESSING_FAILED');
+      }
       throw error;
     }
   };
