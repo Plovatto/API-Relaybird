@@ -4,12 +4,14 @@ import { WEBHOOK_DELIVER_JOB } from '../config/webhooks.js';
 import type { Database } from '../database/client.js';
 import type { Clock } from '../lib/clock.js';
 import type { LlmProvider } from '../llm/types.js';
+import type { StripeGateway } from '../modules/billing/index.js';
 import {
   createDocumentIngestionHandler,
   DOCUMENT_INGEST_HANDLER_OPTIONS,
   type PageFetcher,
 } from '../modules/documents/index.js';
 import type { TextExtractor } from '../modules/documents/extraction/text-extractor.js';
+import { createConversationExportHandler, EXPORT_JOB_TYPE } from '../modules/exports/index.js';
 import { createAuditService } from '../modules/audit/index.js';
 import {
   createOrganizationPurgeHandler,
@@ -35,20 +37,23 @@ export interface JobHandlerDeps {
   logger: Logger;
   embedDailyLimit: number;
   webhookDelivery?: { encryptionKey: string; allowLoopback: boolean };
+  stripe?: StripeGateway;
 }
 
 export const registerJobHandlers = ({
   db,
   storage,
+  clock,
   webhookDelivery,
   ...ingestion
 }: JobHandlerDeps): HandlerRegistry => {
   const registry = new HandlerRegistry()
-    .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
+    .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage, ingestion.logger))
     .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage))
+    .register(EXPORT_JOB_TYPE, createConversationExportHandler({ db, storage, clock }))
     .register(
       DOCUMENT_INGEST_JOB.type,
-      createDocumentIngestionHandler({ db, storage, ...ingestion }),
+      createDocumentIngestionHandler({ db, storage, clock, ...ingestion }),
       DOCUMENT_INGEST_HANDLER_OPTIONS,
     );
   if (webhookDelivery) {
@@ -56,9 +61,9 @@ export const registerJobHandlers = ({
       WEBHOOK_DELIVER_JOB,
       createWebhookDeliveryHandler({
         db,
-        clock: ingestion.clock,
+        clock,
         logger: ingestion.logger,
-        audit: createAuditService({ clock: ingestion.clock }),
+        audit: createAuditService({ clock }),
         secretBox: createWebhookSecretBox(webhookDelivery.encryptionKey),
         allowLoopback: webhookDelivery.allowLoopback,
       }),

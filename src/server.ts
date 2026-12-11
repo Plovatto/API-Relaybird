@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
-import { EnvError, parseEnv, type Env } from './config/env.js';
+import { billingConfigured, EnvError, parseEnv, type Env } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createDatabase, createPool } from './database/client.js';
 import { runMigrations } from './database/migrate.js';
@@ -12,6 +12,7 @@ import { systemTimers } from './lib/timers.js';
 import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
+import { createStripeGateway } from './modules/billing/index.js';
 import {
   createInactivityPort,
   createInactivitySweeper,
@@ -83,6 +84,7 @@ const presence = createPresenceService({
   logger,
 });
 staffSockets.bind(presence.socketHandlers);
+const stripe = billingConfigured(env) ? createStripeGateway(env) : undefined;
 
 const app = createApp({
   env,
@@ -96,6 +98,7 @@ const app = createApp({
   visitorMessaging,
   inactivity,
   staffSockets,
+  ...(stripe === undefined ? {} : { stripe }),
 });
 
 const httpServer = createServer(app);
@@ -138,6 +141,7 @@ const registry = registerJobHandlers({
     encryptionKey: env.ENCRYPTION_KEY,
     allowLoopback: env.WEBHOOK_ALLOW_LOOPBACK,
   },
+  ...(stripe === undefined ? {} : { stripe }),
 });
 
 const worker = new Worker({ db, registry, logger });

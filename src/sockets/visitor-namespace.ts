@@ -79,6 +79,7 @@ export interface VisitorSocketDeps {
 export interface VisitorHub {
   publishToVisitor(visitorId: string, event: string, payload: unknown): void;
   disconnectVisitors(orgId: string): void;
+  countSockets(): number;
 }
 
 interface VisitorNamespaceContext extends VisitorSocketDeps {
@@ -237,6 +238,7 @@ export const registerVisitorNamespace = (
       );
       if (checked.ok) namespace.to(visitorRoom(visitorId)).emit(event, checked.data);
     },
+    countSockets: () => namespace.sockets.size,
     disconnectVisitors: (orgId) => {
       revocations += 1;
       revokedAt.set(orgId, revocations);

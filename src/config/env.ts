@@ -58,10 +58,12 @@ const envSchema = z
     PLATFORM_DAILY_EMBED_LIMIT: positiveInt,
     STRIPE_SECRET_KEY: z
       .string()
-      .startsWith('sk_test_', 'must start with sk_test_ (test mode only)'),
-    STRIPE_WEBHOOK_SECRET: nonEmpty,
-    STRIPE_PRICE_PRO: nonEmpty,
-    METRICS_TOKEN: z.string().min(32, 'must be at least 32 characters'),
+      .startsWith('sk_test_', 'must start with sk_test_ (test mode only)')
+      .optional(),
+    STRIPE_WEBHOOK_SECRET: nonEmpty.optional(),
+    STRIPE_PRICE_PRO: nonEmpty.optional(),
+    STRIPE_API_BASE_URL: z.url().optional(),
+    METRICS_TOKEN: z.string().trim().min(32, 'must be at least 32 characters'),
     WEBHOOK_ALLOW_LOOPBACK: z
       .enum(['true', 'false'])
       .default('false')
@@ -114,9 +116,21 @@ const envSchema = z
         message: 'is not allowed when NODE_ENV is production',
       });
     }
+    if (env.STRIPE_API_BASE_URL !== undefined && env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STRIPE_API_BASE_URL'],
+        message: 'is not allowed when NODE_ENV is production',
+      });
+    }
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+type BillingEnv = Env & { STRIPE_SECRET_KEY: string; STRIPE_PRICE_PRO: string };
+
+export const billingConfigured = (env: Env): env is BillingEnv =>
+  env.STRIPE_SECRET_KEY !== undefined && env.STRIPE_PRICE_PRO !== undefined;
 
 export const parseEnv = (source: Record<string, string | undefined>): Env => {
   const filled = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));

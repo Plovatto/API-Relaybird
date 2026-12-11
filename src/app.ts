@@ -8,6 +8,7 @@ import {
   USER_RATE_LIMIT,
   type RateLimitConfig,
 } from './config/limits.js';
+import { METRICS_RATE_LIMIT } from './config/metrics.js';
 import { VISITOR_SESSION_RATE_LIMIT, WIDGET_CONFIG_RATE_LIMIT } from './config/widget.js';
 import type { Env } from './config/env.js';
 import type { Database } from './database/client.js';
@@ -23,9 +24,11 @@ import {
   type RealtimeHub,
   type StaffSocketPort,
 } from './sockets/index.js';
+import { createAnalyticsModule } from './modules/analytics/index.js';
 import { createAnswerEngine, createAssistantModule } from './modules/assistant/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import type { StripeGateway } from './modules/billing/index.js';
 import {
   createStaffConversationsModule,
   createStaffConversationDetailModule,
@@ -38,6 +41,7 @@ import {
   type VisitorMessagingPort,
 } from './modules/conversations/index.js';
 import { createDocumentsModule } from './modules/documents/index.js';
+import { createExportsModule } from './modules/exports/index.js';
 import { createFaqModule } from './modules/faq/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
@@ -47,6 +51,11 @@ import {
   createPresenceService,
   type PresenceService,
 } from './modules/presence/index.js';
+import {
+  createMetricsModule,
+  createRetentionSummaryStore,
+  type RetentionSummaryStore,
+} from './modules/metrics/index.js';
 import { createOrganizationsModule } from './modules/organizations/index.js';
 import { createWebhooksModule } from './modules/webhooks/index.js';
 import {
@@ -78,7 +87,10 @@ export interface AppDeps {
   invitePreviewRateLimit?: RateLimitConfig;
   widgetConfigRateLimit?: RateLimitConfig;
   visitorSessionRateLimit?: RateLimitConfig;
+  metricsRateLimit?: RateLimitConfig;
+  retentionSummary?: RetentionSummaryStore;
   urlResolver?: HostResolver;
+  stripe?: StripeGateway;
 }
 
 export const createApp = ({
@@ -104,13 +116,26 @@ export const createApp = ({
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
   widgetConfigRateLimit = WIDGET_CONFIG_RATE_LIMIT,
   visitorSessionRateLimit = VISITOR_SESSION_RATE_LIMIT,
+  metricsRateLimit = METRICS_RATE_LIMIT,
+  retentionSummary = createRetentionSummaryStore(),
   urlResolver,
 }: AppDeps): Express => {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.use(createHttpLogger(logger));
+  const metrics = createMetricsModule({
+    db,
+    clock,
+    realtime: realtime ?? noopRealtimeHub,
+    retention: retentionSummary,
+    metricsToken: env.METRICS_TOKEN,
+    rateLimit: metricsRateLimit,
+    limits: { llm: env.PLATFORM_DAILY_LLM_LIMIT, embed: env.PLATFORM_DAILY_EMBED_LIMIT },
+  });
+  app.use(metrics.httpCounters.middleware);
   app.use(securityHeaders());
+  app.use(metrics.router);
   const widget = createWidgetPublicModule({
     db,
     clock,
@@ -159,6 +184,7 @@ export const createApp = ({
       ...(realtime ? { realtime } : {}),
     }).router,
   );
+  app.use(createExportsModule({ db, storage, clock, audit }).router);
   app.use(createStaffConversationDetailModule({ db }).router);
   app.use(
     createStaffTransitionsModule({ db, clock, inactivity, ...(realtime ? { realtime } : {}) })
@@ -174,6 +200,7 @@ export const createApp = ({
     }).router,
   );
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
+  app.use(createAnalyticsModule({ db, clock }).router);
   const engine = createAnswerEngine({
     db,
     llm,
