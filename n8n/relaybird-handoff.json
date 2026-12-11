@@ -1,0 +1,278 @@
+{
+  "name": "Relaybird handoff to Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "relaybird",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "5c1f1a52-0d57-4d0e-9a54-3d1c7f0b6a01",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        240
+      ],
+      "webhookId": "9b0d2f0e-6c1a-4a53-8d2e-7a3f5b1c4e02"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2a7e0c41-1b6f-4f6a-8e3d-0c9a5d7b1f03",
+              "name": "webhookSecret",
+              "value": "whsec_replace_me",
+              "type": "string"
+            },
+            {
+              "id": "7d4b9e12-3c58-4b1d-9f06-6e2a8c0d5a04",
+              "name": "telegramChatId",
+              "value": "replace_me",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "3e8a6b70-4d92-4c35-8a17-1f0b9d2c6e05",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst TOLERANCE_SECONDS = 300;\nconst NOTIFY_TYPES = ['conversation.handoff_requested', 'webhook.test'];\nconst NEWLINE = String.fromCharCode(10);\n\nconst verifyRelaybirdSignature = (rawBody, header, secret, nowSeconds) => {\n  let timestamp = null;\n  const signatures = [];\n  for (const part of String(header || '').split(',')) {\n    const separator = part.indexOf('=');\n    if (separator === -1) continue;\n    const name = part.slice(0, separator).trim();\n    const value = part.slice(separator + 1).trim();\n    if (name === 't' && /^[0-9]{1,15}$/.test(value)) {\n      timestamp = Number(value);\n    } else if (name === 'v1' && value.length % 2 === 0 && /^[0-9a-f]+$/.test(value)) {\n      signatures.push(Buffer.from(value, 'hex'));\n    }\n  }\n  if (timestamp === null || signatures.length === 0) return false;\n  if (Math.abs(nowSeconds - timestamp) > TOLERANCE_SECONDS) return false;\n  const expected = crypto\n    .createHmac('sha256', secret)\n    .update(timestamp + '.' + rawBody)\n    .digest();\n  return signatures.some(\n    (candidate) => candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected),\n  );\n};\n\nconst readRawBody = async (item) => {\n  if (item.binary && item.binary.data) {\n    try {\n      const buffer = await this.helpers.getBinaryDataBuffer(0, 'data');\n      return buffer.toString('utf8');\n    } catch (error) {\n      return JSON.stringify(item.json.body);\n    }\n  }\n  return JSON.stringify(item.json.body);\n};\n\nconst describeEvent = (event) => {\n  const data = event.data || {};\n  if (event.type === 'webhook.test') {\n    return ['Relaybird test event', String(data.message)].join(NEWLINE);\n  }\n  return [\n    'A visitor asked for a human.',\n    'Reason: ' + String(data.reason),\n    'Language: ' + String(data.locale),\n    'Open the conversation: ' + String(data.inboxUrl),\n  ].join(NEWLINE);\n};\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst secret = $('Config').first().json.webhookSecret;\nconst rawBody = await readRawBody(item);\nconst valid = verifyRelaybirdSignature(\n  rawBody,\n  headers['relaybird-signature'],\n  secret,\n  Math.floor(Date.now() / 1000),\n);\n\nif (!valid) {\n  return [{ json: { valid: false, notify: false, type: null, eventId: null, text: '' } }];\n}\n\nconst event = JSON.parse(rawBody);\nconst notify = NOTIFY_TYPES.includes(event.type);\n\nreturn [\n  {\n    json: {\n      valid: true,\n      notify,\n      type: event.type,\n      eventId: event.id,\n      text: notify ? describeEvent(event) : '',\n    },\n  },\n];\n"
+      },
+      "id": "8f2c1d63-5a04-4e7b-b9d8-2c7e0a4f3b06",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4a1e9b2-7f30-4d68-a2b5-9e1d3c6f0a07",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1b9d4f85-6e21-4a0c-8c73-5d2f7a1e9b08",
+      "name": "Valid signature?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e6b3a0d4-9c15-4f27-b8e1-3a7c5d2f1b09",
+              "leftValue": "={{ $json.notify }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6a0e7c92-2f48-4d1b-9e35-8b4d1c7a0f0a",
+      "name": "Notify event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Config').first().json.telegramChatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4d7f1b36-8a09-4c5e-a1d2-0e9c3b6a7f0b",
+      "name": "Send Telegram message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        40
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "replace_me",
+          "name": "Relaybird Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 204
+        }
+      },
+      "id": "9c2a5e08-1d73-4b64-8f9a-7a1e4d0c2b0c",
+      "name": "Respond 204",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "0f6b8d14-3e97-4a82-b5c0-4c8d2e1a9f0d",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Valid signature?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid signature?": {
+      "main": [
+        [
+          {
+            "node": "Notify event?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify event?": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 204",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram message": {
+      "main": [
+        [
+          {
+            "node": "Respond 204",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
