@@ -4,7 +4,6 @@ import type { Logger } from 'pino';
 import type { Env } from '../config/env.js';
 import {
   SOCKET_EVENT_RATE_LIMIT,
-  SOCKET_MAX_CONNECTIONS_PER_USER,
   SOCKET_MAX_PAYLOAD_BYTES,
   SOCKET_PING_INTERVAL_MS,
   SOCKET_PING_TIMEOUT_MS,
@@ -26,8 +25,9 @@ import {
   type SocketAck,
   type SocketAckErrorCode,
 } from './contracts.js';
-import { createConnectionLimiter, holdConnectionSlot } from './connection-limiter.js';
+import { holdConnectionSlot } from './connection-limiter.js';
 import { createEventLimiter } from './event-limiter.js';
+import { createStaffConnectionLimiter } from './staff-connection-limiter.js';
 import { createNamespaceRealtimeHub, type RealtimeHub } from './realtime-hub.js';
 import { asAck, handshakeError, type NoEvents, type ServerEvents } from './socket-types.js';
 import { VISITOR_NAMESPACE } from './visitor-contracts.js';
@@ -96,7 +96,7 @@ export const createRealtimeServer = (
     logger,
     clock,
   });
-  const connectionsByUser = createConnectionLimiter(SOCKET_MAX_CONNECTIONS_PER_USER);
+  const connectionsByUser = createStaffConnectionLimiter();
 
   staff.use((socket, next) => {
     const { origin, cookie } = socket.handshake.headers;
@@ -115,7 +115,7 @@ export const createRealtimeServer = (
           next(handshakeError('UNAUTHENTICATED'));
           return;
         }
-        if (holdConnectionSlot(connectionsByUser, auth.userId, socket) !== 'held') {
+        if (holdConnectionSlot(connectionsByUser, auth, socket) !== 'held') {
           next(handshakeError('RATE_LIMITED'));
           return;
         }

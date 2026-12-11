@@ -1,5 +1,5 @@
-export interface ConnectionLimiter {
-  acquire(key: string): (() => void) | null;
+export interface ConnectionLimiter<Key = string> {
+  acquire(key: Key): (() => void) | null;
 }
 
 export interface SlotSocket {
@@ -32,9 +32,9 @@ export const createConnectionLimiter = (maxPerKey: number): ConnectionLimiter =>
   };
 };
 
-export const holdConnectionSlot = (
-  limiter: ConnectionLimiter,
-  key: string,
+export const holdConnectionSlot = <Key>(
+  limiter: ConnectionLimiter<Key>,
+  key: Key,
   socket: SlotSocket,
 ): SlotOutcome => {
   const release = limiter.acquire(key);
