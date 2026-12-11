@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 const readText = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
@@ -16,5 +17,85 @@ describe('project setup', () => {
     });
 
     expect(accepted).toBe(true);
+  });
+});
+
+interface WorkflowStep {
+  id?: string;
+  if?: string;
+  uses?: string;
+  env?: Record<string, string>;
+  run?: string;
+}
+
+interface WorkflowJob {
+  if?: string;
+  permissions?: Record<string, string>;
+  steps: WorkflowStep[];
+}
+
+interface Workflow {
+  on: Record<string, unknown>;
+  jobs: Record<string, WorkflowJob>;
+}
+
+const workflowFiles = readdirSync(new URL('../.github/workflows/', import.meta.url)).filter(
+  (file) => file.endsWith('.yml'),
+);
+const readWorkflow = (file: string) => parse(readText(`.github/workflows/${file}`)) as Workflow;
+const autoMergeJob = () => {
+  const job = readWorkflow('dependabot-auto-merge.yml').jobs['auto-merge'];
+  if (!job) throw new Error('auto-merge job missing');
+  return job;
+};
+
+describe('dependabot auto-merge workflow', () => {
+  it('SEG-19 every action in the workflows is pinned by SHA', () => {
+    const uses = workflowFiles.flatMap((file) =>
+      Object.values(readWorkflow(file).jobs).flatMap((job) =>
+        job.steps.flatMap((step) => (step.uses && !step.uses.startsWith('./') ? [step.uses] : [])),
+      ),
+    );
+
+    expect(workflowFiles).toContain('dependabot-auto-merge.yml');
+    expect(uses.length).toBeGreaterThan(0);
+    for (const reference of uses) {
+      expect(reference.split('@')[1]).toMatch(/^[0-9a-f]{40}$/);
+    }
+  });
+
+  it('SEG-19 runs only for pull requests opened by dependabot', () => {
+    const workflow = readWorkflow('dependabot-auto-merge.yml');
+
+    expect(Object.keys(workflow.on)).toEqual(['pull_request']);
+    expect(autoMergeJob().if).toBe("github.event.pull_request.user.login == 'dependabot[bot]'");
+  });
+
+  it('SEG-19 grants the job only contents write and pull-requests write', () => {
+    expect(autoMergeJob().permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
+  });
+
+  it('SEG-19 reads the update type with fetch-metadata and never merges a major update', () => {
+    const steps = autoMergeJob().steps;
+    const metadata = steps.find((step) => step.uses?.startsWith('dependabot/fetch-metadata@'));
+    const merge = steps.find((step) => step.run?.includes('gh pr merge'));
+
+    expect(metadata?.id).toBe('metadata');
+    expect(merge?.if).toBe(
+      "steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'",
+    );
+    expect(merge?.if).not.toContain('semver-major');
+    expect(merge?.run).toContain('--auto --merge');
+  });
+
+  it('SEG-19 passes the title, number and url to the script only through env', () => {
+    const merge = autoMergeJob().steps.find((step) => step.run?.includes('gh pr merge'));
+
+    expect(merge?.env).toMatchObject({
+      PR_TITLE: '${{ github.event.pull_request.title }}',
+      PR_NUMBER: '${{ github.event.pull_request.number }}',
+      PR_URL: '${{ github.event.pull_request.html_url }}',
+    });
+    expect(merge?.run).not.toContain('${{');
   });
 });
