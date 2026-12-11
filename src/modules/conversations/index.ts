@@ -14,6 +14,8 @@ import { createStaffConversationsRouter } from './staff-conversations.routes.js'
 import { createStaffConversationsService } from './staff-conversations.service.js';
 import { createStaffConversationDetailRouter } from './staff-conversation-detail.routes.js';
 import { createStaffConversationDetailService } from './staff-conversation-detail.service.js';
+import { createStaffTransitionsRouter } from './staff-transitions.routes.js';
+import { createStaffTransitionsService } from './staff-transitions.service.js';
 import { createWidgetMessagesRouter } from './widget-messages.routes.js';
 
 export interface VisitorMessagingModuleDeps {
@@ -89,3 +91,19 @@ export const createStaffConversationDetailModule = ({
 });
 
 export { registerStaffConversationDetailOpenApi } from './staff-conversation-detail.openapi.js';
+
+export const createStaffTransitionsModule = ({
+  db,
+  clock,
+  realtime = noopRealtimeHub,
+}: {
+  db: Database;
+  clock: Clock;
+  realtime?: RealtimeHub;
+}): { router: Router } => ({
+  router: createStaffTransitionsRouter({
+    service: createStaffTransitionsService({ db, clock, realtime }),
+  }),
+});
+
+export { registerStaffTransitionsOpenApi } from './staff-transitions.openapi.js';
