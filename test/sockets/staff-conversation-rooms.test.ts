@@ -7,6 +7,7 @@ import { STAFF_MESSAGE_RATE_LIMIT, STAFF_SOCKET } from '../../src/config/convers
 import {
   conversations,
   memberships,
+  sessions,
   visitors,
   type Role,
 } from '../../src/database/schema/index.js';
@@ -482,5 +483,84 @@ describe('outbound staff events', () => {
     server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
 
     await waitUntil(() => stays.deltas.length === 1);
+  });
+});
+
+describe('recovery after a revocation', () => {
+  const droppedFollower = async () => {
+    const owner = await signUp(server.app);
+    const orgId = owner.body.organization.id;
+    const agent = await memberOf(orgId, 'agent');
+    const conversationId = await seedConversation(orgId);
+    const client = await joined(agent.cookie, orgId, { reconnection: true });
+    await openConversation(client, conversationId);
+    const deltas = collect(client, 'message:delta');
+    const probes = collect(client, 'probe');
+    server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
+    await waitUntil(() => deltas.length === 1);
+    await dropTransport(client);
+    return { orgId, agent, conversationId, client, deltas, probes };
+  };
+
+  const publishWhileDropped = (orgId: string, conversationId: string) => {
+    server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
+    server.hub.publishToOrganization(orgId, 'probe', { secret: true });
+  };
+
+  const expectNothingReplayed = async (dropped: Awaited<ReturnType<typeof droppedFollower>>) => {
+    expect(await server.resume(dropped.client)).toBe('connected');
+    await pause(200);
+    expect(dropped.client.recovered).toBe(false);
+    expect(dropped.deltas).toHaveLength(1);
+    expect(dropped.probes).toEqual([]);
+  };
+
+  it('SEG-04 RF-ORG-07 a removed member replays nothing published while the transport was down', async () => {
+    const dropped = await droppedFollower();
+    await sharedDb()
+      .delete(memberships)
+      .where(
+        and(
+          eq(memberships.organizationId, dropped.orgId),
+          eq(memberships.userId, dropped.agent.body.user.id),
+        ),
+      );
+    server.hub.detachMember(dropped.agent.body.user.id, dropped.orgId);
+
+    publishWhileDropped(dropped.orgId, dropped.conversationId);
+
+    await expectNothingReplayed(dropped);
+  });
+
+  it('SEG-04 a deleted organization replays nothing published while the transport was down', async () => {
+    const dropped = await droppedFollower();
+    server.hub.closeOrganization(dropped.orgId);
+
+    publishWhileDropped(dropped.orgId, dropped.conversationId);
+
+    await expectNothingReplayed(dropped);
+  });
+
+  it('SEG-04 a revoked session replays nothing published while the transport was down', async () => {
+    const dropped = await droppedFollower();
+    const rows = await sharedDb()
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.userId, dropped.agent.body.user.id));
+    server.hub.disconnectSessions(rows.map(({ id }) => id));
+
+    publishWhileDropped(dropped.orgId, dropped.conversationId);
+
+    await expectNothingReplayed(dropped);
+  });
+
+  it('SEG-04 a member who is still valid replays what was published while the transport was down', async () => {
+    const dropped = await droppedFollower();
+
+    publishWhileDropped(dropped.orgId, dropped.conversationId);
+    expect(await server.resume(dropped.client)).toBe('connected');
+
+    await waitUntil(() => dropped.deltas.length === 2 && dropped.probes.length === 1);
+    expect(dropped.client.recovered).toBe(true);
   });
 });
