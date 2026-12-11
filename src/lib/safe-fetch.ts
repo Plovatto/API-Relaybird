@@ -10,7 +10,12 @@ import {
   type ResolvedAddress,
 } from './ssrf-guard.js';
 import { systemTimers, type Timers } from './timers.js';
-import { ResponseTooLargeError, UrlBlockedError, UrlUnreachableError } from './url-errors.js';
+import {
+  ResponseTooLargeError,
+  UrlBlockedError,
+  UrlTimeoutError,
+  UrlUnreachableError,
+} from './url-errors.js';
 
 export const SAFE_FETCH_TIMEOUT_MS = 10_000;
 const SAFE_FETCH_MAX_REDIRECTS = 3;
@@ -33,6 +38,8 @@ interface PinnedRequest {
   address: ResolvedAddress;
   headers: Record<string, string>;
   signal: AbortSignal;
+  method?: string;
+  body?: Uint8Array;
 }
 
 export interface TransportResponse {
@@ -77,7 +84,7 @@ const pinnedLookup =
     callback(null, pinned.address, pinned.family);
   };
 
-export const nodeTransport: Transport = ({ url, address, headers, signal }) =>
+export const nodeTransport: Transport = ({ url, address, headers, signal, method, body }) =>
   new Promise<TransportResponse>((resolve, reject) => {
     const secure = url.protocol === 'https:';
     const request = (secure ? https : http).request(
@@ -86,7 +93,7 @@ export const nodeTransport: Transport = ({ url, address, headers, signal }) =>
         hostname: hostnameOf(url),
         port: url.port === '' ? DEFAULT_PORTS[secure ? 'https:' : 'http:'] : url.port,
         path: `${url.pathname}${url.search}`,
-        method: 'GET',
+        method: method ?? 'GET',
         headers,
         agent: false,
         signal,
@@ -104,14 +111,15 @@ export const nodeTransport: Transport = ({ url, address, headers, signal }) =>
       },
     );
     request.on('error', reject);
-    request.end();
+    if (body === undefined) request.end();
+    else request.end(body);
   });
 
-const withAbort = async <T>(promise: Promise<T>, signal: AbortSignal): Promise<T> => {
+export const withAbort = async <T>(promise: Promise<T>, signal: AbortSignal): Promise<T> => {
   let onAbort: () => void = () => undefined;
   const aborted = new Promise<never>((_resolve, reject) => {
     onAbort = () => {
-      reject(new UrlUnreachableError('timeout'));
+      reject(new UrlTimeoutError());
     };
   });
   signal.addEventListener('abort', onAbort, { once: true });
@@ -128,21 +136,46 @@ const headerValue = (headers: ResponseHeaders, name: string): string | undefined
   return Array.isArray(value) ? value[0] : value;
 };
 
-const requestPinned = async (url: URL, context: FetchContext): Promise<TransportResponse> => {
-  const addresses = await withAbort(resolvePublicAddresses(url, context.resolver), context.signal);
+export const requestFirstReachable = async (
+  addresses: readonly ResolvedAddress[],
+  transport: Transport,
+  signal: AbortSignal,
+  request: Omit<PinnedRequest, 'address' | 'signal'>,
+): Promise<TransportResponse> => {
   let failure: unknown;
   for (const address of addresses) {
     try {
-      return await withAbort(
-        context.transport({ url, address, headers: REQUEST_HEADERS, signal: context.signal }),
-        context.signal,
-      );
+      return await withAbort(transport({ ...request, address, signal }), signal);
     } catch (error) {
-      if (context.signal.aborted) throw error;
+      if (signal.aborted) throw error;
       failure = error;
     }
   }
   throw new UrlUnreachableError('connection failed', { cause: failure });
+};
+
+const requestPinned = async (url: URL, context: FetchContext): Promise<TransportResponse> => {
+  const addresses = await withAbort(resolvePublicAddresses(url, context.resolver), context.signal);
+  return requestFirstReachable(addresses, context.transport, context.signal, {
+    url,
+    headers: REQUEST_HEADERS,
+  });
+};
+
+export const withDeadline = async <T>(
+  timers: Timers,
+  timeoutMs: number,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+  const controller = new AbortController();
+  const cancelTimer = timers.set(() => {
+    controller.abort();
+  }, timeoutMs);
+  try {
+    return await run(controller.signal);
+  } finally {
+    cancelTimer();
+  }
 };
 
 const nextHop = (current: URL, location: string | undefined): URL => {
@@ -225,22 +258,12 @@ export const safeFetchPage = async (
     maxBytes = SAFE_FETCH_MAX_BYTES,
     maxRedirects = SAFE_FETCH_MAX_REDIRECTS,
   } = deps;
-  const controller = new AbortController();
-  const cancelTimer = timers.set(() => {
-    controller.abort();
-  }, timeoutMs);
   try {
-    return await followRedirects(input, {
-      resolver,
-      transport,
-      signal: controller.signal,
-      maxBytes,
-      maxRedirects,
-    });
+    return await withDeadline(timers, timeoutMs, (signal) =>
+      followRedirects(input, { resolver, transport, signal, maxBytes, maxRedirects }),
+    );
   } catch (error) {
     if (isKnownFailure(error)) throw error;
     throw new UrlUnreachableError('request failed', { cause: error });
-  } finally {
-    cancelTimer();
   }
 };
