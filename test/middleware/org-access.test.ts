@@ -13,7 +13,11 @@ const buildApp = (role: Role | undefined): Express => {
   const app = express();
   app.use((req, _res, next) => {
     if (role) {
-      req.membership = { membershipId: 'm', role } as OrganizationMembership;
+      req.membership = {
+        membershipId: 'm',
+        role,
+        organization: { isDemo: false },
+      } as OrganizationMembership;
     }
     next();
   });

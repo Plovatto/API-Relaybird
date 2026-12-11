@@ -1,3 +1,4 @@
+import { requireNotDemoUser } from '../../middleware/demo-guard.js';
 import { Router, type RequestHandler } from 'express';
 import {
   createInviteAcceptanceController,
@@ -17,6 +18,11 @@ export const createInviteAcceptanceRouter = ({
   const controller = createInviteAcceptanceController(deps);
   const router = Router();
   router.get('/api/invites/:token', previewRateLimit, controller.preview);
-  router.post('/api/invites/:token/accept', ...requireSession, controller.accept);
+  router.post(
+    '/api/invites/:token/accept',
+    ...requireSession,
+    requireNotDemoUser,
+    controller.accept,
+  );
   return router;
 };

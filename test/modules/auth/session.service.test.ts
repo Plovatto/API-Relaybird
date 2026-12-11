@@ -147,6 +147,7 @@ describe('session service', () => {
 
   it('SEG-20 the 201st demo session evicts the oldest one and reports it for disconnection', async () => {
     const { user, service } = await setup();
+    await testDb.db.update(users).set({ isDemo: true }).where(eq(users.id, user.id));
     const rows = Array.from({ length: 200 }, (_, index) => ({
       id: uuidv7(),
       userId: user.id,
@@ -158,7 +159,7 @@ describe('session service', () => {
     await testDb.db.insert(sessions).values(rows);
 
     now = new Date(START.getTime() + 200 * 1000);
-    const last = await service.create(user.id, {}, testDb.db, true);
+    const last = await service.create(user.id, {}, testDb.db);
 
     expect(last.evictedSessionIds).toEqual([rows[0]?.id]);
     const revoked = await testDb.db

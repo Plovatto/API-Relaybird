@@ -13,10 +13,11 @@ export interface SessionControllerDeps {
 
 export const createSessionController = ({ sessions, secureCookie }: SessionControllerDeps) => {
   const list: RequestHandler = async (req, res) => {
-    const { userId, sessionId } = getAuth(req);
+    const { userId, sessionId, isDemo } = getAuth(req);
     const active = await sessions.listActive(userId, sessionId);
+    const visible = isDemo ? active.filter((session) => session.current) : active;
     const body: SessionListResponse = {
-      items: active.map((session) => ({
+      items: visible.map((session) => ({
         ...session,
         createdAt: session.createdAt.toISOString(),
         lastUsedAt: session.lastUsedAt.toISOString(),

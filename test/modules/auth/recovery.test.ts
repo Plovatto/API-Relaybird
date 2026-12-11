@@ -2,7 +2,12 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { Express } from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { loginFailures, recoveryCodes, sessions } from '../../../src/database/schema/index.js';
+import {
+  loginFailures,
+  recoveryCodes,
+  sessions,
+  users,
+} from '../../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { cookieToken, sessionCookie, signUp, TEST_PASSWORD } from '../../helpers/auth.js';
 
@@ -36,6 +41,23 @@ const unusedCodeCount = async (userId: string) =>
   ).length;
 
 describe('POST /api/auth/recover', () => {
+  it('RF-UI-06 recovery for a demo user answers INVALID_RECOVERY_CODE even with a valid code', async () => {
+    const app = buildTestApp();
+    const { body } = await signUp(app);
+    const [code = ''] = body.recoveryCodes;
+    await sharedDb().update(users).set({ isDemo: true }).where(eq(users.id, body.user.id));
+
+    const response = await postRecover(app, {
+      email: body.user.email,
+      code,
+      newPassword: NEW_PASSWORD,
+    });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({ code: 'INVALID_RECOVERY_CODE' });
+    expect(await unusedCodeCount(body.user.id)).toBe(body.recoveryCodes.length);
+  });
+
   it('RF-AUTH-07 recovers access with a valid code and a new password', async () => {
     const app = buildTestApp();
     const { body } = await signUp(app);
