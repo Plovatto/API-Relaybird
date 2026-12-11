@@ -44,7 +44,7 @@ export interface CreatedSession {
   evictedSessionIds: string[];
 }
 
-export interface SessionPolicy {
+interface SessionPolicy {
   idleTtlMs: number;
   absoluteTtlMs: number;
   maxActive: number;
@@ -62,7 +62,7 @@ const DEMO_POLICY: SessionPolicy = {
   maxActive: DEMO_MAX_ACTIVE_SESSIONS,
 };
 
-export const sessionPolicyFor = (isDemo: boolean): SessionPolicy =>
+const sessionPolicyFor = (isDemo: boolean): SessionPolicy =>
   isDemo ? DEMO_POLICY : REGULAR_POLICY;
 
 export interface SessionServiceDeps {

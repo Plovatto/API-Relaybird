@@ -162,7 +162,9 @@ describe('POST /api/auth/demo', () => {
 
     now = new Date(now.getTime() + 6 * DAY_MS);
     expect((await getMe(app, cookie)).status).toBe(200);
-    const row = only(await sharedDb().select().from(sessions).where(eq(sessions.userId, body.user.id)));
+    const row = only(
+      await sharedDb().select().from(sessions).where(eq(sessions.userId, body.user.id)),
+    );
 
     expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBe(30 * DAY_MS);
   });

@@ -33,7 +33,9 @@ describe('staff connection limiter', () => {
 
   it('SEG-16 the demo user is capped at 200 staff sockets in total', () => {
     const limiter = createStaffConnectionLimiter();
-    const held = Array.from({ length: 200 }, (_, index) => limiter.acquire(demo(`s${String(index)}`)));
+    const held = Array.from({ length: 200 }, (_, index) =>
+      limiter.acquire(demo(`s${String(index)}`)),
+    );
 
     expect(held.every((release) => release !== null)).toBe(true);
     expect(limiter.acquire(demo('overflow'))).toBeNull();
@@ -43,7 +45,9 @@ describe('staff connection limiter', () => {
 
   it('SEG-16 a refused demo socket does not keep a session slot', () => {
     const limiter = createStaffConnectionLimiter();
-    const filler = Array.from({ length: 200 }, (_, index) => limiter.acquire(demo(`s${String(index)}`)));
+    const filler = Array.from({ length: 200 }, (_, index) =>
+      limiter.acquire(demo(`s${String(index)}`)),
+    );
 
     expect(limiter.acquire(demo('late'))).toBeNull();
     filler[0]?.();
