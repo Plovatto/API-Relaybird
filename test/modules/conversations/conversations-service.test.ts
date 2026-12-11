@@ -366,10 +366,7 @@ describe('conversations service on PGlite', { timeout: PGLITE_TIMEOUT_MS }, () =
       organizationId: string,
       conversationId: string,
       from: ConversationStatus,
-      target:
-        | { to: 'ai' }
-        | { to: 'waiting' }
-        | { to: 'assigned'; assignedTo: string },
+      target: { to: 'ai' } | { to: 'waiting' } | { to: 'assigned'; assignedTo: string },
       at: Date,
     ) => {
       current = at;
