@@ -315,6 +315,19 @@ describe('SEG-12 safe post', () => {
     expect(result.excerpt).toBe('abcd');
   });
 
+  it('drops a multi-byte character cut by the limit instead of decoding half of it', async () => {
+    const { transport } = replying(200, [encoder.encode('ab€')]);
+
+    const result = await safePost('https://hooks.example.com/', {
+      body: '{}',
+      maxResponseBytes: 4,
+      resolver: publicResolver,
+      transport,
+    });
+
+    expect(result.excerpt).toBe('ab');
+  });
+
   it('allowLoopback accepts http://localhost:5678 pinned to 127.0.0.1 without resolving', async () => {
     const resolver = vi.fn<HostResolver>(() => Promise.resolve(['10.0.0.1']));
     const { transport, seen } = replying(200, []);

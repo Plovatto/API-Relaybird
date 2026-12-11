@@ -87,7 +87,7 @@ const readExcerpt = async (
     if (error instanceof UrlTimeoutError) throw error;
     throw new UrlUnreachableError('response could not be read', { cause: error });
   }
-  return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, maxBytes));
+  return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, maxBytes), { stream: true });
 };
 
 export const safePost = async (
