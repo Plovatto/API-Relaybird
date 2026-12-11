@@ -66,8 +66,8 @@ export const startSocketServerOn = async (
   wrapMembership: (lookup: MembershipLookup) => MembershipLookup = (lookup) => lookup,
 ): Promise<SocketTestServer> => {
   const hub = createLateBoundRealtimeHub();
-  const app = buildAppOn(db, { ...appOverrides, clock, realtime: hub });
   const staffPort = createStaffSocketPort(clock);
+  const app = buildAppOn(db, { ...appOverrides, clock, realtime: hub, staffSockets: staffPort });
   const httpServer = createServer(app);
   const realtime = createRealtimeServer(httpServer, {
     env: parseEnv(validEnvSource()),
