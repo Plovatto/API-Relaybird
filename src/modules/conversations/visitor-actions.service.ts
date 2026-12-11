@@ -36,7 +36,7 @@ export interface VisitorActionsDeps {
   db: Database;
   clock: Clock;
   conversations: ConversationsService;
-  realtime: Pick<RealtimeHub, 'publishToVisitor' | 'countOrganizationSockets'>;
+  realtime: Pick<RealtimeHub, 'publishToVisitor' | 'countOnlineMembers'>;
 }
 
 const conversationClosed = (): AppError =>
@@ -145,7 +145,7 @@ export const createVisitorActionsService = ({
     publishStatus(visitorId, 'waiting');
     return {
       status: 'waiting',
-      agentsOnline: realtime.countOrganizationSockets(organizationId) > 0,
+      agentsOnline: realtime.countOnlineMembers(organizationId) > 0,
     };
   };
 

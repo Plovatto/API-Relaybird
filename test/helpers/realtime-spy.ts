@@ -18,7 +18,7 @@ export const createRealtimeSpy = () => {
   const visitorEvents: PublishedVisitorEvent[] = [];
   const visitorDisconnections: string[] = [];
   const sessionDisconnections: string[] = [];
-  let staffSockets = 0;
+  let onlineMembers = 0;
   const realtime: RealtimeHub = {
     ...noopRealtimeHub,
     disconnectSessions: (sessionIds) => {
@@ -30,7 +30,7 @@ export const createRealtimeSpy = () => {
     publishToVisitor: (visitorId, event, payload) => {
       visitorEvents.push({ visitorId, event, payload });
     },
-    countOrganizationSockets: () => staffSockets,
+    countOnlineMembers: () => onlineMembers,
     disconnectVisitors: (organizationId) => {
       visitorDisconnections.push(organizationId);
     },
@@ -43,8 +43,8 @@ export const createRealtimeSpy = () => {
         (entry) => entry.visitorId === visitorId && (event === undefined || entry.event === event),
       )
       .map((entry) => entry.payload);
-  const setStaffSockets = (count: number): void => {
-    staffSockets = count;
+  const setOnlineMembers = (count: number): void => {
+    onlineMembers = count;
   };
   return {
     events,
@@ -54,7 +54,7 @@ export const createRealtimeSpy = () => {
     realtime,
     publishedTo,
     visitorEventsOf,
-    setStaffSockets,
+    setOnlineMembers,
   };
 };
 
