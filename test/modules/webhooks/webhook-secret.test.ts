@@ -64,6 +64,15 @@ describe('webhook secret box', () => {
     expect(() => box.open(tampered, endpointId)).toThrow();
   });
 
+  it('SEG-17 a truncated 4-byte GCM tag throws', () => {
+    const box = createWebhookSecretBox(keyA);
+    const [version, iv, tag, ciphertext] = box.seal(generateWebhookSecret(), endpointId).split('.');
+    const truncated = Buffer.from(tag ?? '', 'base64url').subarray(0, 4);
+    const tampered = [version, iv, truncated.toString('base64url'), ciphertext].join('.');
+    expect(truncated).toHaveLength(4);
+    expect(() => box.open(tampered, endpointId)).toThrow();
+  });
+
   it('SEG-17 a malformed or unknown-version value throws', () => {
     const box = createWebhookSecretBox(keyA);
     expect(() => box.open('', endpointId)).toThrow();
