@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import { v7 as uuidv7 } from 'uuid';
 import { afterEach } from 'vitest';
 import { DOCUMENT_INGEST_JOB } from '../../src/config/documents.js';
+import { createLogger } from '../../src/config/logger.js';
 import type { Database } from '../../src/database/client.js';
 import { chunks } from '../../src/database/schema/index.js';
 import { HandlerRegistry, type JobHandler } from '../../src/jobs/index.js';
@@ -67,7 +68,10 @@ const openKnowledgeBase = async ({ fetchPage, urlResolver }: KnowledgeBaseOption
     new HandlerRegistry()
       .register(DOCUMENT_INGEST_JOB.type, ingestion, DOCUMENT_INGEST_HANDLER_OPTIONS)
       .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage))
-      .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage));
+      .register(
+        ORGANIZATION_PURGE_JOB,
+        createOrganizationPurgeHandler(db, storage, createLogger({ level: 'silent' })),
+      );
 
   const drainJobs = () => drain(buildWorker(db, registryWith()));
 

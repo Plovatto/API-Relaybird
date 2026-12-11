@@ -64,6 +64,9 @@ export const webhookDeliveries = pgTable(
       table.organizationId,
       table.createdAt,
     ),
+    index('webhook_deliveries_created_at_settled_idx')
+      .on(table.createdAt)
+      .where(sql`${table.status} <> 'pending'`),
     check(
       'webhook_deliveries_status_check',
       sql`${table.status} in (${quoted(WEBHOOK_DELIVERY_STATUSES)})`,
