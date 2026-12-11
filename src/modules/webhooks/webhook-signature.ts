@@ -6,8 +6,12 @@ const sign = (secret: string, body: string, t: number): Buffer =>
     .update(`${String(t)}.${body}`)
     .digest();
 
-export const signatureHeader = (secret: string, body: string, t: number): string =>
-  `t=${String(t)},${WEBHOOK_SIGNATURE.scheme}=${sign(secret, body, t).toString('hex')}`;
+export const signatureHeader = (secret: string, body: string, t: number): string => {
+  if (!Number.isSafeInteger(t) || t < 0) {
+    throw new RangeError('The signature timestamp must be a non-negative safe integer');
+  }
+  return `t=${String(t)},${WEBHOOK_SIGNATURE.scheme}=${sign(secret, body, t).toString('hex')}`;
+};
 
 const HEX_SIGNATURE = /^[0-9a-f]+$/;
 const UNIX_SECONDS = /^\d{1,15}$/;

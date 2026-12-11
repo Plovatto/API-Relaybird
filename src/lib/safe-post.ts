@@ -25,7 +25,13 @@ const LOOPBACK_ADDRESSES: ReadonlyMap<string, ResolvedAddress> = new Map<string,
   ['[::1]', { address: '::1', family: 6 }],
 ]);
 
-const MANAGED_HEADERS = new Set(['content-length', 'host']);
+const MANAGED_HEADERS = new Set([
+  'content-length',
+  'host',
+  'transfer-encoding',
+  'connection',
+  'expect',
+]);
 
 export interface SafePostOptions {
   body: string;
@@ -81,7 +87,7 @@ const readExcerpt = async (
     if (error instanceof UrlTimeoutError) throw error;
     throw new UrlUnreachableError('response could not be read', { cause: error });
   }
-  return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, maxBytes));
+  return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, maxBytes), { stream: true });
 };
 
 export const safePost = async (

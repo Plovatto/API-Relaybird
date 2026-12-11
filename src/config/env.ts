@@ -62,6 +62,10 @@ const envSchema = z
     STRIPE_WEBHOOK_SECRET: nonEmpty,
     STRIPE_PRICE_PRO: nonEmpty,
     METRICS_TOKEN: z.string().min(32, 'must be at least 32 characters'),
+    WEBHOOK_ALLOW_LOOPBACK: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     DEMO_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
@@ -94,6 +98,13 @@ const envSchema = z
         code: 'custom',
         path: ['LLM_PROVIDER'],
         message: 'fake is not allowed when NODE_ENV is production',
+      });
+    }
+    if (env.WEBHOOK_ALLOW_LOOPBACK && env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WEBHOOK_ALLOW_LOOPBACK'],
+        message: 'is not allowed when NODE_ENV is production',
       });
     }
     if (env.GLOBAL_RATE_LIMIT_PER_MINUTE !== undefined && env.NODE_ENV === 'production') {

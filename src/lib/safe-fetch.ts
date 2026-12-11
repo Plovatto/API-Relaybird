@@ -11,6 +11,7 @@ import {
 } from './ssrf-guard.js';
 import { systemTimers, type Timers } from './timers.js';
 import {
+  RequestNotSentError,
   ResponseTooLargeError,
   UrlBlockedError,
   UrlTimeoutError,
@@ -87,6 +88,7 @@ const pinnedLookup =
 export const nodeTransport: Transport = ({ url, address, headers, signal, method, body }) =>
   new Promise<TransportResponse>((resolve, reject) => {
     const secure = url.protocol === 'https:';
+    let ready = false;
     const request = (secure ? https : http).request(
       {
         protocol: url.protocol,
@@ -110,7 +112,14 @@ export const nodeTransport: Transport = ({ url, address, headers, signal, method
         });
       },
     );
-    request.on('error', reject);
+    request.on('socket', (socket) => {
+      socket.once(secure ? 'secureConnect' : 'connect', () => {
+        ready = true;
+      });
+    });
+    request.on('error', (error: Error) => {
+      reject(ready ? error : new RequestNotSentError({ cause: error }));
+    });
     if (body === undefined) request.end();
     else request.end(body);
   });
@@ -149,6 +158,7 @@ export const requestFirstReachable = async (
     } catch (error) {
       if (signal.aborted) throw error;
       failure = error;
+      if (request.body !== undefined && !(error instanceof RequestNotSentError)) break;
     }
   }
   throw new UrlUnreachableError('connection failed', { cause: failure });

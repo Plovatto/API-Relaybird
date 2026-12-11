@@ -23,7 +23,7 @@ const FORBIDDEN =
 const RATE_LIMITED = 'RATE_LIMITED: more than 300 requests per minute for this user.';
 const UNAUTHENTICATED = 'UNAUTHENTICATED: no valid session cookie.';
 const URL_BLOCKED =
-  'URL_BLOCKED: details.reason is invalid (not a URL, a fragment or over 2,048 characters), scheme (https is required, except http or https to localhost, 127.0.0.1 or [::1] outside production), port (443 is required), credentials, private_address (a private, loopback, link-local, reserved or metadata address) or unresolvable.';
+  'URL_BLOCKED: details.reason is invalid (not a URL, a fragment or over 2,048 characters), scheme (https is required, except http or https to localhost, 127.0.0.1 or [::1] when the server enables WEBHOOK_ALLOW_LOOPBACK, never in production), port (443 is required), credentials, private_address (a private, loopback, link-local, reserved or metadata address) or unresolvable.';
 
 export const registerWebhookEndpointsOpenApi = (registry: OpenAPIRegistry): void => {
   const endpoint = registry.register('WebhookEndpoint', WebhookEndpointSchema);

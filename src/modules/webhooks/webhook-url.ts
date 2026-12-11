@@ -12,12 +12,15 @@ export class WebhookUrlBlockedError extends Error {
   }
 }
 
-interface WebhookUrlOptions {
-  production: boolean;
+interface WebhookUrlPolicyOptions {
+  allowLoopback: boolean;
+}
+
+interface WebhookUrlOptions extends WebhookUrlPolicyOptions {
   resolver?: HostResolver;
 }
 
-interface CheckedWebhookUrl {
+export interface CheckedWebhookUrl {
   url: URL;
   loopback: boolean;
 }
@@ -37,10 +40,13 @@ const isLoopbackTarget = (url: URL): boolean =>
   WEBHOOK_LOOPBACK_HOSTS.has(url.hostname) &&
   (url.protocol === 'http:' || url.protocol === 'https:');
 
-const checkPolicy = (raw: string, production: boolean): CheckedWebhookUrl => {
+export const checkWebhookUrlPolicy = (
+  raw: string,
+  { allowLoopback }: WebhookUrlPolicyOptions,
+): CheckedWebhookUrl => {
   const url = parse(raw);
   if (url.username !== '' || url.password !== '') throw new WebhookUrlBlockedError('credentials');
-  if (!production && isLoopbackTarget(url)) return { url, loopback: true };
+  if (allowLoopback && isLoopbackTarget(url)) return { url, loopback: true };
   if (url.protocol !== 'https:') throw new WebhookUrlBlockedError('scheme');
   if (url.port !== '' && url.port !== WEBHOOK_URL.httpsPort) {
     throw new WebhookUrlBlockedError('port');
@@ -60,9 +66,9 @@ const assertPublicHost = async (url: URL, resolver: HostResolver): Promise<void>
 
 export const assertWebhookUrl = async (
   raw: string,
-  { production, resolver = systemResolver }: WebhookUrlOptions,
+  { allowLoopback, resolver = systemResolver }: WebhookUrlOptions,
 ): Promise<CheckedWebhookUrl> => {
-  const checked = checkPolicy(raw, production);
+  const checked = checkWebhookUrlPolicy(raw, { allowLoopback });
   if (!checked.loopback) await assertPublicHost(checked.url, resolver);
   return checked;
 };

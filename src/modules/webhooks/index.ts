@@ -12,7 +12,7 @@ export interface WebhooksModuleDeps {
   clock: Clock;
   audit: AuditService;
   encryptionKey: string;
-  production: boolean;
+  allowLoopback: boolean;
   urlResolver?: HostResolver;
 }
 
@@ -28,4 +28,6 @@ export const createWebhooksModule = ({
   }),
 });
 
+export { createWebhookDeliveryHandler } from './webhook-delivery.job.js';
+export { createWebhookSecretBox } from './webhook-secret.js';
 export { registerWebhookEndpointsOpenApi } from './webhook-endpoints.openapi.js';
