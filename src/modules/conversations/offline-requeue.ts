@@ -68,5 +68,3 @@ export const createOfflineRequeue = ({
 
   return { schedule, bootstrap, stop };
 };
-
-export type OfflineRequeue = ReturnType<typeof createOfflineRequeue>;
