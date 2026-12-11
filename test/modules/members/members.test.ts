@@ -283,7 +283,7 @@ describe('PATCH /api/orgs/:orgId/members/:memberId', () => {
     const owner = await signUp(app);
     const orgId = owner.body.organization.id;
 
-    const malformed = await changeRole(app, orgId, 'me', owner.cookie, { role: 'admin' });
+    const malformed = await changeRole(app, orgId, 'not-a-uuid', owner.cookie, { role: 'admin' });
     const unknown = await changeRole(app, orgId, uuidv7(), owner.cookie, { role: 'admin' });
 
     expect(malformed.status).toBe(404);
