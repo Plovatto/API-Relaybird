@@ -11,7 +11,7 @@ const RateSchema = z.number().nullable();
 
 const SecondsSchema = z.number().nullable();
 
-export const AnalyticsTotalsSchema = z.object({
+const AnalyticsTotalsSchema = z.object({
   conversations: z.number().int(),
   closed: z.number().int(),
   aiResolved: z.number().int(),
@@ -27,7 +27,7 @@ export const AnalyticsTotalsSchema = z.object({
   helpfulRate: RateSchema,
 });
 
-export const ConversationsByDaySchema = z.object({
+const ConversationsByDaySchema = z.object({
   date: z.string(),
   count: z.number().int(),
 });
@@ -43,5 +43,4 @@ export const AnalyticsResponseSchema = z.object({
 });
 
 export type AnalyticsQuery = z.infer<typeof AnalyticsQuerySchema>;
-export type AnalyticsTotals = z.infer<typeof AnalyticsTotalsSchema>;
 export type AnalyticsResponse = z.infer<typeof AnalyticsResponseSchema>;
