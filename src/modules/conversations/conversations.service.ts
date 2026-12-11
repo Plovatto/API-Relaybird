@@ -4,6 +4,7 @@ import type { Clock } from '../../lib/clock.js';
 import { assertTransition, invalidTransition } from './conversation.state.js';
 import {
   createForVisitor,
+  touchLastMessage,
   findOpenForVisitor,
   transition,
   type NewVisitorConversation,
@@ -46,12 +47,23 @@ export const createConversationsService = ({ clock }: ConversationsServiceDeps) 
     input: Omit<NewVisitorConversation, 'now'>,
   ): Promise<Conversation> => createForVisitor(db, organizationId, { ...input, now: clock() });
 
-  const recordSystemMessage = (
+  const recordSystemMessage = async (
     db: Database,
     organizationId: string,
     conversationId: string,
     key: SystemMessageKey,
-  ) => insertSystemMessage(db, organizationId, { conversationId, key, now: clock() });
+    authorMembershipId?: string,
+  ) => {
+    const now = clock();
+    const row = await insertSystemMessage(db, organizationId, {
+      conversationId,
+      key,
+      now,
+      ...(authorMembershipId === undefined ? {} : { authorMembershipId }),
+    });
+    await touchLastMessage(db, organizationId, conversationId, now);
+    return row;
+  };
 
   return {
     transition: transitionConversation,
