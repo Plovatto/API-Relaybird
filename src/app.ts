@@ -124,6 +124,7 @@ export const createApp = ({
     passwordHasher,
     userRateLimit,
     audit,
+    inactivity,
     ...(realtime ? { realtime } : {}),
   });
   app.use(auth.router);
@@ -138,7 +139,9 @@ export const createApp = ({
     }).router,
   );
   app.use(createAuditModule({ db, service: audit }).router);
-  app.use(createMembersModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
+  app.use(
+    createMembersModule({ db, clock, audit, inactivity, ...(realtime ? { realtime } : {}) }).router,
+  );
   app.use(createPresenceModule(presence).router);
   app.use(
     createDocumentsModule({

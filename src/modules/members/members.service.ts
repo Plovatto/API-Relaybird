@@ -5,7 +5,7 @@ import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
 import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { AuditService } from '../audit/index.js';
-import { createConversationRequeue } from '../conversations/index.js';
+import { createConversationRequeue, type InactivityPort } from '../conversations/index.js';
 import type {
   AssignableRole,
   MemberActor,
@@ -28,6 +28,7 @@ export interface MembersServiceDeps {
   clock: Clock;
   audit: AuditService;
   realtime?: RealtimeHub;
+  inactivity?: Pick<InactivityPort, 'poke'>;
 }
 
 const notFound = () => new AppError(404, 'NOT_FOUND', messages.NOT_FOUND);
@@ -55,8 +56,14 @@ export const createMembersService = ({
   clock,
   audit,
   realtime = noopRealtimeHub,
+  inactivity,
 }: MembersServiceDeps) => {
-  const requeue = createConversationRequeue({ db, clock, realtime });
+  const requeue = createConversationRequeue({
+    db,
+    clock,
+    realtime,
+    ...(inactivity ? { inactivity } : {}),
+  });
 
   const list = async (organizationId: string): Promise<MemberListResponse> => ({
     items: (await listMembers(db, organizationId)).map(toResponse),

@@ -8,7 +8,6 @@ import { Worker } from './jobs/index.js';
 import { registerJobHandlers } from './jobs/register-handlers.js';
 import { systemClock } from './lib/clock.js';
 import { createPasswordHasher } from './lib/password.js';
-import { systemTimers } from './lib/timers.js';
 import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
@@ -88,7 +87,12 @@ const presence = createPresenceService({
 staffSockets.bind(presence.socketHandlers);
 const offlineRequeue = createOfflineRequeue({
   db,
-  requeue: createConversationRequeue({ db, clock: systemClock, realtime: realtimeHub }),
+  requeue: createConversationRequeue({
+    db,
+    clock: systemClock,
+    realtime: realtimeHub,
+    inactivity,
+  }),
   isOffline: (membershipId) => presence.statusOf(membershipId) === 'offline',
   timers: systemTimers,
   logger,

@@ -11,7 +11,11 @@ import {
   listUserMemberships,
   ownsActiveOrganization,
 } from './account-deletion.repository.js';
-import { createConversationRequeue, type RequeuedConversation } from '../conversations/index.js';
+import {
+  createConversationRequeue,
+  type InactivityPort,
+  type RequeuedConversation,
+} from '../conversations/index.js';
 import type { LoginAttempts } from './login-attempts.service.js';
 
 export interface AccountDeletionServiceDeps {
@@ -19,6 +23,7 @@ export interface AccountDeletionServiceDeps {
   clock: Clock;
   loginAttempts: LoginAttempts;
   realtime?: RealtimeHub;
+  inactivity?: Pick<InactivityPort, 'poke'>;
 }
 
 export const createAccountDeletionService = ({
@@ -26,8 +31,14 @@ export const createAccountDeletionService = ({
   clock,
   loginAttempts,
   realtime = noopRealtimeHub,
+  inactivity,
 }: AccountDeletionServiceDeps) => {
-  const requeue = createConversationRequeue({ db, clock, realtime });
+  const requeue = createConversationRequeue({
+    db,
+    clock,
+    realtime,
+    ...(inactivity ? { inactivity } : {}),
+  });
 
   const deleteAccount = async (
     userId: string,

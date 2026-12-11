@@ -1,5 +1,6 @@
 import type { Database } from '../../database/client.js';
 import type { Clock } from '../../lib/clock.js';
+import type { InactivityPort } from './inactivity-port.js';
 import { createConversationEvents, type ConversationRealtime } from './conversation-events.js';
 import {
   createConversationsService,
@@ -12,6 +13,7 @@ export interface ConversationRequeueDeps {
   db: Database;
   clock: Clock;
   realtime: ConversationRealtime;
+  inactivity?: Pick<InactivityPort, 'poke'>;
 }
 
 export interface RequeueTarget {
@@ -20,7 +22,12 @@ export interface RequeueTarget {
   key: RequeueKey;
 }
 
-export const createConversationRequeue = ({ db, clock, realtime }: ConversationRequeueDeps) => {
+export const createConversationRequeue = ({
+  db,
+  clock,
+  realtime,
+  inactivity,
+}: ConversationRequeueDeps) => {
   const conversations = createConversationsService({ clock });
   const events = createConversationEvents(realtime);
 
@@ -28,6 +35,7 @@ export const createConversationRequeue = ({ db, clock, realtime }: ConversationR
     conversations.requeueAssigned(tx, target);
 
   const publish = async (requeued: readonly RequeuedConversation[]): Promise<void> => {
+    if (requeued.length > 0) inactivity?.poke();
     for (const { organizationId, conversationId, announcement } of requeued) {
       const summary = await findConversationSummary(db, organizationId, conversationId);
       if (!summary) continue;

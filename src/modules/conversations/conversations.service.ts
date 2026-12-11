@@ -35,7 +35,7 @@ export interface RequeuedConversation {
   announcement: Message;
 }
 
-export const createConversationsService = ({ clock }: ConversationsServiceDeps) => {
+export const createConversationsService = ({ clock, inactivity }: ConversationsServiceDeps) => {
   const transitionConversation = async (
     db: Database,
     { organizationId, handoffEnabled, ...input }: ConversationTransition,
