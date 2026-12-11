@@ -29,6 +29,7 @@ import {
   type OrgOperation,
 } from '../helpers/org-routes.js';
 import { only } from '../helpers/rows.js';
+import { PGLITE_TIMEOUT_MS } from '../helpers/test-db.js';
 import { buildConversation, buildVisitor } from '../helpers/widget-rows.js';
 
 interface Account {
@@ -241,43 +242,47 @@ describe('organization permission matrix', () => {
     }
   });
 
-  it('SEG-02 every org route enforces the permission matrix role by role', async () => {
-    const { app, rolesOrganization } = world;
-    const guardedOperations = listOrgOperations().filter(
-      (operation) => caseOf(operation).permission !== null,
-    );
-    const ids: ResourceIds = {
-      memberId: uuidv7(),
-      inviteId: uuidv7(),
-      documentId: uuidv7(),
-      faqEntryId: uuidv7(),
-      conversationId: uuidv7(),
-      exportId: uuidv7(),
-    };
+  it(
+    'SEG-02 every org route enforces the permission matrix role by role',
+    async () => {
+      const { app, rolesOrganization } = world;
+      const guardedOperations = listOrgOperations().filter(
+        (operation) => caseOf(operation).permission !== null,
+      );
+      const ids: ResourceIds = {
+        memberId: uuidv7(),
+        inviteId: uuidv7(),
+        documentId: uuidv7(),
+        faqEntryId: uuidv7(),
+        conversationId: uuidv7(),
+        exportId: uuidv7(),
+      };
 
-    for (const role of ROLES) {
-      const account = rolesOrganization[role];
-      for (const operation of guardedOperations) {
-        const { permission, call } = caseOf(operation);
-        if (permission === null) continue;
-        const label = `${role} ${operation.key}`;
+      for (const role of ROLES) {
+        const account = rolesOrganization[role];
+        for (const operation of guardedOperations) {
+          const { permission, call } = caseOf(operation);
+          if (permission === null) continue;
+          const label = `${role} ${operation.key}`;
 
-        const response = await callOperation(
-          app,
-          account.cookie,
-          operation,
-          account.organizationId,
-          call(ids),
-        );
+          const response = await callOperation(
+            app,
+            account.cookie,
+            operation,
+            account.organizationId,
+            call(ids),
+          );
 
-        if (can(role, permission)) {
-          expect(response.status, label).not.toBe(403);
-          expect(response.body, label).not.toMatchObject({ code: 'FORBIDDEN' });
-        } else {
-          expect(response.status, label).toBe(403);
-          expect(response.body, label).toMatchObject({ code: 'FORBIDDEN' });
+          if (can(role, permission)) {
+            expect(response.status, label).not.toBe(403);
+            expect(response.body, label).not.toMatchObject({ code: 'FORBIDDEN' });
+          } else {
+            expect(response.status, label).toBe(403);
+            expect(response.body, label).toMatchObject({ code: 'FORBIDDEN' });
+          }
         }
       }
-    }
-  });
+    },
+    PGLITE_TIMEOUT_MS,
+  );
 });
