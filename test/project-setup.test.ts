@@ -36,6 +36,7 @@ interface WorkflowJob {
 
 interface Workflow {
   on: Record<string, unknown>;
+  permissions?: Record<string, string>;
   jobs: Record<string, WorkflowJob>;
 }
 
@@ -68,10 +69,13 @@ describe('dependabot auto-merge workflow', () => {
     const workflow = readWorkflow('dependabot-auto-merge.yml');
 
     expect(Object.keys(workflow.on)).toEqual(['pull_request']);
-    expect(autoMergeJob().if).toBe("github.event.pull_request.user.login == 'dependabot[bot]'");
+    expect(autoMergeJob().if).toBe(
+      "github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'",
+    );
   });
 
   it('SEG-19 grants the job only contents write and pull-requests write', () => {
+    expect(readWorkflow('dependabot-auto-merge.yml').permissions).toEqual({});
     expect(autoMergeJob().permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
   });
 
@@ -80,12 +84,17 @@ describe('dependabot auto-merge workflow', () => {
     const metadata = steps.find((step) => step.uses?.startsWith('dependabot/fetch-metadata@'));
     const merge = steps.find((step) => step.run?.includes('gh pr merge'));
 
+    expect(metadata?.uses).toBe(
+      'dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98',
+    );
     expect(metadata?.id).toBe('metadata');
     expect(merge?.if).toBe(
       "steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'",
     );
     expect(merge?.if).not.toContain('semver-major');
-    expect(merge?.run).toContain('--auto --merge');
+    expect(merge?.run?.trim()).toBe(
+      'gh pr merge --auto --merge --subject ":twisted_rightwards_arrows: merge: ${PR_TITLE} (#${PR_NUMBER})" "$PR_URL"',
+    );
   });
 
   it('SEG-19 passes the title, number and url to the script only through env', () => {
