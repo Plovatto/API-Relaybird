@@ -9,6 +9,7 @@ import {
   type ConversationChange,
   type ConversationRealtime,
 } from './conversation-events.js';
+import type { InactivityPort } from './inactivity-port.js';
 import { invalidTransition } from './conversation.state.js';
 import { conversationsMessages } from './conversations.messages.js';
 import type { TransitionTarget } from './conversations.repository.js';
@@ -33,6 +34,7 @@ export interface StaffTransitionsDeps {
   db: Database;
   clock: Clock;
   realtime: ConversationRealtime;
+  inactivity?: Pick<InactivityPort, 'poke'>;
 }
 
 interface TransitionPlan {
@@ -78,7 +80,12 @@ const PLANS = {
   },
 } as const satisfies Record<string, TransitionPlan>;
 
-export const createStaffTransitionsService = ({ db, clock, realtime }: StaffTransitionsDeps) => {
+export const createStaffTransitionsService = ({
+  db,
+  clock,
+  realtime,
+  inactivity,
+}: StaffTransitionsDeps) => {
   const conversations = createConversationsService({ clock });
   const events = createConversationEvents(realtime);
 
@@ -105,6 +112,7 @@ export const createStaffTransitionsService = ({ db, clock, realtime }: StaffTran
       findMemberDisplayName(db, organizationId, actor.membershipId),
     ]);
     if (!summary) throw notFound();
+    inactivity?.poke();
     const target = { id: conversationId, visitorId: summary.visitor.id };
     events.conversationChanged(organizationId, summary, change);
     events.messageStored(target, {

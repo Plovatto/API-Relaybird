@@ -24,9 +24,11 @@ import { createAuthModule } from './modules/auth/index.js';
 import {
   createStaffConversationsModule,
   createStaffConversationDetailModule,
+  createInactivityPort,
   createStaffTransitionsModule,
   createVisitorMessagingModule,
   createVisitorMessagingPort,
+  type InactivityPort,
   type VisitorMessagingPort,
 } from './modules/conversations/index.js';
 import { createDocumentsModule } from './modules/documents/index.js';
@@ -63,6 +65,7 @@ export interface AppDeps {
   realtime?: RealtimeHub;
   presence?: PresenceService;
   visitorMessaging?: VisitorMessagingPort;
+  inactivity?: InactivityPort;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;
@@ -87,6 +90,7 @@ export const createApp = ({
     logger,
   }),
   visitorMessaging = createVisitorMessagingPort(clock),
+  inactivity = createInactivityPort(),
   rateLimit = globalRateLimitFor(env.GLOBAL_RATE_LIMIT_PER_MINUTE),
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
@@ -148,7 +152,10 @@ export const createApp = ({
     }).router,
   );
   app.use(createStaffConversationDetailModule({ db }).router);
-  app.use(createStaffTransitionsModule({ db, clock, ...(realtime ? { realtime } : {}) }).router);
+  app.use(
+    createStaffTransitionsModule({ db, clock, inactivity, ...(realtime ? { realtime } : {}) })
+      .router,
+  );
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   const engine = createAnswerEngine({
     db,
@@ -190,6 +197,7 @@ export const createApp = ({
       engine,
       requireVisitor: createVisitorAuth({ db, clock }).requireVisitor,
       port: visitorMessaging,
+      inactivity,
       ...(realtime ? { realtime } : {}),
     }).router,
   );
