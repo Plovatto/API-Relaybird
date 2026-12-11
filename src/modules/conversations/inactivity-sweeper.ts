@@ -149,5 +149,3 @@ export const createInactivitySweeper = ({
     },
   };
 };
-
-export type InactivitySweeper = ReturnType<typeof createInactivitySweeper>;

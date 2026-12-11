@@ -138,8 +138,10 @@ export const createApp = ({
     }).router,
   );
   app.use(createStaffConversationDetailModule({ db }).router);
-  app.use(createStaffTransitionsModule({ db, clock, inactivity, ...(realtime ? { realtime } : {}) })
-      .router);
+  app.use(
+    createStaffTransitionsModule({ db, clock, inactivity, ...(realtime ? { realtime } : {}) })
+      .router,
+  );
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   const engine = createAnswerEngine({
     db,

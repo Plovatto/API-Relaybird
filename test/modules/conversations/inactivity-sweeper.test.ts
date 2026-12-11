@@ -1,9 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import {
-  INACTIVITY_LIMITS_MS,
-  INACTIVITY_SWEEP,
-} from '../../../src/config/conversations.js';
+import { INACTIVITY_LIMITS_MS, INACTIVITY_SWEEP } from '../../../src/config/conversations.js';
 import { createLogger } from '../../../src/config/logger.js';
 import {
   conversations,
@@ -57,8 +54,11 @@ const setup = () => {
   return { spy, fake, sweeper };
 };
 
-const open = (status: ConversationStatus, lastMessageAt: Date, extra: Partial<NewConversation> = {}) =>
-  insertConversation(organizationId, { status, lastMessageAt, ...extra });
+const open = (
+  status: ConversationStatus,
+  lastMessageAt: Date,
+  extra: Partial<NewConversation> = {},
+) => insertConversation(organizationId, { status, lastMessageAt, ...extra });
 
 const rowOf = async (conversationId: string) =>
   only(await sharedDb().select().from(conversations).where(eq(conversations.id, conversationId)));
@@ -106,7 +106,10 @@ describe('inactivity sweeper', () => {
     const stored = await sharedDb().select().from(messages).where(eq(messages.conversationId, id));
     expect(stored).toMatchObject([{ authorType: 'system', content: 'closed_inactive' }]);
     expect(spy.publishedTo(organizationId)).toMatchObject([
-      { event: STAFF_EVENTS.conversationUpsert, payload: { id, status: 'closed', change: 'closed' } },
+      {
+        event: STAFF_EVENTS.conversationUpsert,
+        payload: { id, status: 'closed', change: 'closed' },
+      },
     ]);
     expect(spy.conversationEventsOf(id, STAFF_EVENTS.messageNew)).toHaveLength(1);
     expect(spy.visitorEventsOf(row.visitorId, VISITOR_EVENTS.messageNew)).toHaveLength(1);
