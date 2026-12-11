@@ -39,7 +39,7 @@ export const registerJobHandlers = ({
   ...ingestion
 }: JobHandlerDeps): HandlerRegistry =>
   new HandlerRegistry()
-    .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
+    .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage, ingestion.logger))
     .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage))
     .register(
       DOCUMENT_INGEST_JOB.type,
