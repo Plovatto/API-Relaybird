@@ -143,6 +143,24 @@ describe('session service', () => {
     }
   });
 
+  it('SEG-20 the 201st demo session evicts the oldest one and reports it for disconnection', async () => {
+    const { user, service } = await setup();
+    const created: { token: string; id: string }[] = [];
+    for (let index = 0; index < 200; index += 1) {
+      now = new Date(START.getTime() + index * 1000);
+      const { token, evictedSessionIds } = await service.create(user.id, {}, testDb.db, true);
+      expect(evictedSessionIds).toEqual([]);
+      created.push({ token, id: (await rowFor(token)).id });
+    }
+
+    now = new Date(START.getTime() + 200 * 1000);
+    const last = await service.create(user.id, {}, testDb.db, true);
+
+    expect(last.evictedSessionIds).toEqual([created[0]?.id]);
+    expect((await rowFor(created[0]?.token ?? '')).revokedAt).not.toBeNull();
+    expect((await rowFor(created[1]?.token ?? '')).revokedAt).toBeNull();
+  });
+
   it('SEG-04 stores an IPv4 address as /24 and an IPv6 address as /48', async () => {
     const { user, service } = await setup();
 
