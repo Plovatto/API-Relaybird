@@ -30,6 +30,7 @@ const SPEC_MATRIX: Record<PermissionKey, Role[]> = {
   'conversations:read': ALL,
   'conversations:handle': ALL,
   'conversations:export': OWNER_AND_ADMIN,
+  'conversations:delete': OWNER_AND_ADMIN,
   'analytics:read': ALL,
   'billing:read': OWNER_AND_ADMIN,
   'billing:manage': OWNER_ONLY,

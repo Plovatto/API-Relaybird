@@ -30,6 +30,7 @@ import { createAuditModule, createAuditService } from './modules/audit/index.js'
 import { createAuthModule } from './modules/auth/index.js';
 import type { StripeGateway } from './modules/billing/index.js';
 import {
+  createConversationDeletionModule,
   createStaffConversationsModule,
   createStaffConversationDetailModule,
   createInactivityPort,
@@ -186,6 +187,9 @@ export const createApp = ({
   );
   app.use(createExportsModule({ db, storage, clock, audit }).router);
   app.use(createStaffConversationDetailModule({ db }).router);
+  app.use(
+    createConversationDeletionModule({ db, audit, ...(realtime ? { realtime } : {}) }).router,
+  );
   app.use(
     createStaffTransitionsModule({ db, clock, inactivity, ...(realtime ? { realtime } : {}) })
       .router,

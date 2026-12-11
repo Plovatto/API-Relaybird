@@ -15,6 +15,7 @@ import type { SocketEventContracts } from './contracts.js';
 
 export const STAFF_EVENTS = {
   conversationUpsert: 'conversation:upsert',
+  conversationDeleted: 'conversation:deleted',
   conversationOpen: 'conversation:open',
   conversationLeave: 'conversation:leave',
   messageNew: 'message:new',
@@ -184,6 +185,12 @@ export const staffConversationEventContracts: SocketEventContracts = {
     description:
       'Sent to the organization room whenever a conversation is created, receives a message or changes status, assignee or contact. change says why.',
     payload: ConversationUpsertPayloadSchema,
+  },
+  [STAFF_EVENTS.conversationDeleted]: {
+    direction: 'server-to-client',
+    description:
+      'Sent to the organization room after a closed conversation was deleted, so open lists drop it.',
+    payload: ConversationRefPayloadSchema,
   },
   [STAFF_EVENTS.conversationOpen]: {
     direction: 'client-to-server',

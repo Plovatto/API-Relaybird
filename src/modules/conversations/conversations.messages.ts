@@ -9,6 +9,10 @@ export const conversationsMessages = {
     pt: 'Esta conversa já foi encerrada.',
     en: 'This conversation is already closed.',
   },
+  CONVERSATION_NOT_CLOSED: {
+    pt: 'Encerre a conversa antes de excluí-la.',
+    en: 'Close the conversation before deleting it.',
+  },
   CONVERSATION_ALREADY_ASSIGNED: {
     pt: 'Outro atendente já assumiu esta conversa.',
     en: 'Another agent already claimed this conversation.',

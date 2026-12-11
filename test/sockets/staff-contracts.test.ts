@@ -45,6 +45,7 @@ const staffMessage = {
 
 const expectedDirections = {
   'conversation:upsert': 'server-to-client',
+  'conversation:deleted': 'server-to-client',
   'conversation:open': 'client-to-server',
   'conversation:leave': 'client-to-server',
   'message:new': 'server-to-client',

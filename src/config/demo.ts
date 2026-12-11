@@ -19,6 +19,7 @@ export const DEMO_BLOCKED_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<Perm
   'documents:write',
   'assistant:write',
   'widget:write',
+  'conversations:delete',
   'billing:manage',
   'webhooks:write',
 ]);

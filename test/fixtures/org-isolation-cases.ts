@@ -145,6 +145,11 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ conversationId }) => ({ params: { id: conversationId } }),
     true,
   ),
+  'DELETE /api/orgs/{orgId}/conversations/{id}': guarded(
+    'conversations:delete',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
   'POST /api/orgs/{orgId}/conversations/{id}/claim': guarded(
     'conversations:handle',
     ({ conversationId }) => ({ params: { id: conversationId } }),
