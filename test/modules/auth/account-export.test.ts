@@ -127,9 +127,11 @@ describe('GET /api/me/export', () => {
       }),
     ]);
     await seedMessages(other.body.organization.id, otherMembership.id, 2);
-    await seedMessages(mine.body.organization.id, only(
-      await db.select().from(memberships).where(eq(memberships.userId, mine.body.user.id)),
-    ).id, 1);
+    await seedMessages(
+      mine.body.organization.id,
+      only(await db.select().from(memberships).where(eq(memberships.userId, mine.body.user.id))).id,
+      1,
+    );
 
     const response = await exportAccount(app, mine.cookie);
 
@@ -216,7 +218,9 @@ describe('GET /api/me/export', () => {
 
     const parsed = AccountExportSchema.parse(response.body);
     expect(parsed.auditEvents).toHaveLength(ACCOUNT_EXPORT_AUDIT_EVENT_LIMIT);
-    expect(parsed.auditEvents[0]?.createdAt).toBe(new Date(base + (total - 1) * 1000).toISOString());
+    expect(parsed.auditEvents[0]?.createdAt).toBe(
+      new Date(base + (total - 1) * 1000).toISOString(),
+    );
     expect(parsed.auditEvents.at(-1)?.createdAt).toBe(new Date(base + 3 * 1000).toISOString());
   });
 
@@ -260,12 +264,17 @@ describe('GET /api/me/export', () => {
 
   it('SEG-18 the log line carries the user id only', async () => {
     const capture = captureLines();
-    const app = buildTestApp({ logger: createLogger({ level: 'info', destination: capture.destination }) });
+    const app = buildTestApp({
+      logger: createLogger({ level: 'info', destination: capture.destination }),
+    });
     const { body, cookie } = await signUp(app, { name: 'Zeferino Quokka' });
 
     await exportAccount(app, cookie);
 
-    const lines = capture.raw().split('\n').filter((line) => line.includes('account export'));
+    const lines = capture
+      .raw()
+      .split('\n')
+      .filter((line) => line.includes('account export'));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(body.user.id);
     expect(capture.raw()).not.toContain(body.user.email);
