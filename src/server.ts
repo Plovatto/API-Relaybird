@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { billingConfigured, EnvError, parseEnv, type Env } from './config/env.js';
 import { createLogger } from './config/logger.js';
+import { RETENTION_LOCK_NAME } from './config/retention.js';
 import { createDatabase, createPool } from './database/client.js';
 import { runMigrations } from './database/migrate.js';
 import { Worker } from './jobs/index.js';
@@ -23,6 +24,7 @@ import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
 import { createPresenceService } from './modules/presence/index.js';
+import { createAdvisoryLock, ensureRetentionJob } from './modules/retention/index.js';
 import { createVisitorSocketAccess } from './modules/widget/index.js';
 import {
   createLateBoundRealtimeHub,
@@ -142,7 +144,22 @@ const registry = registerJobHandlers({
     allowLoopback: env.WEBHOOK_ALLOW_LOOPBACK,
   },
   ...(stripe === undefined ? {} : { stripe }),
+  retention: {
+    mode: env.RETENTION_MODE,
+    lock: createAdvisoryLock(pool, RETENTION_LOCK_NAME),
+  },
 });
+
+if (env.RETENTION_MODE !== 'off') {
+  try {
+    await ensureRetentionJob(db, systemClock);
+  } catch (error) {
+    logger.error(
+      { errorName: error instanceof Error ? error.name : 'UnknownError' },
+      'retention job could not be scheduled',
+    );
+  }
+}
 
 const worker = new Worker({ db, registry, logger });
 

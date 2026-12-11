@@ -1,5 +1,6 @@
 import type { Logger } from 'pino';
 import { DOCUMENT_INGEST_JOB } from '../config/documents.js';
+import { RETENTION_JOB, type RetentionMode } from '../config/retention.js';
 import { WEBHOOK_DELIVER_JOB } from '../config/webhooks.js';
 import type { Database } from '../database/client.js';
 import type { Clock } from '../lib/clock.js';
@@ -17,6 +18,11 @@ import {
   createOrganizationPurgeHandler,
   ORGANIZATION_PURGE_JOB,
 } from '../modules/organizations/index.js';
+import {
+  createRetentionHandler,
+  type RetentionLock,
+  type RetentionSummarySink,
+} from '../modules/retention/index.js';
 import { createWebhookDeliveryHandler, createWebhookSecretBox } from '../modules/webhooks/index.js';
 import type { RealtimeHub } from '../sockets/realtime-hub.js';
 import {
@@ -38,6 +44,7 @@ export interface JobHandlerDeps {
   embedDailyLimit: number;
   webhookDelivery?: { encryptionKey: string; allowLoopback: boolean };
   stripe?: StripeGateway;
+  retention?: { mode: RetentionMode; lock: RetentionLock; summary?: RetentionSummarySink };
 }
 
 export const registerJobHandlers = ({
@@ -45,6 +52,7 @@ export const registerJobHandlers = ({
   storage,
   clock,
   webhookDelivery,
+  retention,
   ...ingestion
 }: JobHandlerDeps): HandlerRegistry => {
   const registry = new HandlerRegistry()
@@ -66,6 +74,17 @@ export const registerJobHandlers = ({
         audit: createAuditService({ clock }),
         secretBox: createWebhookSecretBox(webhookDelivery.encryptionKey),
         allowLoopback: webhookDelivery.allowLoopback,
+      }),
+    );
+  }
+  if (retention) {
+    registry.register(
+      RETENTION_JOB,
+      createRetentionHandler({
+        db,
+        clock: ingestion.clock,
+        logger: ingestion.logger,
+        ...retention,
       }),
     );
   }
