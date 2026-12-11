@@ -401,12 +401,12 @@ describe('POST /api/widget/handoff', () => {
     ]);
   });
 
-  it('RF-WID-06 agentsOnline is false with no staff socket and true with one', async () => {
+  it('RF-WID-06 agentsOnline is false with no member online and true with one', async () => {
     const offline = await setupVisitorChat({ assistant: HANDOFF_ON });
     await offline.seedConversation();
     const online = await setupVisitorChat({ assistant: HANDOFF_ON });
     await online.seedConversation();
-    online.spy.setStaffSockets(1);
+    online.spy.setOnlineMembers(1);
 
     const withoutStaff = await offline.act('handoff');
     const withStaff = await online.act('handoff', {});

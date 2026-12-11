@@ -12,6 +12,7 @@ import {
   memberships,
   ROLES,
   visitors,
+  webhookEndpoints,
   type Role,
 } from '../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../fixtures/app.js';
@@ -30,6 +31,7 @@ import {
 } from '../helpers/org-routes.js';
 import { only } from '../helpers/rows.js';
 import { PGLITE_TIMEOUT_MS } from '../helpers/test-db.js';
+import { buildWebhookEndpoint } from '../helpers/webhook-rows.js';
 import { buildConversation, buildVisitor } from '../helpers/widget-rows.js';
 
 interface Account {
@@ -99,6 +101,12 @@ const createExportId = async (organizationId: string): Promise<string> => {
   return row.id;
 };
 
+const createWebhookEndpointId = async (organizationId: string): Promise<string> => {
+  const endpoint = buildWebhookEndpoint(organizationId);
+  await sharedDb().insert(webhookEndpoints).values(endpoint);
+  return endpoint.id;
+};
+
 const createRolesOrganization = async (app: Express): Promise<Record<Role, Account>> => {
   const owner = await createAccount(app);
   const addMember = async (role: Role): Promise<Account> => {
@@ -136,6 +144,7 @@ beforeAll(async () => {
         faqEntryId: await createFaqEntryId(other.organizationId),
         conversationId: await createConversationId(other.organizationId),
         exportId: await createExportId(other.organizationId),
+        webhookEndpointId: await createWebhookEndpointId(other.organizationId),
       },
     },
     rolesOrganization: await createRolesOrganization(app),
@@ -256,6 +265,7 @@ describe('organization permission matrix', () => {
         faqEntryId: uuidv7(),
         conversationId: uuidv7(),
         exportId: uuidv7(),
+        webhookEndpointId: uuidv7(),
       };
 
       for (const role of ROLES) {

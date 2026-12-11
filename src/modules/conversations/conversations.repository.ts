@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql, type AnyColumn } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { Database } from '../../database/client.js';
 import {
@@ -30,6 +30,9 @@ export interface NewVisitorConversation {
   now: Date;
 }
 
+const keepFirst = (column: AnyColumn, now: Date) =>
+  sql<Date>`coalesce(${column}, ${now.toISOString()}::timestamptz)`;
+
 const targetChanges = (
   target: TransitionTarget,
   now: Date,
@@ -42,10 +45,15 @@ const targetChanges = (
         assignedTo: null,
         assignedAt: null,
         handoffAt: now,
+        firstHandoffAt: keepFirst(conversations.firstHandoffAt, now),
         ...(target.reason === undefined ? {} : { handoffReason: target.reason }),
       };
     case 'assigned':
-      return { assignedTo: target.assignedTo, assignedAt: now };
+      return {
+        assignedTo: target.assignedTo,
+        assignedAt: now,
+        firstAssignedAt: keepFirst(conversations.firstAssignedAt, now),
+      };
     case 'closed':
       return { closedAt: now, closedBy: target.closedBy };
   }
@@ -61,6 +69,19 @@ export const findOpenForVisitor = async (
     and(eq(conversations.visitorId, visitorId), ne(conversations.status, 'closed')),
   );
   return row;
+};
+
+export const findConversationOrganization = async (
+  db: Database,
+  organizationId: string,
+  conversationId: string,
+): Promise<string | undefined> => {
+  const [row] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(scoped(db, organizationId).within(conversations, eq(conversations.id, conversationId)))
+    .limit(1);
+  return row ? organizationId : undefined;
 };
 
 export const createForVisitor = async (

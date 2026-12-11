@@ -75,6 +75,22 @@ describe('webhook signature', () => {
     expect(verifySignature(`t=abc,v1=abcd`, body, secret, now, tolerance)).toBe(false);
   });
 
+  it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1, 1e21])(
+    'SEG-15 signatureHeader refuses the timestamp %s',
+    (invalid) => {
+      expect(() => signatureHeader(secret, body, invalid)).toThrow(RangeError);
+    },
+  );
+
+  it('SEG-15 signatureHeader accepts zero and the largest safe integer', () => {
+    expect(signatureHeader(secret, body, 0).startsWith('t=0,v1=')).toBe(true);
+    expect(
+      signatureHeader(secret, body, Number.MAX_SAFE_INTEGER).startsWith(
+        `t=${String(Number.MAX_SAFE_INTEGER)},v1=`,
+      ),
+    ).toBe(true);
+  });
+
   it('SEG-15 verify accepts any listed v1 signature that matches', () => {
     const header = `${signatureHeader(secret, body, t)},v1=00ff`;
     expect(verifySignature(header, body, secret, now, tolerance)).toBe(true);

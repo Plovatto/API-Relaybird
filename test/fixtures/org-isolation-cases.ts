@@ -9,6 +9,7 @@ export interface ResourceIds {
   faqEntryId: string;
   conversationId: string;
   exportId: string;
+  webhookEndpointId: string;
 }
 
 export interface OrgIsolationCase {
@@ -51,6 +52,14 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ memberId }) => ({ params: { memberId } }),
     true,
   ),
+  'PATCH /api/orgs/{orgId}/members/me': {
+    permission: null,
+    withoutPermissionBecause:
+      'every member may set the own display name, so only the membership check guards it',
+    usesResourceId: false,
+    call: () => ({ params: {}, body: { displayName: 'Another name' } }),
+  },
+  'GET /api/orgs/{orgId}/presence': guarded('conversations:read'),
   'POST /api/orgs/{orgId}/members/me/leave': {
     permission: null,
     withoutPermissionBecause:
@@ -135,6 +144,26 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ conversationId }) => ({ params: { id: conversationId } }),
     true,
   ),
+  'POST /api/orgs/{orgId}/conversations/{id}/claim': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/conversations/{id}/release': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/conversations/{id}/return-to-ai': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/conversations/{id}/close': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
   'GET /api/orgs/{orgId}/assistant': guarded('assistant:read'),
   'PUT /api/orgs/{orgId}/assistant': guarded('assistant:write', () => ({
     params: {},
@@ -178,6 +207,31 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
   'PUT /api/orgs/{orgId}/documents/{id}/file': guarded(
     'documents:write',
     ({ documentId }) => ({ params: { id: documentId }, body: {} }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/webhooks': guarded('webhooks:write'),
+  'POST /api/orgs/{orgId}/webhooks': guarded('webhooks:write', () => ({
+    params: {},
+    body: {},
+  })),
+  'GET /api/orgs/{orgId}/webhooks/{id}': guarded(
+    'webhooks:write',
+    ({ webhookEndpointId }) => ({ params: { id: webhookEndpointId } }),
+    true,
+  ),
+  'PATCH /api/orgs/{orgId}/webhooks/{id}': guarded(
+    'webhooks:write',
+    ({ webhookEndpointId }) => ({ params: { id: webhookEndpointId }, body: { isActive: false } }),
+    true,
+  ),
+  'DELETE /api/orgs/{orgId}/webhooks/{id}': guarded(
+    'webhooks:write',
+    ({ webhookEndpointId }) => ({ params: { id: webhookEndpointId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/webhooks/{id}/rotate-secret': guarded(
+    'webhooks:write',
+    ({ webhookEndpointId }) => ({ params: { id: webhookEndpointId } }),
     true,
   ),
 };

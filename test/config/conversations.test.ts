@@ -19,11 +19,11 @@ describe('conversation constants', () => {
     expect(ASSIGNED_CONVERSATIONS_LIMIT).toBe(5);
   });
 
-  it('RN-18 the inactivity limits are 30 minutes, 2 hours and 24 hours', () => {
+  it('RF-HUM-09 the inactivity limits are 30 minutes, 2 hours and 24 hours', () => {
     expect(INACTIVITY_LIMITS_MS).toEqual({
       ai: 30 * MINUTE_MS,
-      waiting: 2 * HOUR_MS,
-      assigned: 24 * HOUR_MS,
+      assigned: 2 * HOUR_MS,
+      waiting: 24 * HOUR_MS,
     });
   });
 

@@ -8,15 +8,26 @@ import { Worker } from './jobs/index.js';
 import { registerJobHandlers } from './jobs/register-handlers.js';
 import { systemClock } from './lib/clock.js';
 import { createPasswordHasher } from './lib/password.js';
+import { systemTimers } from './lib/timers.js';
 import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
-import { createVisitorMessagingPort } from './modules/conversations/index.js';
+import {
+  createInactivityPort,
+  createInactivitySweeper,
+  createStaffConversationAccess,
+  createVisitorMessagingPort,
+} from './modules/conversations/index.js';
 import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
+import { createPresenceService } from './modules/presence/index.js';
 import { createVisitorSocketAccess } from './modules/widget/index.js';
-import { createLateBoundRealtimeHub, createRealtimeServer } from './sockets/index.js';
+import {
+  createLateBoundRealtimeHub,
+  createRealtimeServer,
+  createStaffSocketPort,
+} from './sockets/index.js';
 import { createStorage } from './storage/index.js';
 
 const loadEnv = (): Env => {
@@ -63,6 +74,15 @@ try {
 const storage = createStorage(env);
 const realtimeHub = createLateBoundRealtimeHub();
 const visitorMessaging = createVisitorMessagingPort(systemClock);
+const staffSockets = createStaffSocketPort(systemClock);
+const inactivity = createInactivityPort();
+const presence = createPresenceService({
+  db,
+  clock: systemClock,
+  realtime: realtimeHub,
+  logger,
+});
+staffSockets.bind(presence.socketHandlers);
 
 const app = createApp({
   env,
@@ -72,7 +92,9 @@ const app = createApp({
   storage,
   passwordHasher: createPasswordHasher(),
   realtime: realtimeHub,
+  presence,
   visitorMessaging,
+  inactivity,
 });
 
 const httpServer = createServer(app);
@@ -87,9 +109,19 @@ const realtime = createRealtimeServer(httpServer, {
     handleMessage: visitorMessaging.handleMessage,
     messageLimiter: visitorMessaging.messageLimiter,
   },
+  staff: { port: staffSockets, ...createStaffConversationAccess(db) },
 });
 
-realtimeHub.bind(realtime.hub);
+realtimeHub.bind({ ...realtime.hub, countOnlineMembers: presence.countOnlineMembers });
+
+const sweeper = createInactivitySweeper({
+  db,
+  clock: systemClock,
+  timers: systemTimers,
+  realtime: realtimeHub,
+  logger,
+});
+inactivity.bind(sweeper.poke);
 
 const registry = registerJobHandlers({
   db,
@@ -101,6 +133,10 @@ const registry = registerJobHandlers({
   clock: systemClock,
   logger,
   embedDailyLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
+  webhookDelivery: {
+    encryptionKey: env.ENCRYPTION_KEY,
+    allowLoopback: env.WEBHOOK_ALLOW_LOOPBACK,
+  },
 });
 
 const worker = new Worker({ db, registry, logger });
@@ -108,6 +144,7 @@ const worker = new Worker({ db, registry, logger });
 const server = httpServer.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'server listening');
   worker.start();
+  sweeper.start();
 });
 
 let shuttingDown = false;
@@ -119,6 +156,7 @@ const shutdown = async (signal: string): Promise<void> => {
   shuttingDown = true;
   logger.info({ signal }, 'shutdown started');
   await worker.stop();
+  await sweeper.stop();
   const closing = realtime.close();
   server.closeIdleConnections();
   await closing;

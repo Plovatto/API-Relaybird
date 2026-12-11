@@ -35,7 +35,7 @@ export const STAFF_ACK_ERROR_CODES = [
   'INTERNAL_ERROR',
 ] as const;
 
-const CONVERSATION_UPSERT_CHANGES = [
+export const CONVERSATION_UPSERT_CHANGES = [
   'created',
   'message',
   'queued',
@@ -116,7 +116,7 @@ const ConversationUpsertPayloadSchema = z.strictObject({
   change: z.enum(CONVERSATION_UPSERT_CHANGES),
 });
 
-const ConversationRefPayloadSchema = z.strictObject({ conversationId: z.uuid() });
+export const ConversationRefPayloadSchema = z.strictObject({ conversationId: z.uuid() });
 
 const MessageDeltaPayloadSchema = z.strictObject({
   conversationId: z.uuid(),
@@ -124,14 +124,14 @@ const MessageDeltaPayloadSchema = z.strictObject({
   text: z.string(),
 });
 
-const MessageSendPayloadSchema = z.strictObject({
+export const MessageSendPayloadSchema = z.strictObject({
   conversationId: z.uuid(),
   content: z.string().trim().min(1).max(STAFF_MESSAGE_MAX_LENGTH),
   isInternalNote: z.boolean(),
   clientId: z.string().min(1).max(100),
 });
 
-const TypingClientPayloadSchema = z.strictObject({
+export const TypingClientPayloadSchema = z.strictObject({
   conversationId: z.uuid(),
   isTyping: z.boolean(),
 });
@@ -148,7 +148,7 @@ const ConversationSeenPayloadSchema = z.strictObject({
   seenAt: z.iso.datetime(),
 });
 
-const PresenceSetPayloadSchema = z.strictObject({ status: z.enum(PRESENCE_CHOICES) });
+export const PresenceSetPayloadSchema = z.strictObject({ status: z.enum(PRESENCE_CHOICES) });
 
 const PresenceUpdatePayloadSchema = z.strictObject({
   membershipId: z.uuid(),
@@ -160,15 +160,23 @@ const staffAckFailure = z.strictObject({
   code: z.enum(STAFF_ACK_ERROR_CODES),
 });
 
-const StaffAckSchema = z.discriminatedUnion('ok', [
+export const StaffAckSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true) }),
   staffAckFailure,
 ]);
 
-const StaffMessageSendAckSchema = z.discriminatedUnion('ok', [
+export const StaffMessageSendAckSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), message: StaffMessageSchema }),
   staffAckFailure,
 ]);
+
+export type StaffMessageSendPayload = z.infer<typeof MessageSendPayloadSchema>;
+
+export type StaffAck = z.infer<typeof StaffAckSchema>;
+
+export type StaffMessageSendAck = z.infer<typeof StaffMessageSendAckSchema>;
+
+export type StaffAckErrorCode = (typeof STAFF_ACK_ERROR_CODES)[number];
 
 export const staffConversationEventContracts: SocketEventContracts = {
   [STAFF_EVENTS.conversationUpsert]: {
