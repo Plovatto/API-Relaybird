@@ -18,6 +18,7 @@ export * from './usage-counters.js';
 export * from './widget-settings.js';
 export * from './visitors.js';
 export * from './conversations.js';
+export * from './exports.js';
 export * from './messages.js';
 export * from './citations.js';
 export * from './unanswered-questions.js';

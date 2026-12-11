@@ -45,6 +45,7 @@ export default tseslint.config(
                 'messages',
                 'citations',
                 'unansweredQuestions',
+                'exports',
               ],
               message:
                 'Business tables are queried only inside src/database and *.repository.ts, through scoped(db, organizationId).',

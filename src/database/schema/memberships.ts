@@ -9,7 +9,13 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  PRESENCE_STATUSES,
+  type PresenceStatus,
+} from '../../config/conversations.js';
 import { organizations } from './organizations.js';
+import { quoted } from './sql-lists.js';
 import { users } from './users.js';
 
 export const ROLES = ['owner', 'admin', 'agent'] as const;
@@ -27,6 +33,9 @@ export const memberships = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     role: text('role').$type<Role>().notNull(),
+    displayName: text('display_name'),
+    presence: text('presence').$type<PresenceStatus>().notNull().default('online'),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -37,6 +46,11 @@ export const memberships = pgTable(
       .on(table.organizationId)
       .where(sql`${table.role} = 'owner'`),
     check('memberships_role_check', sql`${table.role} in ('owner', 'admin', 'agent')`),
+    check(
+      'memberships_display_name_check',
+      sql`${table.displayName} is null or char_length(${table.displayName}) between 1 and ${sql.raw(String(DISPLAY_NAME_MAX_LENGTH))}`,
+    ),
+    check('memberships_presence_check', sql`${table.presence} in (${quoted(PRESENCE_STATUSES)})`),
   ],
 );
 

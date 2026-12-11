@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const LOCALES = ['pt', 'en'] as const;
 export const THEMES = ['light', 'dark', 'system'] as const;
@@ -16,6 +16,7 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     locale: text('locale').$type<Locale>().notNull().default('en'),
     theme: text('theme').$type<Theme>().notNull().default('system'),
+    isDemo: boolean('is_demo').notNull().default(false),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -19,6 +19,7 @@ export const AUDIT_EVENT_TYPES = [
   'assistant.updated',
   'widget.updated',
   'widget.key_rotated',
+  'conversations.exported',
 ] as const;
 
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
