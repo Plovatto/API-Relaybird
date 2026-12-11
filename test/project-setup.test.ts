@@ -20,6 +20,37 @@ describe('project setup', () => {
   });
 });
 
+describe('docker workflow', () => {
+  const workflow = readText('.github/workflows/docker.yml');
+  const tagStart = workflow.indexOf('if [ "$GITHUB_REF_TYPE" = "tag" ]');
+  const elseStart = workflow.indexOf('\n          else\n', tagStart);
+  const tagBranch = workflow.slice(tagStart, elseStart);
+  const branchBuild = workflow.slice(elseStart, workflow.indexOf('\n          fi\n', elseStart));
+
+  it('SEG-19 the workflow runs on pushes to main and on version tags', () => {
+    expect(workflow).toContain('branches: [main]');
+    expect(workflow).toContain("tags: ['v*']");
+  });
+
+  it('SEG-19 a version tag publishes the version and major.minor tags and never latest', () => {
+    expect(tagBranch).toContain('$IMAGE:$version');
+    expect(tagBranch).toContain('$IMAGE:${version%.*}');
+    expect(tagBranch).not.toContain('latest');
+    expect(tagBranch).not.toContain('sha-');
+  });
+
+  it('SEG-19 latest and the short SHA tags are only published from main', () => {
+    expect(branchBuild).toContain('$IMAGE:latest');
+    expect(branchBuild).toContain('$IMAGE:sha-');
+    expect(workflow.match(/:latest/g)).toHaveLength(1);
+  });
+
+  it('SEG-19 the publish job reads the computed tags and the pull request builds stay unpublished', () => {
+    expect(workflow).toContain('${{ steps.tags.outputs.list }}');
+    expect(workflow).toContain("if: github.event_name == 'push'");
+  });
+});
+
 interface WorkflowStep {
   id?: string;
   if?: string;
