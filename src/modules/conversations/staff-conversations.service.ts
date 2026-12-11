@@ -20,11 +20,12 @@ export interface StaffViewer {
 export const createStaffConversationsService = (db: Database) => {
   const list = async (
     { organizationId, membershipId }: StaffViewer,
-    { tab, limit, cursor }: StaffConversationsQuery,
+    { tab, q, limit, cursor }: StaffConversationsQuery,
   ): Promise<StaffConversationsResponse> => {
     const rows = await listConversations(db, organizationId, {
       tab,
       membershipId,
+      q,
       limit,
       cursor: cursor ? decodeCursor(cursor) : undefined,
     });

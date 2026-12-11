@@ -10,6 +10,7 @@ export const StaffConversationsParamsSchema = z.object({ orgId: z.uuid() });
 
 export const StaffConversationsQuerySchema = PageQuerySchema.extend({
   tab: z.enum(INBOX_TABS).default('queue'),
+  q: z.string().trim().min(2).max(100).optional(),
 });
 
 export const StaffConversationsResponseSchema = pageResponseSchema(ConversationSummarySchema);
@@ -28,6 +29,7 @@ export type InboxCounts = z.infer<typeof InboxCountsSchema>;
 export interface InboxFilters {
   tab: InboxTab;
   membershipId: string;
+  q?: string | undefined;
   cursor?: { createdAt: Date; id: string } | undefined;
   limit: number;
 }

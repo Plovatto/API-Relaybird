@@ -1,4 +1,18 @@
-import { and, asc, desc, eq, gt, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  ilike,
+  inArray,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { Database } from '../../database/client.js';
 import {
@@ -9,6 +23,7 @@ import {
   visitors,
 } from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
+import { escapeLike } from '../../lib/sql-like.js';
 import type { InboxCounts, InboxFilters, InboxTab } from './staff-conversations.model.js';
 import {
   PREVIEW_AUTHOR_TYPES,
@@ -82,10 +97,33 @@ const cursorCondition = (
   );
 };
 
+const searchCondition = (db: Database, organizationId: string, term: string): SQL | undefined => {
+  const pattern = `%${escapeLike(term)}%`;
+  const matchingMessage = scoped(db, organizationId).within(
+    messages,
+    and(
+      eq(messages.conversationId, conversations.id),
+      eq(messages.status, 'final'),
+      ne(messages.authorType, 'system'),
+      ilike(messages.content, pattern),
+    ),
+  );
+  return or(
+    ilike(visitors.name, pattern),
+    ilike(visitors.email, pattern),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(messages)
+        .where(matchingMessage),
+    ),
+  );
+};
+
 export const listConversations = (
   db: Database,
   organizationId: string,
-  { tab, membershipId, cursor, limit }: InboxFilters,
+  { tab, membershipId, q, cursor, limit }: InboxFilters,
 ): Promise<SummaryRow[]> => {
   const rule = TAB_RULES[tab];
   const order = rule.direction === 'asc' ? asc : desc;
@@ -95,6 +133,7 @@ export const listConversations = (
         conversations,
         and(
           rule.where(membershipId),
+          q ? searchCondition(db, organizationId, q) : undefined,
           cursor ? cursorCondition(rule.sort, rule.direction, cursor) : undefined,
         ),
       ),
@@ -168,9 +207,7 @@ export const findConversationSummary = async (
   conversationId: string,
 ): Promise<ConversationSummary | undefined> => {
   const rows = await selectSummaryRows(db)
-    .where(
-      scoped(db, organizationId).within(conversations, eq(conversations.id, conversationId)),
-    )
+    .where(scoped(db, organizationId).within(conversations, eq(conversations.id, conversationId)))
     .limit(1);
   return (await loadSummaries(db, organizationId, rows))[0];
 };
