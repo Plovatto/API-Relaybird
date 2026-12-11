@@ -391,7 +391,8 @@ describe('conversations service on PGlite', { timeout: PGLITE_TIMEOUT_MS }, () =
         firstHandoffAt: FIRST,
       });
 
-      await move(organizationId, conversationId, 'waiting', { to: 'ai' }, LATER);
+      await move(organizationId, conversationId, 'waiting', { to: 'assigned', assignedTo }, LATER);
+      await move(organizationId, conversationId, 'assigned', { to: 'ai' }, LATER);
       await move(organizationId, conversationId, 'ai', { to: 'waiting' }, LATEST);
       expect(await readConversation(conversationId)).toMatchObject({
         handoffAt: LATEST,
