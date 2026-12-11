@@ -9,6 +9,7 @@ import {
   type PageFetcher,
 } from '../modules/documents/index.js';
 import type { TextExtractor } from '../modules/documents/extraction/text-extractor.js';
+import { createConversationExportHandler, EXPORT_JOB_TYPE } from '../modules/exports/index.js';
 import {
   createOrganizationPurgeHandler,
   ORGANIZATION_PURGE_JOB,
@@ -36,13 +37,15 @@ export interface JobHandlerDeps {
 export const registerJobHandlers = ({
   db,
   storage,
+  clock,
   ...ingestion
 }: JobHandlerDeps): HandlerRegistry =>
   new HandlerRegistry()
     .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
     .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage))
+    .register(EXPORT_JOB_TYPE, createConversationExportHandler({ db, storage, clock }))
     .register(
       DOCUMENT_INGEST_JOB.type,
-      createDocumentIngestionHandler({ db, storage, ...ingestion }),
+      createDocumentIngestionHandler({ db, storage, clock, ...ingestion }),
       DOCUMENT_INGEST_HANDLER_OPTIONS,
     );
