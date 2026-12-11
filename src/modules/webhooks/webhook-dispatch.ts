@@ -1,19 +1,15 @@
 import { v7 as uuidv7 } from 'uuid';
 import type { Logger } from 'pino';
-import {
-  WEBHOOK_DELIVER_JOB,
-  WEBHOOK_DELIVERY,
-  WEBHOOK_EVENT_ID_PREFIX,
-} from '../../config/webhooks.js';
+import { WEBHOOK_DELIVERY } from '../../config/webhooks.js';
 import type { Database } from '../../database/client.js';
 import type { WebhookEventType } from '../../database/schema/index.js';
-import { enqueue } from '../../jobs/enqueue.js';
 import type { Clock } from '../../lib/clock.js';
 import {
-  insertWebhookDeliveries,
   listSubscribedEndpointIds,
   pruneWebhookDeliveries,
 } from './webhook-deliveries.repository.js';
+import { queueWebhookDeliveries } from './webhook-delivery-queue.js';
+import { newWebhookEventId } from './webhook-envelope.js';
 
 type WebhookEventData = Record<string, unknown>;
 
@@ -33,8 +29,6 @@ interface WebhookEventsDeps {
   logger: Logger;
 }
 
-const newWebhookEventId = (): string => `${WEBHOOK_EVENT_ID_PREFIX}${uuidv7().replaceAll('-', '')}`;
-
 export const createWebhookEventsPort = ({
   db,
   clock,
@@ -52,7 +46,7 @@ export const createWebhookEventsPort = ({
     const createdAt = clock();
     const staleBefore = new Date(createdAt.getTime() - WEBHOOK_DELIVERY.logRetentionMs);
     await db.transaction(async (tx) => {
-      const deliveries = await insertWebhookDeliveries(
+      await queueWebhookDeliveries(
         tx,
         organizationId,
         endpointIds.map((endpointId) => ({
@@ -67,13 +61,6 @@ export const createWebhookEventsPort = ({
           updatedAt: createdAt,
         })),
       );
-      for (const { id } of deliveries) {
-        await enqueue(tx, {
-          type: WEBHOOK_DELIVER_JOB,
-          payload: { organizationId, deliveryId: id },
-          maxAttempts: WEBHOOK_DELIVERY.maxAttempts,
-        });
-      }
       for (const endpointId of endpointIds) {
         await pruneWebhookDeliveries(
           tx,

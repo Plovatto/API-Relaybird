@@ -15,8 +15,10 @@ export const memberActorOf = (req: Request) => {
   return { userId: req.auth.userId, organization: req.membership.organization, ip: req.ip };
 };
 
-export const idParamOf = (req: Request): string => {
-  const parsed = z.uuid().safeParse(req.params['id']);
+export const uuidParamOf = (req: Request, name: string): string => {
+  const parsed = z.uuid().safeParse(req.params[name]);
   if (!parsed.success) throw notFound();
   return parsed.data;
 };
+
+export const idParamOf = (req: Request): string => uuidParamOf(req, 'id');

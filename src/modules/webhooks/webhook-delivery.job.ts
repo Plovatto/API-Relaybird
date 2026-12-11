@@ -21,7 +21,7 @@ import {
   findWebhookDelivery,
   updatePendingWebhookDelivery,
 } from './webhook-deliveries.repository.js';
-import { serializeEnvelope } from './webhook-envelope.js';
+import { serializeDeliveryBody } from './webhook-envelope.js';
 import { toResponseExcerpt } from './webhook-excerpt.js';
 import {
   clearWebhookEndpointFailing,
@@ -104,13 +104,7 @@ export const createWebhookDeliveryHandler = ({
     endpoint: WebhookEndpoint,
     startedAt: Date,
   ): Promise<AttemptResult> => {
-    const body = serializeEnvelope({
-      id: delivery.eventId,
-      type: delivery.eventType,
-      createdAt: delivery.eventCreatedAt.toISOString(),
-      organizationId: delivery.organizationId,
-      data: delivery.payload,
-    });
+    const body = serializeDeliveryBody(delivery);
     const secret = secretBox.open(endpoint.secretEncrypted, endpoint.id);
     const headers = {
       'content-type': 'application/json',
