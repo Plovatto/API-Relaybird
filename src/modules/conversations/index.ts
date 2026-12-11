@@ -4,6 +4,7 @@ import type { Database } from '../../database/client.js';
 import type { Clock } from '../../lib/clock.js';
 import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { AnswerEngine } from '../assistant/answer-engine.js';
+import { findConversationOrganization } from './conversations.repository.js';
 import { createConversationsService } from './conversations.service.js';
 import { createVisitorMessageLimits } from './visitor-message-limits.js';
 import { createVisitorActionsService } from './visitor-actions.service.js';
@@ -56,6 +57,11 @@ export const createVisitorMessagingModule = ({
     }),
   };
 };
+
+export const createStaffConversationAccess = (db: Database) => ({
+  findConversationOrganization: (organizationId: string, conversationId: string) =>
+    findConversationOrganization(db, organizationId, conversationId),
+});
 
 export interface StaffConversationsModuleDeps {
   db: Database;
