@@ -532,7 +532,7 @@ describe('recovery after a revocation', () => {
     server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
     await waitUntil(() => deltas.length === 1);
     await dropTransport(client);
-    await waitUntil(() => server.hub.countOrganizationSockets(orgId) === 0);
+    await waitUntil(() => server.hub.countOrganizationSockets(orgId) === 0, 500);
     return { orgId, agent, conversationId, client, deltas, probes };
   };
 
@@ -601,7 +601,7 @@ describe('recovery after a revocation', () => {
     const hold = holdMembershipLookups();
 
     const joining = joinOrganization(client, orgId);
-    await waitUntil(() => hold.reached);
+    await waitUntil(() => hold.reached, 500);
     await removeMembership(orgId, agent.body.user.id);
     server.hub.detachMember(agent.body.user.id, orgId);
     releaseMembershipLookups(hold);
@@ -622,7 +622,7 @@ describe('recovery after a revocation', () => {
     const hold = holdMembershipLookups();
 
     const resumed = server.resume(dropped.client);
-    await waitUntil(() => hold.reached);
+    await waitUntil(() => hold.reached, 500);
     await removeMembership(dropped.orgId, dropped.agent.body.user.id);
     server.hub.detachMember(dropped.agent.body.user.id, dropped.orgId);
     releaseMembershipLookups(hold);
