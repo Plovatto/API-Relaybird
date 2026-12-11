@@ -206,6 +206,7 @@ export const createRealtimeServer = (
       ack(fail('VALIDATION_FAILED'));
       return;
     }
+    const mark = recoveryGuard.mark();
     const membership = await resolveMembership(parsed.data.orgId, socket.data.auth.userId);
     if (!membership) {
       ack(fail('NOT_FOUND'));
@@ -217,12 +218,17 @@ export const createRealtimeServer = (
     for (const room of organizationRooms(socket)) {
       if (room !== target) await socket.leave(room);
     }
-    await socket.join(target);
+    if (revokedSince(socket, mark, parsed.data.orgId)) {
+      ack(fail('NOT_FOUND'));
+      return;
+    }
+    const joining = socket.join(target);
     socket.data.membership = {
       membershipId: membership.membershipId,
       organizationId: parsed.data.orgId,
       role: membership.role,
     };
+    await joining;
     const member = memberOf(socket);
     if (switched && member) port.onMembershipJoined(member);
     ack({ ok: true });
@@ -320,12 +326,20 @@ export const createRealtimeServer = (
     port.handleTyping({ member, ...typing.data });
   };
 
+  const revokedSince = (socket: StaffSocket, mark: number, organizationId: string): boolean =>
+    recoveryGuard.revokedSince(mark, {
+      userId: socket.data.auth.userId,
+      sessionId: socket.data.auth.sessionId,
+      organizationId,
+    });
+
   const revalidateRecoveredRooms = async (socket: StaffSocket): Promise<void> => {
+    const mark = recoveryGuard.mark();
     let organizationId: string | undefined;
     for (const room of organizationRooms(socket)) {
       const candidate = room.slice(ORGANIZATION_ROOM_PREFIX.length);
       const membership = await resolveMembership(candidate, socket.data.auth.userId);
-      if (!membership) {
+      if (!membership || revokedSince(socket, mark, candidate) || !socket.rooms.has(room)) {
         await socket.leave(room);
         continue;
       }

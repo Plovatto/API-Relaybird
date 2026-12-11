@@ -8,21 +8,29 @@ interface RecoverableSession {
   data?: unknown;
 }
 
-type Revocation =
-  | { kind: 'member'; userId: string; organizationId: string; at: number }
-  | { kind: 'organization'; organizationId: string; at: number }
-  | { kind: 'session'; sessionId: string; at: number };
+interface Subject {
+  userId: unknown;
+  sessionId: unknown;
+  inOrganization: (organizationId: string) => boolean;
+}
 
 type NewRevocation =
   | { kind: 'member'; userId: string; organizationId: string }
   | { kind: 'organization'; organizationId: string }
   | { kind: 'session'; sessionId: string };
 
+type Revocation = NewRevocation & { at: number; sequence: number };
+
 export interface RecoveryGuard {
   revokeMember(userId: string, organizationId: string): void;
   revokeOrganization(organizationId: string): void;
   revokeSessions(sessionIds: readonly string[]): void;
-  blocks(session: RecoverableSession): boolean;
+  blocks(session: RecoverableSession | null): boolean;
+  mark(): number;
+  revokedSince(
+    mark: number,
+    member: { userId: string; sessionId: string; organizationId: string },
+  ): boolean;
 }
 
 const identityOf = (data: unknown): { userId: unknown; sessionId: unknown } => {
@@ -32,32 +40,28 @@ const identityOf = (data: unknown): { userId: unknown; sessionId: unknown } => {
   return { userId: Reflect.get(auth, 'userId'), sessionId: Reflect.get(auth, 'sessionId') };
 };
 
+const affects = (revocation: Revocation, subject: Subject): boolean => {
+  switch (revocation.kind) {
+    case 'member':
+      return (
+        subject.userId === revocation.userId && subject.inOrganization(revocation.organizationId)
+      );
+    case 'organization':
+      return subject.inOrganization(revocation.organizationId);
+    case 'session':
+      return subject.sessionId === revocation.sessionId;
+  }
+};
+
 export const createRecoveryGuard = (clock: Clock): RecoveryGuard => {
   let revocations: Revocation[] = [];
-
-  const prune = (now: number): void => {
-    revocations = revocations.filter(({ at }) => now - at < SOCKET_RECOVERY_WINDOW_MS);
-  };
+  let sequence = 0;
 
   const record = (revocation: NewRevocation): void => {
     const now = clock().getTime();
-    prune(now);
-    revocations.push({ ...revocation, at: now });
-  };
-
-  const matches = (revocation: Revocation, session: RecoverableSession): boolean => {
-    const { userId, sessionId } = identityOf(session.data);
-    switch (revocation.kind) {
-      case 'member':
-        return (
-          userId === revocation.userId &&
-          session.rooms.includes(organizationRoom(revocation.organizationId))
-        );
-      case 'organization':
-        return session.rooms.includes(organizationRoom(revocation.organizationId));
-      case 'session':
-        return sessionId === revocation.sessionId;
-    }
+    revocations = revocations.filter(({ at }) => now - at < SOCKET_RECOVERY_WINDOW_MS);
+    sequence += 1;
+    revocations.push({ ...revocation, at: now, sequence });
   };
 
   return {
@@ -71,9 +75,31 @@ export const createRecoveryGuard = (clock: Clock): RecoveryGuard => {
       for (const sessionId of sessionIds) record({ kind: 'session', sessionId });
     },
     blocks: (session) => {
-      prune(clock().getTime());
-      return revocations.some((revocation) => matches(revocation, session));
+      if (session === null) return false;
+      const now = clock().getTime();
+      const { userId, sessionId } = identityOf(session.data);
+      const subject: Subject = {
+        userId,
+        sessionId,
+        inOrganization: (organizationId) =>
+          session.rooms.includes(organizationRoom(organizationId)),
+      };
+      return revocations.some(
+        (revocation) =>
+          now - revocation.at < SOCKET_RECOVERY_WINDOW_MS && affects(revocation, subject),
+      );
     },
+    mark: () => sequence,
+    revokedSince: (mark, member) =>
+      revocations.some(
+        (revocation) =>
+          revocation.sequence > mark &&
+          affects(revocation, {
+            userId: member.userId,
+            sessionId: member.sessionId,
+            inOrganization: (organizationId) => organizationId === member.organizationId,
+          }),
+      ),
   };
 };
 

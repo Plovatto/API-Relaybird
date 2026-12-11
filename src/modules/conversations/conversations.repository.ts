@@ -68,11 +68,12 @@ export const findConversationOrganization = async (
   organizationId: string,
   conversationId: string,
 ): Promise<string | undefined> => {
-  const [row] = await scoped(db, organizationId).select(
-    conversations,
-    eq(conversations.id, conversationId),
-  );
-  return row?.organizationId;
+  const [row] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(scoped(db, organizationId).within(conversations, eq(conversations.id, conversationId)))
+    .limit(1);
+  return row ? organizationId : undefined;
 };
 
 export const createForVisitor = async (
