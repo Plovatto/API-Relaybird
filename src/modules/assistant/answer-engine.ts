@@ -9,7 +9,7 @@ import { getKbVersion } from '../../database/kb-version.js';
 import type { Locale } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { systemTimers, type Timers } from '../../lib/timers.js';
-import { hasLlmCapacity, reserveLlmCall } from '../../llm/platform-guard.js';
+import { hasLlmCapacity, reservePlatformCalls, reserveLlmCall } from '../../llm/platform-guard.js';
 import type { LlmMessage, LlmProvider } from '../../llm/types.js';
 import { searchChunks, type ChunkMatch } from '../retrieval/search.js';
 import type { AnswerCacheKey } from './answer-cache.repository.js';
@@ -74,7 +74,7 @@ export interface AnswerEngineDeps {
   llm: LlmProvider;
   clock: Clock;
   logger: Logger;
-  limits: { platformDailyLlmLimit: number };
+  limits: { platformDailyLlmLimit: number; platformDailyEmbedLimit: number };
   timers?: Timers;
   monotonic?: () => number;
 }
@@ -135,6 +135,14 @@ export const createAnswerEngine = (deps: AnswerEngineDeps) => {
     question: string,
   ): Promise<ChunkMatch[] | undefined> => {
     try {
+      const reserved = await reservePlatformCalls(
+        db,
+        'embedCalls',
+        1,
+        clock(),
+        limits.platformDailyEmbedLimit,
+      );
+      if (!reserved) return undefined;
       const embedding = await embedQuery(question);
       if (embedding === undefined) return undefined;
       return await searchChunks(db, organizationId, embedding);
