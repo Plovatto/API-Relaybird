@@ -5,7 +5,7 @@ export const pause = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-export const waitUntil = async (condition: () => boolean) => {
-  for (let attempt = 0; attempt < 100 && !condition(); attempt += 1) await pause(20);
+export const waitUntil = async (condition: () => boolean, attempts = 100) => {
+  for (let attempt = 0; attempt < attempts && !condition(); attempt += 1) await pause(20);
   expect(condition()).toBe(true);
 };

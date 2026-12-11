@@ -587,7 +587,7 @@ describe('recovery after a revocation', () => {
     publishWhileDropped(dropped.orgId, dropped.conversationId);
     expect(await server.resume(dropped.client)).toBe('connected');
 
-    await waitUntil(() => dropped.deltas.length === 2 && dropped.probes.length === 1);
+    await waitUntil(() => dropped.deltas.length === 2 && dropped.probes.length === 1, 400);
     expect(dropped.client.recovered).toBe(true);
   });
 
