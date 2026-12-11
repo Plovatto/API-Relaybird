@@ -101,11 +101,11 @@ describe('demo account and sample conversations in the seed', () => {
   });
 
   it('RF-UI-06 the handed off samples were claimed by Alex and carry the first handoff times', async () => {
+    const user = only(
+      await sharedDb().select().from(users).where(eq(users.email, DEMO_ACCOUNT_EMAIL)),
+    );
     const alex = only(
-      await sharedDb()
-        .select()
-        .from(memberships)
-        .where(eq(memberships.organizationId, organizationId)),
+      await sharedDb().select().from(memberships).where(eq(memberships.userId, user.id)),
     );
     const handedOff = (await conversationRows()).filter(({ assignedAt }) => assignedAt !== null);
 
@@ -114,6 +114,23 @@ describe('demo account and sample conversations in the seed', () => {
       expect(row).toMatchObject({ assignedTo: alex.id, closedBy: 'agent', status: 'closed' });
       expect(row.firstAssignedAt).toEqual(row.assignedAt);
       expect(row.firstHandoffAt).toEqual(row.handoffAt);
+    }
+  });
+
+  it('RF-UI-06 the first handoff and assignment times match each conversation status', async () => {
+    const rows = await conversationRows();
+
+    for (const row of rows.filter(({ status }) => status === 'waiting')) {
+      expect(row.firstHandoffAt).toEqual(row.handoffAt);
+      expect(row.firstHandoffAt).not.toBeNull();
+      expect(row.firstAssignedAt).toBeNull();
+    }
+    for (const row of rows.filter(({ status }) => status === 'ai')) {
+      expect(row.firstHandoffAt).toBeNull();
+      expect(row.firstAssignedAt).toBeNull();
+    }
+    for (const row of rows.filter(({ closedBy }) => closedBy !== 'agent')) {
+      expect(row.firstAssignedAt).toBeNull();
     }
   });
 

@@ -176,8 +176,9 @@ describe('demo organization seed', () => {
         await seedDemoOrganization(buildSeedDeps(firstDb.db, { passwordHasher: first.hasher }));
         await seedDemoOrganization(buildSeedDeps(secondDb.db, { passwordHasher: second.hasher }));
 
-        expect(first.passwords).toHaveLength(1);
-        expect(first.passwords[0]?.length).toBeGreaterThanOrEqual(32);
+        expect(first.passwords).toHaveLength(2);
+        expect(first.passwords.every((password) => password.length >= 32)).toBe(true);
+        expect(first.passwords[0]).not.toBe(first.passwords[1]);
         expect(first.passwords[0]).not.toBe(second.passwords[0]);
         expect(await firstDb.db.select().from(recoveryCodes)).toHaveLength(0);
       } finally {
