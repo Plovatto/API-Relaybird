@@ -5,6 +5,7 @@ import { registerAuditOpenApi } from '../modules/audit/index.js';
 import { registerAuthOpenApi } from '../modules/auth/index.js';
 import {
   registerStaffConversationsOpenApi,
+  registerStaffConversationDetailOpenApi,
   registerWidgetMessagesOpenApi,
 } from '../modules/conversations/index.js';
 import { registerDocumentsOpenApi } from '../modules/documents/index.js';
@@ -61,6 +62,7 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerWidgetPublicOpenApi(registry);
   registerWidgetMessagesOpenApi(registry);
   registerStaffConversationsOpenApi(registry);
+  registerStaffConversationDetailOpenApi(registry);
 
   return registry;
 };

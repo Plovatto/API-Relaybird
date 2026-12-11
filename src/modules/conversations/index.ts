@@ -11,6 +11,8 @@ import { createVisitorMessagesService } from './visitor-messages.service.js';
 import type { VisitorMessagingPort } from './visitor-messaging-port.js';
 import { createStaffConversationsRouter } from './staff-conversations.routes.js';
 import { createStaffConversationsService } from './staff-conversations.service.js';
+import { createStaffConversationDetailRouter } from './staff-conversation-detail.routes.js';
+import { createStaffConversationDetailService } from './staff-conversation-detail.service.js';
 import { createWidgetMessagesRouter } from './widget-messages.routes.js';
 
 export interface VisitorMessagingModuleDeps {
@@ -69,3 +71,15 @@ export { registerStaffConversationsOpenApi } from './staff-conversations.openapi
 export { agentFirstName, toVisitorMessage, type VisitorMessageRow } from './visitor-message.js';
 export { createVisitorMessagingPort, type VisitorMessagingPort } from './visitor-messaging-port.js';
 export { registerWidgetMessagesOpenApi } from './widget-messages.openapi.js';
+
+export const createStaffConversationDetailModule = ({
+  db,
+}: {
+  db: Database;
+}): { router: Router } => ({
+  router: createStaffConversationDetailRouter({
+    service: createStaffConversationDetailService({ db }),
+  }),
+});
+
+export { registerStaffConversationDetailOpenApi } from './staff-conversation-detail.openapi.js';
