@@ -7,7 +7,12 @@ export const insertSession = async (db: Database, session: NewSession): Promise<
   await db.insert(sessions).values(session);
 };
 
-export const listActiveSessionsByRecency = (db: Database, userId: string, now: Date) =>
+export const listActiveSessionsByRecency = (
+  db: Database,
+  userId: string,
+  now: Date,
+  idleTtlMs: number = SESSION_IDLE_TTL_MS,
+) =>
   db
     .select({
       id: sessions.id,
@@ -22,7 +27,7 @@ export const listActiveSessionsByRecency = (db: Database, userId: string, now: D
         eq(sessions.userId, userId),
         isNull(sessions.revokedAt),
         gt(sessions.expiresAt, now),
-        gt(sessions.lastUsedAt, new Date(now.getTime() - SESSION_IDLE_TTL_MS)),
+        gt(sessions.lastUsedAt, new Date(now.getTime() - idleTtlMs)),
       ),
     )
     .orderBy(asc(sessions.lastUsedAt));
@@ -82,6 +87,7 @@ export const findSessionByTokenHash = async (db: Database, tokenHash: string) =>
       expiresAt: sessions.expiresAt,
       revokedAt: sessions.revokedAt,
       userDeletedAt: users.deletedAt,
+      isDemo: users.isDemo,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))

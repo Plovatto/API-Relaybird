@@ -1,5 +1,10 @@
 import { v7 as uuidv7 } from 'uuid';
 import {
+  DEMO_MAX_ACTIVE_SESSIONS,
+  DEMO_SESSION_ABSOLUTE_TTL_MS,
+  DEMO_SESSION_IDLE_TTL_MS,
+} from '../../config/demo.js';
+import {
   MAX_ACTIVE_SESSIONS,
   SESSION_ABSOLUTE_TTL_MS,
   SESSION_IDLE_TTL_MS,
@@ -39,6 +44,27 @@ export interface CreatedSession {
   evictedSessionIds: string[];
 }
 
+interface SessionPolicy {
+  idleTtlMs: number;
+  absoluteTtlMs: number;
+  maxActive: number;
+}
+
+const REGULAR_POLICY: SessionPolicy = {
+  idleTtlMs: SESSION_IDLE_TTL_MS,
+  absoluteTtlMs: SESSION_ABSOLUTE_TTL_MS,
+  maxActive: MAX_ACTIVE_SESSIONS,
+};
+
+const DEMO_POLICY: SessionPolicy = {
+  idleTtlMs: DEMO_SESSION_IDLE_TTL_MS,
+  absoluteTtlMs: DEMO_SESSION_ABSOLUTE_TTL_MS,
+  maxActive: DEMO_MAX_ACTIVE_SESSIONS,
+};
+
+const sessionPolicyFor = (isDemo: boolean): SessionPolicy =>
+  isDemo ? DEMO_POLICY : REGULAR_POLICY;
+
 export interface SessionServiceDeps {
   db: Database;
   clock: Clock;
@@ -54,10 +80,12 @@ export const createSessionService = ({
     userId: string,
     client: ClientContext,
     executor: Database = db,
+    isDemo = false,
   ): Promise<CreatedSession> => {
     const now = clock();
-    const active = await listActiveSessionsByRecency(executor, userId, now);
-    const excess = active.length - (MAX_ACTIVE_SESSIONS - 1);
+    const policy = sessionPolicyFor(isDemo);
+    const active = await listActiveSessionsByRecency(executor, userId, now, policy.idleTtlMs);
+    const excess = active.length - (policy.maxActive - 1);
     const evictedSessionIds = active.slice(0, Math.max(excess, 0)).map((session) => session.id);
     if (evictedSessionIds.length > 0) {
       await revokeSessions(executor, evictedSessionIds, now);
@@ -71,7 +99,7 @@ export const createSessionService = ({
       ip: approximateIp(client.ip),
       createdAt: now,
       lastUsedAt: now,
-      expiresAt: new Date(now.getTime() + SESSION_ABSOLUTE_TTL_MS),
+      expiresAt: new Date(now.getTime() + policy.absoluteTtlMs),
     });
     return { token, evictedSessionIds };
   };
@@ -81,11 +109,13 @@ export const createSessionService = ({
     const session = await findSessionByTokenHash(db, hashToken(token));
     if (!session || session.revokedAt !== null || session.userDeletedAt !== null) return undefined;
     const idleMs = now.getTime() - session.lastUsedAt.getTime();
-    if (session.expiresAt <= now || idleMs >= SESSION_IDLE_TTL_MS) return undefined;
+    if (session.expiresAt <= now || idleMs >= sessionPolicyFor(session.isDemo).idleTtlMs) {
+      return undefined;
+    }
     if (idleMs >= SESSION_TOUCH_INTERVAL_MS) {
       await touchSession(db, session.id, now, new Date(now.getTime() - SESSION_TOUCH_INTERVAL_MS));
     }
-    return { userId: session.userId, sessionId: session.id };
+    return { userId: session.userId, sessionId: session.id, isDemo: session.isDemo };
   };
 
   const listActive = async (

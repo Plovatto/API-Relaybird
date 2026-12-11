@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { resolveLocale } from '../../lib/locale.js';
+import { DEMO_SESSION_ABSOLUTE_TTL_MS } from '../../config/demo.js';
 import { clearSessionCookie, setSessionCookie } from '../../lib/session-cookie.js';
 import { getAuth } from '../../middleware/authenticate.js';
 import { LoginBodySchema, SignupBodySchema } from './auth.model.js';
@@ -32,6 +33,15 @@ export const createAuthController = ({ service, secureCookie }: AuthControllerDe
     res.json(response);
   };
 
+  const demoLogin: RequestHandler = async (req, res) => {
+    const { body: response, sessionToken } = await service.demoLogin({
+      userAgent: req.get('user-agent'),
+      ip: req.ip,
+    });
+    setSessionCookie(res, sessionToken, secureCookie, DEMO_SESSION_ABSOLUTE_TTL_MS);
+    res.json(response);
+  };
+
   const logout: RequestHandler = async (req, res) => {
     await service.logout(req.auth);
     clearSessionCookie(res, secureCookie);
@@ -42,5 +52,5 @@ export const createAuthController = ({ service, secureCookie }: AuthControllerDe
     res.json(await service.getMe(getAuth(req).userId));
   };
 
-  return { signup, login, logout, me };
+  return { signup, login, demoLogin, logout, me };
 };
