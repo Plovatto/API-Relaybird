@@ -13,7 +13,12 @@ import {
 } from '../../src/database/schema/index.js';
 import { sharedDb, webOrigin } from '../fixtures/app.js';
 import { signUp } from '../helpers/auth.js';
-import { collect, emitWithAck, joinOrganization, openConversation } from '../helpers/socket-harness.js';
+import {
+  collect,
+  emitWithAck,
+  joinOrganization,
+  openConversation,
+} from '../helpers/socket-harness.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
 import { only } from '../helpers/rows.js';
 import { waitUntil } from '../helpers/waiting.js';
@@ -32,7 +37,10 @@ afterAll(async () => {
 const membershipIdOf = async (userId: string): Promise<string> =>
   only(await sharedDb().select().from(memberships).where(eq(memberships.userId, userId))).id;
 
-const seedConversation = async (organizationId: string, overrides: Partial<NewConversation> = {}) => {
+const seedConversation = async (
+  organizationId: string,
+  overrides: Partial<NewConversation> = {},
+) => {
   const visitor = buildVisitor(organizationId);
   await sharedDb().insert(visitors).values(visitor);
   const row = buildConversation(organizationId, visitor.id, overrides);
@@ -122,7 +130,10 @@ describe('message:send', () => {
       ok: false,
       code: 'NOT_FOUND',
     });
-    const stored = await sharedDb().select().from(messages).where(eq(messages.conversationId, foreign));
+    const stored = await sharedDb()
+      .select()
+      .from(messages)
+      .where(eq(messages.conversationId, foreign));
     expect(stored).toEqual([]);
   });
 

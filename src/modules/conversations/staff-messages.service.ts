@@ -11,10 +11,7 @@ import type {
 } from '../../sockets/staff-contracts.js';
 import type { StaffMessageInput } from '../../sockets/staff-port.js';
 import { findActiveMembership } from '../organizations/organizations.repository.js';
-import {
-  createConversationEvents,
-  type ConversationRealtime,
-} from './conversation-events.js';
+import { createConversationEvents, type ConversationRealtime } from './conversation-events.js';
 import { conversationsMessages } from './conversations.messages.js';
 import { touchLastMessage } from './conversations.repository.js';
 import { findMessageByClientId, insertAgentMessage } from './messages.repository.js';
@@ -47,14 +44,20 @@ const ACK_CODES: ReadonlySet<string> = new Set<StaffAckErrorCode>([
 ]);
 
 const toAckCode = (error: unknown): StaffAckErrorCode => {
-  if (error instanceof AppError && ACK_CODES.has(error.code)) return error.code as StaffAckErrorCode;
+  if (error instanceof AppError && ACK_CODES.has(error.code))
+    return error.code as StaffAckErrorCode;
   return 'INTERNAL_ERROR';
 };
 
 export const createStaffMessagesService = ({ db, clock, logger, realtime }: StaffMessagesDeps) => {
   const events = createConversationEvents(realtime);
 
-  const store = async ({ organizationId, conversationId, userId, message }: StaffMessageRequest) => {
+  const store = async ({
+    organizationId,
+    conversationId,
+    userId,
+    message,
+  }: StaffMessageRequest) => {
     const membership = await findActiveMembership(db, organizationId, userId);
     if (!membership || !can(membership.role, 'conversations:handle')) {
       throw membership ? new AppError(403, 'FORBIDDEN', messages.FORBIDDEN) : notFound();
@@ -63,7 +66,12 @@ export const createStaffMessagesService = ({ db, clock, logger, realtime }: Staf
     return db.transaction(async (tx) => {
       const locked = await lockConversation(tx, organizationId, conversationId);
       if (!locked) throw notFound();
-      const existing = await findMessageByClientId(tx, organizationId, conversationId, message.clientId);
+      const existing = await findMessageByClientId(
+        tx,
+        organizationId,
+        conversationId,
+        message.clientId,
+      );
       if (existing) {
         if (existing.authorType !== 'agent' || existing.authorMembershipId !== membershipId) {
           throw new AppError(400, 'VALIDATION_FAILED', messages.VALIDATION_FAILED);
@@ -71,13 +79,12 @@ export const createStaffMessagesService = ({ db, clock, logger, realtime }: Staf
         return { row: existing, membershipId, visitorId: locked.visitorId, created: false };
       }
       if (locked.status === 'closed') {
-        throw new AppError(
-          409,
-          'CONVERSATION_CLOSED',
-          conversationsMessages.CONVERSATION_CLOSED,
-        );
+        throw new AppError(409, 'CONVERSATION_CLOSED', conversationsMessages.CONVERSATION_CLOSED);
       }
-      if (!message.isInternalNote && (locked.status !== 'assigned' || locked.assignedTo !== membershipId)) {
+      if (
+        !message.isInternalNote &&
+        (locked.status !== 'assigned' || locked.assignedTo !== membershipId)
+      ) {
         throw new AppError(403, 'FORBIDDEN', messages.FORBIDDEN);
       }
       const now = clock();
@@ -126,7 +133,10 @@ export const createStaffMessagesService = ({ db, clock, logger, realtime }: Staf
       return { ok: true, ...sent };
     } catch (error) {
       if (!(error instanceof AppError)) {
-        logger.error({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'staff message failed');
+        logger.error(
+          { errorName: error instanceof Error ? error.name : 'UnknownError' },
+          'staff message failed',
+        );
       }
       return { ok: false, code: toAckCode(error) };
     }
