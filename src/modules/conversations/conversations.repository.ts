@@ -63,6 +63,19 @@ export const findOpenForVisitor = async (
   return row;
 };
 
+export const findConversationOrganization = async (
+  db: Database,
+  organizationId: string,
+  conversationId: string,
+): Promise<string | undefined> => {
+  const [row] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(scoped(db, organizationId).within(conversations, eq(conversations.id, conversationId)))
+    .limit(1);
+  return row ? organizationId : undefined;
+};
+
 export const createForVisitor = async (
   db: Database,
   organizationId: string,

@@ -122,6 +122,26 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ conversationId }) => ({ params: { id: conversationId } }),
     true,
   ),
+  'POST /api/orgs/{orgId}/conversations/{id}/claim': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/conversations/{id}/release': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/conversations/{id}/return-to-ai': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/conversations/{id}/close': guarded(
+    'conversations:handle',
+    ({ conversationId }) => ({ params: { id: conversationId } }),
+    true,
+  ),
   'GET /api/orgs/{orgId}/assistant': guarded('assistant:read'),
   'PUT /api/orgs/{orgId}/assistant': guarded('assistant:write', () => ({
     params: {},
