@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Logger } from 'pino';
 import { v7 as uuidv7 } from 'uuid';
+import { DEMO_ACCOUNT_EMAIL } from '../src/config/demo.js';
 import { parseEnv } from '../src/config/env.js';
 import { createLogger } from '../src/config/logger.js';
 import { createDatabase, createPool, type Database } from '../src/database/client.js';
@@ -24,6 +25,9 @@ import {
   createInlineExtractor,
   type TextExtractor,
 } from '../src/modules/documents/extraction/text-extractor.js';
+import { ensureDemoAccount } from '../src/modules/demo/demo-account.js';
+import { countConversations } from '../src/modules/demo/sample-conversations.repository.js';
+import { insertSampleConversations } from '../src/modules/demo/sample-conversations.js';
 import {
   findOrganizationBySlug,
   insertMembership,
@@ -227,6 +231,18 @@ export const seedDemoOrganization = async (deps: SeedDeps): Promise<SeedResult> 
     }),
   });
   await drainJobs(worker);
+  const sampleConversations = await db.transaction(async (tx) => {
+    const account = await ensureDemoAccount(tx, {
+      organizationId: organization.id,
+      passwordHasher: deps.passwordHasher,
+    });
+    if ((await countConversations(tx, organization.id)) > 0) return 0;
+    return insertSampleConversations(tx, {
+      organizationId: organization.id,
+      agentMembershipId: account.membershipId,
+      now: clock(),
+    });
+  });
   const { items } = await documents.list(organization.id, { limit: DOCUMENT_LIST_LIMIT });
   const result = {
     organizationId: organization.id,
@@ -237,6 +253,8 @@ export const seedDemoOrganization = async (deps: SeedDeps): Promise<SeedResult> 
     {
       organizationId: organization.id,
       widgetPublicKey,
+      demoAccount: DEMO_ACCOUNT_EMAIL,
+      sampleConversations,
       documents: result.documents.length,
       ready: result.documents.filter(({ status }) => status === 'ready').length,
       failed: result.documents.filter(({ status }) => status === 'failed').length,

@@ -4,6 +4,7 @@ import { WEBHOOK_DELIVER_JOB } from '../config/webhooks.js';
 import type { Database } from '../database/client.js';
 import type { Clock } from '../lib/clock.js';
 import type { LlmProvider } from '../llm/types.js';
+import type { StripeGateway } from '../modules/billing/index.js';
 import {
   createDocumentIngestionHandler,
   DOCUMENT_INGEST_HANDLER_OPTIONS,
@@ -35,6 +36,7 @@ export interface JobHandlerDeps {
   logger: Logger;
   embedDailyLimit: number;
   webhookDelivery?: { encryptionKey: string; allowLoopback: boolean };
+  stripe?: StripeGateway;
 }
 
 export const registerJobHandlers = ({
@@ -44,7 +46,7 @@ export const registerJobHandlers = ({
   ...ingestion
 }: JobHandlerDeps): HandlerRegistry => {
   const registry = new HandlerRegistry()
-    .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage))
+    .register(ORGANIZATION_PURGE_JOB, createOrganizationPurgeHandler(db, storage, ingestion.logger))
     .register(STORAGE_DELETE_JOB, createStorageDeleteHandler(storage))
     .register(
       DOCUMENT_INGEST_JOB.type,

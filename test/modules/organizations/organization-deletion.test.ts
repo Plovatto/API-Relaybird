@@ -1,7 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { memberships, organizations, type Role } from '../../../src/database/schema/index.js';
+import {
+  auditEvents,
+  memberships,
+  organizations,
+  type Role,
+} from '../../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp, TEST_PASSWORD } from '../../helpers/auth.js';
 import { buildMembership } from '../../helpers/identity-rows.js';
@@ -75,6 +80,39 @@ describe('DELETE /api/orgs/:orgId', () => {
     expect(response.status).toBe(401);
     expect(response.body).toMatchObject({ code: 'INVALID_CREDENTIALS' });
     expect((await storedOrganization(id)).deletedAt).toBeNull();
+  });
+
+  it('RF-ORG-11 deleting an organization records org.deleted with actor and ip in the same transaction', async () => {
+    const app = buildTestApp();
+    const owner = await signUp(app);
+    const { id, name } = owner.body.organization;
+
+    await deleteOrganization(app, id, owner.cookie, { name, password: TEST_PASSWORD });
+
+    const events = await sharedDb()
+      .select()
+      .from(auditEvents)
+      .where(and(eq(auditEvents.organizationId, id), eq(auditEvents.type, 'org.deleted')));
+    expect(events).toHaveLength(1);
+    expect(only(events)).toMatchObject({
+      actorUserId: owner.body.user.id,
+      metadata: {},
+      ip: expect.any(String) as string,
+    });
+  });
+
+  it('RF-ORG-11 a failed deletion records nothing', async () => {
+    const app = buildTestApp();
+    const owner = await signUp(app);
+    const { id, name } = owner.body.organization;
+
+    await deleteOrganization(app, id, owner.cookie, { name, password: 'wrong-password-123' });
+
+    const events = await sharedDb()
+      .select()
+      .from(auditEvents)
+      .where(and(eq(auditEvents.organizationId, id), eq(auditEvents.type, 'org.deleted')));
+    expect(events).toEqual([]);
   });
 
   it('RF-ORG-10 rejects a body without name or password', async () => {
