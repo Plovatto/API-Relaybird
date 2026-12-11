@@ -26,6 +26,7 @@ export interface EvalDeps {
   logger: Logger;
   provider: Env['LLM_PROVIDER'];
   platformDailyLlmLimit: number;
+  platformDailyEmbedLimit: number;
   allowFake?: boolean;
   delayMs?: number;
   sleep?: (ms: number) => Promise<void>;
@@ -49,6 +50,7 @@ export const runEvaluation = async (deps: EvalDeps): Promise<EvalResult> => {
     logger,
     provider,
     platformDailyLlmLimit,
+    platformDailyEmbedLimit,
     allowFake = false,
     delayMs = 0,
     sleep,
@@ -67,7 +69,13 @@ export const runEvaluation = async (deps: EvalDeps): Promise<EvalResult> => {
     throw new Error('the demo organization was not found; run npm run db:seed first');
   }
   const cases = await loadEvaluationCases(casesDirectory);
-  const engine = createAnswerEngine({ db, llm, clock, logger, limits: { platformDailyLlmLimit } });
+  const engine = createAnswerEngine({
+    db,
+    llm,
+    clock,
+    logger,
+    limits: { platformDailyLlmLimit, platformDailyEmbedLimit },
+  });
   const scores = await runEvaluationCases(
     {
       engine,
@@ -114,6 +122,7 @@ const runFromEnvironment = async (): Promise<void> => {
       logger: createLogger({ level: env.LOG_LEVEL }),
       provider: env.LLM_PROVIDER,
       platformDailyLlmLimit: env.PLATFORM_DAILY_LLM_LIMIT,
+      platformDailyEmbedLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
       allowFake: process.argv.includes('--allow-fake'),
       delayMs,
       ...(env.DEMO_ORG_SLUG === undefined ? {} : { slug: env.DEMO_ORG_SLUG }),

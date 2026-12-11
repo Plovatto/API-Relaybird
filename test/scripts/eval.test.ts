@@ -57,6 +57,7 @@ const buildEvalDeps = async (
   provider: 'fake',
   allowFake: true,
   platformDailyLlmLimit: PLATFORM_LIMIT,
+  platformDailyEmbedLimit: PLATFORM_LIMIT,
   slug,
   reportPath: await reportPathInTemporaryDirectory(),
   ...overrides,

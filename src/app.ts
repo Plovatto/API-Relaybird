@@ -179,7 +179,10 @@ export const createApp = ({
     llm,
     clock,
     logger,
-    limits: { platformDailyLlmLimit: env.PLATFORM_DAILY_LLM_LIMIT },
+    limits: {
+      platformDailyLlmLimit: env.PLATFORM_DAILY_LLM_LIMIT,
+      platformDailyEmbedLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
+    },
   });
   app.use(createAssistantModule({ db, clock, audit, engine }).router);
   app.use(
