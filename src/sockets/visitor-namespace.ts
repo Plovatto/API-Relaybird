@@ -14,6 +14,7 @@ import {
   createKeyedEventLimiter,
   type KeyedEventLimiter,
 } from './event-limiter.js';
+import { checkOutboundPayload } from './outbound-payload.js';
 import { asAck, handshakeError, type NoEvents, type ServerEvents } from './socket-types.js';
 import {
   VISITOR_EVENTS,
@@ -227,21 +228,14 @@ export const registerVisitorNamespace = (
 
   return {
     publishToVisitor: (visitorId, event, payload) => {
-      const schema = visitorServerPayloadSchema(event);
-      if (!schema) {
-        logger.error({ event }, 'visitor event refused: unknown event');
-        return;
-      }
-      const parsed = schema.safeParse(payload);
-      if (!parsed.success) {
-        const issues = parsed.error.issues.map(({ code, path }) => ({
-          code,
-          path: path.map(String).join('.'),
-        }));
-        logger.error({ event, issues }, 'visitor event refused: invalid payload');
-        return;
-      }
-      namespace.to(visitorRoom(visitorId)).emit(event, parsed.data);
+      const checked = checkOutboundPayload(
+        logger,
+        'visitor',
+        visitorServerPayloadSchema(event),
+        event,
+        payload,
+      );
+      if (checked.ok) namespace.to(visitorRoom(visitorId)).emit(event, checked.data);
     },
     disconnectVisitors: (orgId) => {
       revocations += 1;
