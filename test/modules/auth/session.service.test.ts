@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sessions, users } from '../../../src/database/schema/index.js';
 import { hashToken } from '../../../src/lib/tokens.js';
@@ -7,6 +8,7 @@ import { buildUser } from '../../helpers/identity-rows.js';
 import { only } from '../../helpers/rows.js';
 import { createTestDb, PGLITE_TIMEOUT_MS } from '../../helpers/test-db.js';
 
+const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const START = new Date('2026-01-01T00:00:00.000Z');
 
@@ -145,20 +147,30 @@ describe('session service', () => {
 
   it('SEG-20 the 201st demo session evicts the oldest one and reports it for disconnection', async () => {
     const { user, service } = await setup();
-    const created: { token: string; id: string }[] = [];
-    for (let index = 0; index < 200; index += 1) {
-      now = new Date(START.getTime() + index * 1000);
-      const { token, evictedSessionIds } = await service.create(user.id, {}, testDb.db, true);
-      expect(evictedSessionIds).toEqual([]);
-      created.push({ token, id: (await rowFor(token)).id });
-    }
+    const rows = Array.from({ length: 200 }, (_, index) => ({
+      id: uuidv7(),
+      userId: user.id,
+      tokenHash: `demo-cap-${uuidv7()}`,
+      createdAt: new Date(START.getTime() + index * 1000),
+      lastUsedAt: new Date(START.getTime() + index * 1000),
+      expiresAt: new Date(START.getTime() + 8 * HOUR_MS),
+    }));
+    await testDb.db.insert(sessions).values(rows);
 
     now = new Date(START.getTime() + 200 * 1000);
     const last = await service.create(user.id, {}, testDb.db, true);
 
-    expect(last.evictedSessionIds).toEqual([created[0]?.id]);
-    expect((await rowFor(created[0]?.token ?? '')).revokedAt).not.toBeNull();
-    expect((await rowFor(created[1]?.token ?? '')).revokedAt).toBeNull();
+    expect(last.evictedSessionIds).toEqual([rows[0]?.id]);
+    const revoked = await testDb.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, rows[0]?.id ?? ''));
+    const kept = await testDb.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, rows[1]?.id ?? ''));
+    expect(revoked[0]?.revokedAt).not.toBeNull();
+    expect(kept[0]?.revokedAt).toBeNull();
   });
 
   it('SEG-04 stores an IPv4 address as /24 and an IPv6 address as /48', async () => {

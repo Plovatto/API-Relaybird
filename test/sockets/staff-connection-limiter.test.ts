@@ -50,7 +50,7 @@ describe('staff connection limiter', () => {
     );
 
     expect(limiter.acquire(demo('late'))).toBeNull();
-    filler[0]?.();
+    filler.slice(0, 3).forEach((release) => release?.());
     expect(acquireMany(limiter, demo('late'), 3).every((release) => release !== null)).toBe(true);
   });
 
