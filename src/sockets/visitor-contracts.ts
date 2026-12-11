@@ -21,6 +21,7 @@ export const VISITOR_EVENTS = {
   messageDone: 'message:done',
   typing: 'typing',
   conversationStatus: 'conversation:status',
+  conversationSeen: 'conversation:seen',
 } as const;
 
 export const FIRST_NAME_PATTERN = /^[\p{L}\p{M}'’-]{1,40}$/u;
@@ -84,6 +85,8 @@ export const VisitorConversationStatusPayloadSchema = z.strictObject({
   agentName: z.string().regex(FIRST_NAME_PATTERN).optional(),
 });
 
+const VisitorConversationSeenPayloadSchema = z.strictObject({});
+
 export const VisitorMessageSendAckSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), message: VisitorMessageSchema }),
   z.strictObject({
@@ -130,6 +133,12 @@ export const visitorEventContracts: SocketEventContracts = {
     direction: 'server-to-client',
     description: 'The conversation status changed; agentName is the first name of the agent.',
     payload: VisitorConversationStatusPayloadSchema,
+  },
+  [VISITOR_EVENTS.conversationSeen]: {
+    direction: 'client-to-server',
+    description:
+      'The widget panel is open and visible: the open conversation is marked as seen by the visitor (at most one per 2 seconds per socket, extra events are dropped). The payload is empty.',
+    payload: VisitorConversationSeenPayloadSchema,
   },
 };
 
