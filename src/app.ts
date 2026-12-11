@@ -18,6 +18,7 @@ import type { PasswordHasher } from './lib/password.js';
 import type { HostResolver } from './lib/ssrf-guard.js';
 import { createDocsRouter } from './openapi/index.js';
 import { noopRealtimeHub, type RealtimeHub } from './sockets/index.js';
+import { createAnalyticsModule } from './modules/analytics/index.js';
 import { createAnswerEngine, createAssistantModule } from './modules/assistant/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
@@ -157,6 +158,7 @@ export const createApp = ({
       .router,
   );
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
+  app.use(createAnalyticsModule({ db, clock }).router);
   const engine = createAnswerEngine({
     db,
     llm,
