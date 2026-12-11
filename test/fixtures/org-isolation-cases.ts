@@ -60,6 +60,7 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     call: () => ({ params: {}, body: { displayName: 'Another name' } }),
   },
   'GET /api/orgs/{orgId}/presence': guarded('conversations:read'),
+  'GET /api/orgs/{orgId}/analytics': guarded('analytics:read'),
   'POST /api/orgs/{orgId}/members/me/leave': {
     permission: null,
     withoutPermissionBecause:

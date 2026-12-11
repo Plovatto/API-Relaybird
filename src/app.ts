@@ -23,6 +23,7 @@ import {
   type RealtimeHub,
   type StaffSocketPort,
 } from './sockets/index.js';
+import { createAnalyticsModule } from './modules/analytics/index.js';
 import { createAnswerEngine, createAssistantModule } from './modules/assistant/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
@@ -176,6 +177,7 @@ export const createApp = ({
     }).router,
   );
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
+  app.use(createAnalyticsModule({ db, clock }).router);
   const engine = createAnswerEngine({
     db,
     llm,

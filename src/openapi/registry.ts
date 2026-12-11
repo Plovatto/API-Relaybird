@@ -1,5 +1,6 @@
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from '../lib/zod.js';
+import { registerAnalyticsOpenApi } from '../modules/analytics/index.js';
 import { registerAssistantOpenApi } from '../modules/assistant/index.js';
 import { registerAuditOpenApi } from '../modules/audit/index.js';
 import { registerAuthOpenApi } from '../modules/auth/index.js';
@@ -62,6 +63,7 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerInvitesOpenApi(registry);
   registerDocumentsOpenApi(registry);
   registerFaqOpenApi(registry);
+  registerAnalyticsOpenApi(registry);
   registerAssistantOpenApi(registry);
   registerWidgetSettingsOpenApi(registry);
   registerWebhookEndpointsOpenApi(registry);
