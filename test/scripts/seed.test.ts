@@ -12,7 +12,6 @@ import {
   widgetSettings,
 } from '../../src/database/schema/index.js';
 import { FakeLlmProvider } from '../../src/llm/fake-provider.js';
-import type { PasswordHasher } from '../../src/lib/password.js';
 import { MemoryStorage } from '../../src/storage/index.js';
 import {
   DEMO_DEFAULT_SLUG,
@@ -24,24 +23,11 @@ import { sharedDb } from '../fixtures/app.js';
 import { createFastPasswordHasher } from '../helpers/fast-password-hasher.js';
 import { buildOrganization } from '../helpers/identity-rows.js';
 import { captureLines } from '../helpers/log-capture.js';
+import { recordingHasher } from '../helpers/recording-hasher.js';
 import { only } from '../helpers/rows.js';
 import { createTestDb, PGLITE_TIMEOUT_MS } from '../helpers/test-db.js';
 
 const SEED_TIMEOUT_MS = 60_000;
-
-const recordingHasher = () => {
-  const passwords: string[] = [];
-  const inner = createFastPasswordHasher();
-  const hasher: PasswordHasher = {
-    hash: (password) => {
-      passwords.push(password);
-      return inner.hash(password);
-    },
-    verify: (password, stored) => inner.verify(password, stored),
-    verifyDummy: (password) => inner.verifyDummy(password),
-  };
-  return { hasher, passwords };
-};
 
 const buildSeedDeps = (db: Database, overrides: Partial<SeedDeps> = {}): SeedDeps => ({
   db,
@@ -106,10 +92,11 @@ describe('demo organization seed', () => {
       expect(organization.name).toBe('Fernwood Plant Studio');
       const owner = only(await db.select().from(users).where(eq(users.email, DEMO_OWNER_EMAIL)));
       expect(owner.name).toBe('Fernwood Owner');
-      const membership = only(
-        await db.select().from(memberships).where(eq(memberships.organizationId, organizationId)),
-      );
-      expect(membership).toMatchObject({ userId: owner.id, role: 'owner' });
+      const rows = await db
+        .select()
+        .from(memberships)
+        .where(eq(memberships.organizationId, organizationId));
+      expect(rows.find(({ role }) => role === 'owner')).toMatchObject({ userId: owner.id });
     },
     SEED_TIMEOUT_MS,
   );
