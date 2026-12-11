@@ -8,10 +8,13 @@ import { Worker } from './jobs/index.js';
 import { registerJobHandlers } from './jobs/register-handlers.js';
 import { systemClock } from './lib/clock.js';
 import { createPasswordHasher } from './lib/password.js';
+import { systemTimers } from './lib/timers.js';
 import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
 import {
+  createInactivityPort,
+  createInactivitySweeper,
   createStaffConversationAccess,
   createVisitorMessagingPort,
 } from './modules/conversations/index.js';
@@ -71,6 +74,7 @@ const storage = createStorage(env);
 const realtimeHub = createLateBoundRealtimeHub();
 const visitorMessaging = createVisitorMessagingPort(systemClock);
 const staffSockets = createStaffSocketPort(systemClock);
+const inactivity = createInactivityPort();
 
 const app = createApp({
   env,
@@ -81,6 +85,7 @@ const app = createApp({
   passwordHasher: createPasswordHasher(),
   realtime: realtimeHub,
   visitorMessaging,
+  inactivity,
 });
 
 const httpServer = createServer(app);
@@ -100,6 +105,15 @@ const realtime = createRealtimeServer(httpServer, {
 
 realtimeHub.bind(realtime.hub);
 
+const sweeper = createInactivitySweeper({
+  db,
+  clock: systemClock,
+  timers: systemTimers,
+  realtime: realtimeHub,
+  logger,
+});
+inactivity.bind(sweeper.poke);
+
 const registry = registerJobHandlers({
   db,
   storage,
@@ -117,6 +131,7 @@ const worker = new Worker({ db, registry, logger });
 const server = httpServer.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, 'server listening');
   worker.start();
+  sweeper.start();
 });
 
 let shuttingDown = false;
@@ -128,6 +143,7 @@ const shutdown = async (signal: string): Promise<void> => {
   shuttingDown = true;
   logger.info({ signal }, 'shutdown started');
   await worker.stop();
+  await sweeper.stop();
   const closing = realtime.close();
   server.closeIdleConnections();
   await closing;
