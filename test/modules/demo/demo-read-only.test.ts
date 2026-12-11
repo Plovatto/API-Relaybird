@@ -143,7 +143,7 @@ describe('demo user guard', () => {
     cookie = sessionCookie(response).split(';')[0] ?? '';
   });
 
-  const asDemo = (method: 'post' | 'patch' | 'delete', path: string, body?: object) => {
+  const asDemo = (method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object) => {
     const call = request(app)[method](path).set('Origin', webOrigin).set('Cookie', cookie);
     return body ? call.send(body) : call;
   };
@@ -161,6 +161,7 @@ describe('demo user guard', () => {
     ['post', '/api/orgs', { name: 'Another studio' }],
     ['post', '/api/invites/some-token/accept', undefined],
     ['patch', '/api/me', { name: 'New Name' }],
+    ['get', '/api/me/export', undefined],
   ] as const)('RF-UI-06 the demo user cannot %s %s', async (method, path, body) => {
     const response = await asDemo(method, path, body);
 
