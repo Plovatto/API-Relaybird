@@ -8,6 +8,7 @@ import { parseEnv } from '../../src/config/env.js';
 import { createLogger } from '../../src/config/logger.js';
 import type { Database } from '../../src/database/client.js';
 import { createStaffConversationAccess } from '../../src/modules/conversations/index.js';
+import type { MembershipLookup } from '../../src/middleware/org-access.js';
 import { createSessionService } from '../../src/modules/auth/session.service.js';
 import { createOrganizationsService } from '../../src/modules/organizations/organizations.service.js';
 import { createVisitorSocketAccess } from '../../src/modules/widget/index.js';
@@ -61,6 +62,7 @@ export const startSocketServerOn = async (
   appOverrides: Partial<Omit<AppDeps, 'env' | 'clock' | 'realtime'>> = {},
   visitorOverrides: Partial<VisitorSocketDeps> = {},
   logger: Logger = createLogger({ level: 'silent' }),
+  wrapMembership: (lookup: MembershipLookup) => MembershipLookup = (lookup) => lookup,
 ): Promise<SocketTestServer> => {
   const hub = createLateBoundRealtimeHub();
   const app = buildAppOn(db, { ...appOverrides, clock, realtime: hub });
@@ -70,7 +72,7 @@ export const startSocketServerOn = async (
     env: parseEnv(validEnvSource()),
     logger,
     sessions: createSessionService({ db, clock }),
-    resolveMembership: createOrganizationsService({ db }).resolveMembership,
+    resolveMembership: wrapMembership(createOrganizationsService({ db }).resolveMembership),
     visitors: { ...createVisitorSocketAccess(db), ...visitorOverrides },
     staff: { port: staffPort, ...createStaffConversationAccess(db) },
     clock,

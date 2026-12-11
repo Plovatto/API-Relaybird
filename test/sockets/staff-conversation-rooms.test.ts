@@ -43,6 +43,15 @@ beforeAll(async () => {
     () => now,
     {},
     createLogger({ level: 'debug', destination: logs.destination }),
+    (lookup) => async (organizationId, userId) => {
+      const membership = await lookup(organizationId, userId);
+      const hold = membershipHold;
+      if (hold) {
+        hold.reached = true;
+        await hold.opened;
+      }
+      return membership;
+    },
   );
   server.staffPort.bind({
     handleTyping: (input) => {
@@ -84,6 +93,34 @@ const seedConversation = async (organizationId: string) => {
     .insert(conversations)
     .values(buildConversation(organizationId, visitorId, { id }));
   return id;
+};
+
+const removeMembership = (organizationId: string, userId: string) =>
+  sharedDb()
+    .delete(memberships)
+    .where(and(eq(memberships.organizationId, organizationId), eq(memberships.userId, userId)));
+
+interface MembershipHold {
+  reached: boolean;
+  open: () => void;
+  opened: Promise<void>;
+}
+
+let membershipHold: MembershipHold | undefined;
+
+const holdMembershipLookups = (): MembershipHold => {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  const hold = { reached: false, open, opened };
+  membershipHold = hold;
+  return hold;
+};
+
+const releaseMembershipLookups = (hold: MembershipHold): void => {
+  membershipHold = undefined;
+  hold.open();
 };
 
 const delta = (conversationId: string, text = 'part') => ({
@@ -277,11 +314,7 @@ describe('conversation rooms', () => {
     server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
     await waitUntil(() => deltas.length === 1);
 
-    await sharedDb()
-      .delete(memberships)
-      .where(
-        and(eq(memberships.organizationId, orgId), eq(memberships.userId, agent.body.user.id)),
-      );
+    await removeMembership(orgId, agent.body.user.id);
     await reconnectAfterDrop(client);
     await pause(150);
     server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
@@ -518,14 +551,7 @@ describe('recovery after a revocation', () => {
 
   it('SEG-04 RF-ORG-07 a removed member replays nothing published while the transport was down', async () => {
     const dropped = await droppedFollower();
-    await sharedDb()
-      .delete(memberships)
-      .where(
-        and(
-          eq(memberships.organizationId, dropped.orgId),
-          eq(memberships.userId, dropped.agent.body.user.id),
-        ),
-      );
+    await removeMembership(dropped.orgId, dropped.agent.body.user.id);
     server.hub.detachMember(dropped.agent.body.user.id, dropped.orgId);
 
     publishWhileDropped(dropped.orgId, dropped.conversationId);
@@ -563,5 +589,53 @@ describe('recovery after a revocation', () => {
 
     await waitUntil(() => dropped.deltas.length === 2 && dropped.probes.length === 1);
     expect(dropped.client.recovered).toBe(true);
+  });
+
+  it('SEG-04 RF-ORG-07 a member removed while org:join is looking the membership up does not join', async () => {
+    const owner = await signUp(server.app);
+    const orgId = owner.body.organization.id;
+    const agent = await memberOf(orgId, 'agent');
+    const conversationId = await seedConversation(orgId);
+    const client = await connected(agent.cookie);
+    const probes = collect(client, 'probe');
+    const hold = holdMembershipLookups();
+
+    const joining = joinOrganization(client, orgId);
+    await waitUntil(() => hold.reached);
+    await removeMembership(orgId, agent.body.user.id);
+    server.hub.detachMember(agent.body.user.id, orgId);
+    releaseMembershipLookups(hold);
+    const ack = await joining;
+    server.hub.publishToOrganization(orgId, 'probe', { secret: true });
+    await pause(150);
+
+    expect(ack).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(probes).toEqual([]);
+    expect(await openConversation(client, conversationId)).toEqual({
+      ok: false,
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('SEG-04 RF-ORG-07 a member removed while a recovery revalidates keeps no room', async () => {
+    const dropped = await droppedFollower();
+    const hold = holdMembershipLookups();
+
+    const resumed = server.resume(dropped.client);
+    await waitUntil(() => hold.reached);
+    await removeMembership(dropped.orgId, dropped.agent.body.user.id);
+    server.hub.detachMember(dropped.agent.body.user.id, dropped.orgId);
+    releaseMembershipLookups(hold);
+    await resumed;
+    await pause(200);
+    publishWhileDropped(dropped.orgId, dropped.conversationId);
+    await pause(150);
+
+    expect(dropped.deltas).toHaveLength(1);
+    expect(dropped.probes).toEqual([]);
+    expect(await openConversation(dropped.client, dropped.conversationId)).toEqual({
+      ok: false,
+      code: 'NOT_FOUND',
+    });
   });
 });
