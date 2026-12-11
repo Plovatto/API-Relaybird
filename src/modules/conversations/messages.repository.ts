@@ -18,6 +18,7 @@ import type { SystemMessageKey } from './system-messages.js';
 export interface NewSystemMessage {
   conversationId: string;
   key: SystemMessageKey;
+  authorMembershipId?: string;
   now: Date;
 }
 
@@ -44,13 +45,14 @@ export interface ConversationTurn {
 export const insertSystemMessage = async (
   db: Database,
   organizationId: string,
-  { conversationId, key, now }: NewSystemMessage,
+  { conversationId, key, authorMembershipId, now }: NewSystemMessage,
 ): Promise<Message> => {
   const [row] = await scoped(db, organizationId).insert(messages, [
     {
       id: uuidv7(),
       conversationId,
       authorType: 'system',
+      authorMembershipId: authorMembershipId ?? null,
       content: key,
       status: 'final',
       createdAt: now,
