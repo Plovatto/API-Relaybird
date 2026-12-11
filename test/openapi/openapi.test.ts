@@ -18,6 +18,19 @@ describe('docs', () => {
     expect(Object.keys(document.paths['/health']?.get?.responses ?? {})).toEqual(['200', '503']);
   });
 
+  it('RNF-12 documents the internal metrics route behind the bearer scheme', async () => {
+    const response = await request(buildTestApp()).get('/docs/openapi.json');
+
+    expect(response.body).toMatchObject({
+      paths: {
+        '/internal/metrics': {
+          get: { tags: ['internal'], security: [{ bearerAuth: [] }] },
+        },
+      },
+      components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } } },
+    });
+  });
+
   it('documents the shared error body', async () => {
     const response = await request(buildTestApp()).get('/docs/openapi.json');
 

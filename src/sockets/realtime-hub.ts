@@ -13,12 +13,18 @@ import type { RecoveryGuard } from './recovery-guard.js';
 import type { StaffNamespace, StaffSocket } from './realtime-server.js';
 import type { VisitorHub } from './visitor-namespace.js';
 
+interface SocketCounts {
+  staff: number;
+  visitor: number;
+}
+
 export interface RealtimeHub {
   publishToOrganization(orgId: string, event: string, payload: unknown): void;
   publishToConversation(conversationId: string, event: string, payload: unknown): void;
   publishToVisitor(visitorId: string, event: string, payload: unknown): void;
   countOrganizationSockets(orgId: string): number;
   countOnlineMembers(orgId: string): number;
+  countSockets(): SocketCounts;
   disconnectSessions(sessionIds: readonly string[]): void;
   detachMember(userId: string, orgId: string): void;
   closeOrganization(orgId: string): void;
@@ -31,6 +37,7 @@ export const noopRealtimeHub: RealtimeHub = {
   publishToVisitor: () => undefined,
   countOrganizationSockets: () => 0,
   countOnlineMembers: () => 0,
+  countSockets: () => ({ staff: 0, visitor: 0 }),
   disconnectSessions: () => undefined,
   detachMember: () => undefined,
   closeOrganization: () => undefined,
@@ -55,6 +62,7 @@ export const createLateBoundRealtimeHub = (): LateBoundRealtimeHub => {
     },
     countOrganizationSockets: (orgId) => target.countOrganizationSockets(orgId),
     countOnlineMembers: (orgId) => target.countOnlineMembers(orgId),
+    countSockets: () => target.countSockets(),
     disconnectSessions: (sessionIds) => {
       target.disconnectSessions(sessionIds);
     },
@@ -121,6 +129,7 @@ export const createNamespaceRealtimeHub = (
     countOrganizationSockets: (orgId) =>
       namespace.adapter.rooms.get(organizationRoom(orgId))?.size ?? 0,
     countOnlineMembers: () => 0,
+    countSockets: () => ({ staff: namespace.sockets.size, visitor: visitors.countSockets() }),
     disconnectSessions: (sessionIds) => {
       if (sessionIds.length === 0) return;
       recoveryGuard.revokeSessions(sessionIds);

@@ -10,6 +10,7 @@ import {
   isVisitorToken,
   normalizeRecoveryCode,
   RECOVERY_CODE_ALPHABET,
+  tokensMatch,
 } from '../../src/lib/tokens.js';
 
 const keyA = Buffer.alloc(32, 1).toString('base64');
@@ -105,5 +106,15 @@ describe('recovery codes', () => {
     expect(createRecoveryCodeHasher(keyA).hash(code)).toBe(
       createRecoveryCodeHasher(keyA).hash(code),
     );
+  });
+});
+
+describe('token comparison', () => {
+  it('SEG-16 matches equal tokens and rejects other values of any length', () => {
+    expect(tokensMatch('operator-token', 'operator-token')).toBe(true);
+    expect(tokensMatch('operator-token', 'operator-tokeN')).toBe(false);
+    expect(tokensMatch('operator-token', 'operator-token-longer')).toBe(false);
+    expect(tokensMatch('operator-token', '')).toBe(false);
+    expect(tokensMatch('', '')).toBe(false);
   });
 });
