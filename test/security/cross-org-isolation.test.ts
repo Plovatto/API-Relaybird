@@ -19,7 +19,6 @@ import { ORG_ISOLATION_CASES, type ResourceIds } from '../fixtures/org-isolation
 import { signUp } from '../helpers/auth.js';
 import { buildExport } from '../helpers/export-rows.js';
 import { buildMembership } from '../helpers/identity-rows.js';
-import { buildExport } from '../helpers/export-rows.js';
 import { buildDocument, buildFaqEntry } from '../helpers/knowledge-rows.js';
 import {
   callOperation,
