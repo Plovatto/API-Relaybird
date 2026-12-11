@@ -30,3 +30,4 @@ export const createAssistantModule = (deps: AssistantModuleDeps): { router: Rout
 export { registerAssistantOpenApi } from './assistant.openapi.js';
 export { getAssistantSettings } from './assistant.service.js';
 export { createAnswerEngine } from './answer-engine.js';
+export { getUsage, usagePeriod } from './quota.js';

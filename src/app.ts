@@ -10,7 +10,7 @@ import {
 } from './config/limits.js';
 import { METRICS_RATE_LIMIT } from './config/metrics.js';
 import { VISITOR_SESSION_RATE_LIMIT, WIDGET_CONFIG_RATE_LIMIT } from './config/widget.js';
-import type { Env } from './config/env.js';
+import { billingConfigured, type Env } from './config/env.js';
 import type { Database } from './database/client.js';
 import type { LlmProvider } from './llm/types.js';
 import { systemClock, type Clock } from './lib/clock.js';
@@ -28,7 +28,7 @@ import { createAnalyticsModule } from './modules/analytics/index.js';
 import { createAnswerEngine, createAssistantModule } from './modules/assistant/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
-import type { StripeGateway } from './modules/billing/index.js';
+import { createBillingModule, type StripeGateway } from './modules/billing/index.js';
 import {
   createStaffConversationsModule,
   createStaffConversationDetailModule,
@@ -173,6 +173,7 @@ export const createApp = ({
   app.use(createAuditModule({ db, service: audit }).router);
   app.use(createMembersModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   app.use(createPresenceModule(presence).router);
+  app.use(createBillingModule({ db, clock, billingConfigured: billingConfigured(env) }).router);
   app.use(
     createDocumentsModule({
       db,

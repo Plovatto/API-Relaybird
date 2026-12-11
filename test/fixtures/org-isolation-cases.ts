@@ -41,6 +41,7 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     true,
   ),
   'GET /api/orgs/{orgId}/audit': guarded('audit:read'),
+  'GET /api/orgs/{orgId}/billing': guarded('billing:read'),
   'GET /api/orgs/{orgId}/members': guarded('members:read'),
   'PATCH /api/orgs/{orgId}/members/{memberId}': guarded(
     'members:write',

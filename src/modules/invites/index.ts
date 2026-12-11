@@ -28,3 +28,4 @@ export const createInvitesModule = ({
 };
 
 export { registerInvitesOpenApi } from './invites.openapi.js';
+export { countSeatsInUse } from './invites.repository.js';
