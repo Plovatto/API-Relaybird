@@ -16,8 +16,13 @@ export const generateSessionToken = (): string =>
 export const hashToken = (token: string): string =>
   createHash('sha256').update(token).digest('hex');
 
-export const tokensMatch = (expected: string, actual: string): boolean =>
-  timingSafeEqual(Buffer.from(hashToken(expected), 'hex'), Buffer.from(hashToken(actual), 'hex'));
+export const tokensMatch = (expected: string, actual: string): boolean => {
+  if (expected.length === 0 || actual.length === 0) return false;
+  return timingSafeEqual(
+    Buffer.from(hashToken(expected), 'hex'),
+    Buffer.from(hashToken(actual), 'hex'),
+  );
+};
 
 const VISITOR_TOKEN_BODY_LENGTH = Math.ceil((VISITOR_TOKEN.randomBytes * 4) / 3);
 

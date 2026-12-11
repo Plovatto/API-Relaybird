@@ -115,5 +115,6 @@ describe('token comparison', () => {
     expect(tokensMatch('operator-token', 'operator-tokeN')).toBe(false);
     expect(tokensMatch('operator-token', 'operator-token-longer')).toBe(false);
     expect(tokensMatch('operator-token', '')).toBe(false);
+    expect(tokensMatch('', '')).toBe(false);
   });
 });

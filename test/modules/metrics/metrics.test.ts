@@ -1,8 +1,11 @@
+import express from 'express';
 import request from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import { createLogger } from '../../../src/config/logger.js';
 import { jobs, platformUsage } from '../../../src/database/schema/index.js';
+import { errorHandler } from '../../../src/middleware/error-handler.js';
+import { createMetricsRouter } from '../../../src/modules/metrics/metrics.routes.js';
 import { buildTestApp, sharedDb } from '../../fixtures/app.js';
 import { validEnvSource } from '../../fixtures/env.js';
 import { captureLines } from '../../helpers/log-capture.js';
@@ -94,6 +97,39 @@ describe('internal metrics endpoint', () => {
 
     expect(limited.status).toBe(429);
     expect(limited.body).toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('SEG-17 unauthenticated calls consume the rate limit', async () => {
+    const app = buildTestApp();
+
+    for (let call = 0; call < 20; call += 1) {
+      const response = await request(app).get('/internal/metrics');
+      expect(response.status).toBe(401);
+    }
+    const limited = await request(app).get('/internal/metrics');
+
+    expect(limited.status).toBe(429);
+    expect(limited.body).toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('SEG-16 an empty configured token never authenticates', async () => {
+    const service = { snapshot: () => Promise.reject(new Error('must not be reached')) };
+    const app = express();
+    app.use(
+      createMetricsRouter({
+        service,
+        metricsToken: '',
+        rateLimit: { windowMs: 60_000, limit: 20 },
+      }),
+    );
+    app.use(errorHandler);
+
+    const response = await request(app).get('/internal/metrics');
+    const empty = await request(app).get('/internal/metrics').set('Authorization', 'Bearer  ');
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(empty.status).toBe(401);
   });
 
   it('RNF-12 the answer is never cached and carries no CORS headers', async () => {

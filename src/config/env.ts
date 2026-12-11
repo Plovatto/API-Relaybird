@@ -61,7 +61,7 @@ const envSchema = z
       .startsWith('sk_test_', 'must start with sk_test_ (test mode only)'),
     STRIPE_WEBHOOK_SECRET: nonEmpty,
     STRIPE_PRICE_PRO: nonEmpty,
-    METRICS_TOKEN: z.string().min(32, 'must be at least 32 characters'),
+    METRICS_TOKEN: z.string().trim().min(32, 'must be at least 32 characters'),
     DEMO_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
