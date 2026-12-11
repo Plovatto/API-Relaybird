@@ -12,7 +12,7 @@ const failingResolver = (): Promise<string[]> => Promise.reject(new Error('ENOTF
 
 const reasonOf = async (
   raw: string,
-  options: { production: boolean; resolver?: () => Promise<string[]> },
+  options: { allowLoopback: boolean; resolver?: () => Promise<string[]> },
 ): Promise<string | undefined> => {
   try {
     await assertWebhookUrl(raw, options);
@@ -23,8 +23,8 @@ const reasonOf = async (
   }
 };
 
-describe('assertWebhookUrl in production', () => {
-  const production = { production: true, resolver: publicResolver };
+describe('assertWebhookUrl without the loopback opt-in', () => {
+  const production = { allowLoopback: false, resolver: publicResolver };
 
   it('RF-HOOK-01 accepts a public https url on port 443', async () => {
     const checked = await assertWebhookUrl('https://hooks.example.com:443/relaybird', production);
@@ -60,10 +60,30 @@ describe('assertWebhookUrl in production', () => {
     },
   );
 
+  it.each([
+    'https://2130706433/hook',
+    'https://0x7f.1/hook',
+    'https://[::ffff:127.0.0.1]/hook',
+    'https://0.0.0.0/hook',
+    'https://[fd00::1]/hook',
+    'https://169.254.169.254/latest/meta-data/',
+  ])('SEG-12 refuses the address form %s even when the resolver answers a public address', async (url) => {
+    expect(await reasonOf(url, production)).toBe('private_address');
+  });
+
+  it('SEG-12 refuses localhost with a trailing dot when it resolves to loopback', async () => {
+    expect(
+      await reasonOf('https://localhost./hook', {
+        allowLoopback: false,
+        resolver: () => Promise.resolve(['127.0.0.1']),
+      }),
+    ).toBe('private_address');
+  });
+
   it('SEG-12 refuses a host that resolves to a private address', async () => {
     expect(
       await reasonOf('https://hooks.example.com/x', {
-        production: true,
+        allowLoopback: false,
         resolver: privateResolver,
       }),
     ).toBe('private_address');
@@ -72,15 +92,15 @@ describe('assertWebhookUrl in production', () => {
   it('SEG-12 refuses a host that does not resolve', async () => {
     expect(
       await reasonOf('https://hooks.example.com/x', {
-        production: true,
+        allowLoopback: false,
         resolver: failingResolver,
       }),
     ).toBe('unresolvable');
   });
 });
 
-describe('assertWebhookUrl outside production', () => {
-  const development = { production: false, resolver: privateResolver };
+describe('assertWebhookUrl with the loopback opt-in', () => {
+  const development = { allowLoopback: true, resolver: privateResolver };
 
   it.each([
     'http://localhost:5678/webhook/relaybird',

@@ -12,7 +12,7 @@ export interface WebhooksModuleDeps {
   clock: Clock;
   audit: AuditService;
   encryptionKey: string;
-  production: boolean;
+  allowLoopback: boolean;
   urlResolver?: HostResolver;
 }
 

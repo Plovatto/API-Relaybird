@@ -70,6 +70,25 @@ describe('env', () => {
     expect(parseEnv(validEnvSource()).GLOBAL_RATE_LIMIT_PER_MINUTE).toBeUndefined();
   });
 
+  it('SEG-12 WEBHOOK_ALLOW_LOOPBACK defaults to false and is refused in production', () => {
+    expect(parseEnv(validEnvSource()).WEBHOOK_ALLOW_LOOPBACK).toBe(false);
+    expect(parseEnv({ ...validEnvSource(), WEBHOOK_ALLOW_LOOPBACK: 'true' })).toMatchObject({
+      WEBHOOK_ALLOW_LOOPBACK: true,
+    });
+
+    const message = messageOf({
+      ...validEnvSource(),
+      NODE_ENV: 'production',
+      LLM_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'key',
+      GEMINI_CHAT_MODELS: 'chat',
+      GEMINI_EMBED_MODEL: 'embed',
+      WEBHOOK_ALLOW_LOOPBACK: 'true',
+    });
+
+    expect(message).toContain('WEBHOOK_ALLOW_LOOPBACK');
+  });
+
   it('defaults STORAGE_DRIVER to r2 and accepts an R2_ENDPOINT override', () => {
     const env = parseEnv({ ...validEnvSource(), R2_ENDPOINT: 'https://storage.example.com' });
 
