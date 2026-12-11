@@ -23,6 +23,9 @@ export const jobs = pgTable(
   },
   (table) => [
     index('jobs_status_run_at_idx').on(table.status, table.runAt),
+    index('jobs_updated_at_finished_idx')
+      .on(table.updatedAt)
+      .where(sql`${table.status} in ('done', 'failed')`),
     check('jobs_status_check', sql`${table.status} in ('queued', 'running', 'done', 'failed')`),
   ],
 );
