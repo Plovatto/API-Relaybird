@@ -9,6 +9,7 @@ import {
   userRoom,
 } from './contracts.js';
 import { checkOutboundPayload } from './outbound-payload.js';
+import type { RecoveryGuard } from './recovery-guard.js';
 import type { StaffNamespace, StaffSocket } from './realtime-server.js';
 import type { VisitorHub } from './visitor-namespace.js';
 
@@ -72,12 +73,13 @@ export const createLateBoundRealtimeHub = (): LateBoundRealtimeHub => {
 export interface NamespaceRealtimeHubDeps {
   logger: Logger;
   endMembership: (socket: StaffSocket) => void;
+  recoveryGuard: RecoveryGuard;
 }
 
 export const createNamespaceRealtimeHub = (
   namespace: StaffNamespace,
   visitors: VisitorHub,
-  { logger, endMembership }: NamespaceRealtimeHubDeps,
+  { logger, endMembership, recoveryGuard }: NamespaceRealtimeHubDeps,
 ): RealtimeHub => {
   const endMemberships = (matches: (socket: StaffSocket) => boolean): void => {
     for (const socket of namespace.sockets.values()) {
@@ -117,9 +119,11 @@ export const createNamespaceRealtimeHub = (
       namespace.adapter.rooms.get(organizationRoom(orgId))?.size ?? 0,
     disconnectSessions: (sessionIds) => {
       if (sessionIds.length === 0) return;
+      recoveryGuard.revokeSessions(sessionIds);
       namespace.in(sessionIds.map(sessionRoom)).disconnectSockets(true);
     },
     detachMember: (userId, orgId) => {
+      recoveryGuard.revokeMember(userId, orgId);
       const sockets = namespace.in(userRoom(userId));
       sockets.emit(MEMBER_REMOVED_EVENT, { orgId });
       sockets.socketsLeave(organizationRoom(orgId));
@@ -129,6 +133,7 @@ export const createNamespaceRealtimeHub = (
       );
     },
     closeOrganization: (orgId) => {
+      recoveryGuard.revokeOrganization(orgId);
       const room = organizationRoom(orgId);
       namespace.in(room).socketsLeave(room);
       endMemberships((socket) => socket.data.membership?.organizationId === orgId);

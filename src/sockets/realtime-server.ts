@@ -29,6 +29,7 @@ import {
   userRoom,
 } from './contracts.js';
 import { holdConnectionSlot } from './connection-limiter.js';
+import { createRecoveryGuard, createRecoveryGuardAdapter } from './recovery-guard.js';
 import { createEventLimiter } from './event-limiter.js';
 import { createStaffConnectionLimiter } from './staff-connection-limiter.js';
 import { createNamespaceRealtimeHub, type RealtimeHub } from './realtime-hub.js';
@@ -134,7 +135,9 @@ export const createRealtimeServer = (
     clock = systemClock,
   }: RealtimeServerDeps,
 ): RealtimeServer => {
+  const recoveryGuard = createRecoveryGuard(clock);
   const io: StaffServer = new Server(httpServer, {
+    adapter: createRecoveryGuardAdapter(recoveryGuard),
     cors: { origin: env.WEB_ORIGIN, credentials: true },
     pingInterval: SOCKET_PING_INTERVAL_MS,
     pingTimeout: SOCKET_PING_TIMEOUT_MS,
@@ -376,6 +379,7 @@ export const createRealtimeServer = (
     });
     void socket.join([userRoom(socket.data.auth.userId), sessionRoom(socket.data.auth.sessionId)]);
     if (socket.recovered) {
+      delete socket.data.membership;
       revalidateRecoveredRooms(socket).catch((error: unknown) => {
         logger.error({ err: error }, 'socket room revalidation failed');
         socket.disconnect(true);
@@ -414,7 +418,7 @@ export const createRealtimeServer = (
   });
 
   return {
-    hub: createNamespaceRealtimeHub(staff, visitorHub, { logger, endMembership }),
+    hub: createNamespaceRealtimeHub(staff, visitorHub, { logger, endMembership, recoveryGuard }),
     close: () => io.close(),
   };
 };
