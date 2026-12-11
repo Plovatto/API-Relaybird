@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_RETENTION_MODE, RETENTION_MODES } from './retention.js';
 import { isPublicKey } from './widget.js';
 
 export class EnvError extends Error {
@@ -68,6 +69,7 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    RETENTION_MODE: z.enum(RETENTION_MODES).default(DEFAULT_RETENTION_MODE),
     DEMO_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

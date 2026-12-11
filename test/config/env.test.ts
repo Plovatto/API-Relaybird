@@ -240,6 +240,19 @@ describe('env', () => {
     ).toBe('pk_live_0123456789abcdefABCDEFgh');
   });
 
+  it('PRIV-05 RETENTION_MODE defaults to dry-run and accepts off and enforce', () => {
+    expect(parseEnv(validEnvSource()).RETENTION_MODE).toBe('dry-run');
+    for (const mode of ['off', 'dry-run', 'enforce']) {
+      expect(parseEnv({ ...validEnvSource(), RETENTION_MODE: mode }).RETENTION_MODE).toBe(mode);
+    }
+  });
+
+  it('PRIV-05 RETENTION_MODE rejects unknown values', () => {
+    expect(messageOf({ ...validEnvSource(), RETENTION_MODE: 'delete' })).toContain(
+      'RETENTION_MODE',
+    );
+  });
+
   it('RF-WID-08 refuses a malformed DEMO_WIDGET_PUBLIC_KEY', () => {
     for (const value of ['pk_live_short', 'pk_test_0123456789abcdefABCDEFgh', 'not-a-key']) {
       expect(() => parseEnv({ ...validEnvSource(), DEMO_WIDGET_PUBLIC_KEY: value })).toThrow(
