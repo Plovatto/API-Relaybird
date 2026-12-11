@@ -63,6 +63,18 @@ export const findOpenForVisitor = async (
   return row;
 };
 
+export const findConversationOrganization = async (
+  db: Database,
+  organizationId: string,
+  conversationId: string,
+): Promise<string | undefined> => {
+  const [row] = await scoped(db, organizationId).select(
+    conversations,
+    eq(conversations.id, conversationId),
+  );
+  return row?.organizationId;
+};
+
 export const createForVisitor = async (
   db: Database,
   organizationId: string,

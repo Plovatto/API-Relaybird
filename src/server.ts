@@ -11,12 +11,16 @@ import { createPasswordHasher } from './lib/password.js';
 import { safeFetchPage } from './lib/safe-fetch.js';
 import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
-import { createVisitorMessagingPort } from './modules/conversations/index.js';
+import { createStaffConversationAccess, createVisitorMessagingPort } from './modules/conversations/index.js';
 import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
 import { createVisitorSocketAccess } from './modules/widget/index.js';
-import { createLateBoundRealtimeHub, createRealtimeServer } from './sockets/index.js';
+import {
+  createLateBoundRealtimeHub,
+  createRealtimeServer,
+  createStaffSocketPort,
+} from './sockets/index.js';
 import { createStorage } from './storage/index.js';
 
 const loadEnv = (): Env => {
@@ -63,6 +67,7 @@ try {
 const storage = createStorage(env);
 const realtimeHub = createLateBoundRealtimeHub();
 const visitorMessaging = createVisitorMessagingPort(systemClock);
+const staffSockets = createStaffSocketPort(systemClock);
 
 const app = createApp({
   env,
@@ -87,6 +92,7 @@ const realtime = createRealtimeServer(httpServer, {
     handleMessage: visitorMessaging.handleMessage,
     messageLimiter: visitorMessaging.messageLimiter,
   },
+  staff: { port: staffSockets, ...createStaffConversationAccess(db) },
 });
 
 realtimeHub.bind(realtime.hub);
