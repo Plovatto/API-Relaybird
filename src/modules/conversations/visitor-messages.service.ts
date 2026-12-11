@@ -11,7 +11,6 @@ import type {
 import { AppError } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { messages } from '../../lib/messages.js';
-import type { RealtimeHub } from '../../sockets/realtime-hub.js';
 import {
   VISITOR_EVENTS,
   type VisitorMessage,
@@ -27,6 +26,7 @@ import type { VisitorContext } from '../widget/visitor-auth.js';
 import { isFallback, isRateable } from './answer-outcomes.js';
 import { createDeltaGate } from './answer-stream.js';
 import { insertCitations } from './citations.repository.js';
+import type { ConversationRealtime } from './conversation-events.js';
 import { createConversationQueue } from './conversation-queue.js';
 import { lockConversationStatus, touchLastMessage } from './conversations.repository.js';
 import type { ConversationsService } from './conversations.service.js';
@@ -40,7 +40,9 @@ import {
   listConversationTurns,
   type ConversationTurn,
 } from './messages.repository.js';
+import type { SystemMessageKey } from './system-messages.js';
 import { insertUnansweredQuestion } from './unanswered.repository.js';
+import { createVisitorChangeEvents } from './visitor-change-events.js';
 import type { VisitorMessageLimits } from './visitor-message-limits.js';
 import { presentVisitorMessage as present } from './visitor-message.js';
 
@@ -50,7 +52,7 @@ export interface VisitorMessagesDeps {
   logger: Logger;
   engine: Pick<AnswerEngine, 'answer'>;
   conversations: ConversationsService;
-  realtime: Pick<RealtimeHub, 'publishToVisitor'>;
+  realtime: ConversationRealtime;
   limits: VisitorMessageLimits;
 }
 
@@ -81,6 +83,7 @@ interface StoredVisitorMessage {
   conversation: Conversation;
   row: Message;
   created: boolean;
+  opened: boolean;
 }
 
 interface AnswerJob {
@@ -130,6 +133,7 @@ export const createVisitorMessagesService = ({
   limits,
 }: VisitorMessagesDeps) => {
   const queue = createConversationQueue();
+  const staff = createVisitorChangeEvents({ db, logger, realtime });
 
   const publish = (visitorId: string, event: string, payload: unknown): void => {
     realtime.publishToVisitor(visitorId, event, payload);
@@ -162,7 +166,12 @@ export const createVisitorMessagesService = ({
 
   const storeVisitorMessage = async (
     conversation: Conversation,
-    { clientId, content }: Pick<SendVisitorMessageInput, 'clientId' | 'content'>,
+    {
+      clientId,
+      content,
+      pageUrl,
+    }: Pick<SendVisitorMessageInput, 'clientId' | 'content' | 'pageUrl'>,
+    opened: boolean,
   ): Promise<StoredVisitorMessage | null> => {
     const { organizationId, id: conversationId } = conversation;
     const now = clock();
@@ -176,13 +185,13 @@ export const createVisitorMessagesService = ({
           content,
           now,
         });
-        await touchLastMessage(tx, organizationId, conversationId, now);
-        return { conversation: { ...conversation, status }, row, created: true };
+        await touchLastMessage(tx, organizationId, conversationId, now, pageUrl);
+        return { conversation: { ...conversation, status }, row, created: true, opened };
       });
     } catch (error) {
       const existing = await findMessageByClientId(db, organizationId, conversationId, clientId);
       if (!existing) throw error;
-      return { conversation, row: existing, created: false };
+      return { conversation, row: existing, created: false, opened: false };
     }
   };
 
@@ -193,11 +202,13 @@ export const createVisitorMessagesService = ({
     const stored = await storeVisitorMessage(
       known ?? (await openConversation(input.visitor, input.pageUrl)),
       input,
+      known === undefined,
     );
     if (stored) return stored;
     const reopened = await storeVisitorMessage(
       await openConversation(input.visitor, input.pageUrl),
       input,
+      true,
     );
     if (!reopened) throw new Error('A new conversation closed before its first message');
     return reopened;
@@ -206,7 +217,7 @@ export const createVisitorMessagesService = ({
   const moveToWaiting = async (
     { visitor, conversation }: AnswerJob,
     reason: HandoffReason,
-    announce: boolean,
+    announcement: SystemMessageKey,
   ): Promise<{ moved: boolean; system: Message | null }> => {
     try {
       const system = await db.transaction(async (tx) => {
@@ -218,14 +229,12 @@ export const createVisitorMessagesService = ({
           reason,
           handoffEnabled: true,
         });
-        return announce
-          ? conversations.recordSystemMessage(
-              tx,
-              visitor.organizationId,
-              conversation.id,
-              'handoff_requested',
-            )
-          : null;
+        return conversations.recordSystemMessage(
+          tx,
+          visitor.organizationId,
+          conversation.id,
+          announcement,
+        );
       });
       return { moved: true, system };
     } catch (error) {
@@ -240,9 +249,15 @@ export const createVisitorMessagesService = ({
     publish(visitorId, VISITOR_EVENTS.conversationStatus, { status: 'waiting' });
   };
 
+  const publishQueued = async ({ visitor, conversation }: AnswerJob, system: Message | null) => {
+    if (system) staff.messageStored(system);
+    await staff.conversationChanged(visitor.organizationId, conversation.id, 'queued');
+  };
+
   const escalate = async (job: AnswerJob, reason: HandoffReason): Promise<boolean> => {
     try {
-      const { moved } = await moveToWaiting(job, reason, false);
+      const { moved, system } = await moveToWaiting(job, reason, 'queued_automatically');
+      if (moved) await publishQueued(job, system);
       return moved;
     } catch (error) {
       logger.error({ errorName: errorNameOf(error) }, 'visitor conversation escalation failed');
@@ -256,9 +271,12 @@ export const createVisitorMessagesService = ({
   ): Promise<VisitorReply> => {
     const { visitor } = job;
     await deleteStreamingMessage(db, visitor.organizationId, streamingId);
-    const { moved, system } = await moveToWaiting(job, 'expression', true);
+    const { moved, system } = await moveToWaiting(job, 'expression', 'handoff_requested');
     if (system) publish(visitor.visitorId, VISITOR_EVENTS.messageNew, present(system));
-    if (moved) announceWaiting(visitor.visitorId);
+    if (moved) {
+      announceWaiting(visitor.visitorId);
+      await publishQueued(job, system);
+    }
     return { answer: null, status: moved ? 'waiting' : job.conversation.status };
   };
 
@@ -293,6 +311,7 @@ export const createVisitorMessagesService = ({
         tokensOut: result.tokensOut,
         latencyMs: result.latencyMs,
       });
+      await touchLastMessage(tx, organizationId, conversation.id, clock());
       const citations = await insertCitations(tx, organizationId, row.id, result.citations);
       if (unanswered) {
         await insertUnansweredQuestion(
@@ -312,6 +331,8 @@ export const createVisitorMessagesService = ({
       canRate: isRateable(result.outcome),
     });
     publish(visitor.visitorId, VISITOR_EVENTS.messageDone, answer);
+    staff.messageStored(stored.row, stored.citations);
+    await staff.conversationChanged(organizationId, conversation.id, 'message');
     const reason = ESCALATION_REASONS[result.outcome];
     if (reason !== undefined && handoffEnabled && (await escalate(job, reason))) {
       announceWaiting(visitor.visitorId);
@@ -342,6 +363,7 @@ export const createVisitorMessagesService = ({
       streamingId = streaming.id;
       const gate = createDeltaGate((text) => {
         publish(visitorId, VISITOR_EVENTS.messageDelta, { messageId: streaming.id, text });
+        staff.messageDelta(conversation.id, streaming.id, text);
       });
       const history = await listConversationTurns(
         db,
@@ -408,12 +430,18 @@ export const createVisitorMessagesService = ({
         }
       }
       await limits.assertAllowed({ organizationId, visitorId, address });
-      const { conversation, row, created } = await placeVisitorMessage(input, open);
+      const { conversation, row, created, opened } = await placeVisitorMessage(input, open);
       const message = present(row);
       if (!created) {
         return { message, reply: Promise.resolve({ answer: null, status: conversation.status }) };
       }
       publish(visitorId, VISITOR_EVENTS.messageNew, message);
+      staff.messageStored(row);
+      await staff.conversationChanged(
+        organizationId,
+        conversation.id,
+        opened ? 'created' : 'message',
+      );
       if (conversation.status !== 'ai') {
         return { message, reply: Promise.resolve({ answer: null, status: conversation.status }) };
       }
