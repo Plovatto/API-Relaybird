@@ -35,7 +35,7 @@ export const STAFF_ACK_ERROR_CODES = [
   'INTERNAL_ERROR',
 ] as const;
 
-const CONVERSATION_UPSERT_CHANGES = [
+export const CONVERSATION_UPSERT_CHANGES = [
   'created',
   'message',
   'queued',

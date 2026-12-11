@@ -24,6 +24,7 @@ import { createAuthModule } from './modules/auth/index.js';
 import {
   createStaffConversationsModule,
   createStaffConversationDetailModule,
+  createStaffTransitionsModule,
   createVisitorMessagingModule,
   createVisitorMessagingPort,
   type VisitorMessagingPort,
@@ -133,6 +134,7 @@ export const createApp = ({
     }).router,
   );
   app.use(createStaffConversationDetailModule({ db }).router);
+  app.use(createStaffTransitionsModule({ db, clock, ...(realtime ? { realtime } : {}) }).router);
   app.use(createFaqModule({ db, clock, audit, ...(realtime ? { realtime } : {}) }).router);
   const engine = createAnswerEngine({
     db,
