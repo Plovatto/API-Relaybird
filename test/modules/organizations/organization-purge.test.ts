@@ -3,7 +3,12 @@ import request from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import { createLogger } from '../../../src/config/logger.js';
-import { auditEvents, jobs, memberships, organizations } from '../../../src/database/schema/index.js';
+import {
+  auditEvents,
+  jobs,
+  memberships,
+  organizations,
+} from '../../../src/database/schema/index.js';
 import { HandlerRegistry, Worker } from '../../../src/jobs/index.js';
 import {
   createOrganizationPurgeHandler,
@@ -39,7 +44,11 @@ describe('organization.purge job', () => {
     const db = sharedDb();
     const organizationId = await deletedOrganizationWithMember();
 
-    await createOrganizationPurgeHandler(db, new MemoryStorage(), silentLogger)(purgeContext(organizationId));
+    await createOrganizationPurgeHandler(
+      db,
+      new MemoryStorage(),
+      silentLogger,
+    )(purgeContext(organizationId));
 
     expect(
       await db.select().from(organizations).where(eq(organizations.id, organizationId)),
@@ -94,7 +103,11 @@ describe('organization.purge job', () => {
     const organization = buildOrganization();
     await db.insert(organizations).values(organization);
 
-    await createOrganizationPurgeHandler(db, new MemoryStorage(), silentLogger)(purgeContext(organization.id));
+    await createOrganizationPurgeHandler(
+      db,
+      new MemoryStorage(),
+      silentLogger,
+    )(purgeContext(organization.id));
 
     expect(
       await db.select().from(organizations).where(eq(organizations.id, organization.id)),
@@ -106,9 +119,11 @@ describe('organization.purge job', () => {
     const organizationId = await deletedOrganizationWithMember();
     await db.insert(auditEvents).values(buildAuditEvent(organizationId, { type: 'org.deleted' }));
 
-    await createOrganizationPurgeHandler(db, new MemoryStorage(), silentLogger)(
-      purgeContext(organizationId),
-    );
+    await createOrganizationPurgeHandler(
+      db,
+      new MemoryStorage(),
+      silentLogger,
+    )(purgeContext(organizationId));
 
     expect(
       await db.select().from(auditEvents).where(eq(auditEvents.organizationId, organizationId)),
@@ -121,9 +136,11 @@ describe('organization.purge job', () => {
     const { destination, raw } = captureLines();
     const logger = createLogger({ level: 'info', destination });
 
-    await createOrganizationPurgeHandler(db, new MemoryStorage(), logger)(
-      purgeContext(organizationId),
-    );
+    await createOrganizationPurgeHandler(
+      db,
+      new MemoryStorage(),
+      logger,
+    )(purgeContext(organizationId));
 
     const line = JSON.parse(raw().trim()) as Record<string, unknown>;
     expect(line).toMatchObject({ msg: 'organization.purged', organizationId });

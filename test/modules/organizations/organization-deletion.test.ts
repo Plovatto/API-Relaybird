@@ -1,7 +1,12 @@
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { auditEvents, memberships, organizations, type Role } from '../../../src/database/schema/index.js';
+import {
+  auditEvents,
+  memberships,
+  organizations,
+  type Role,
+} from '../../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp, TEST_PASSWORD } from '../../helpers/auth.js';
 import { buildMembership } from '../../helpers/identity-rows.js';

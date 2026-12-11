@@ -75,7 +75,10 @@ describe('privacy and retention schema on PGlite', { timeout: PGLITE_TIMEOUT_MS 
       { id: event.id, organizationId: organization.id, type: 'auth.login' },
     ]);
     expect(
-      await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, organization.id)),
+      await db
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(eq(organizations.id, organization.id)),
     ).toEqual([{ id: organization.id }]);
   });
 
