@@ -21,6 +21,7 @@ import { generateSessionToken, hashToken } from '../../lib/tokens.js';
 import type { AuthContext, ClientContext } from './auth.model.js';
 import {
   findSessionByTokenHash,
+  findUserIsDemo,
   insertSession,
   listActiveSessionsByRecency,
   revokeAllUserSessions,
@@ -80,10 +81,9 @@ export const createSessionService = ({
     userId: string,
     client: ClientContext,
     executor: Database = db,
-    isDemo = false,
   ): Promise<CreatedSession> => {
     const now = clock();
-    const policy = sessionPolicyFor(isDemo);
+    const policy = sessionPolicyFor(await findUserIsDemo(executor, userId));
     const active = await listActiveSessionsByRecency(executor, userId, now, policy.idleTtlMs);
     const excess = active.length - (policy.maxActive - 1);
     const evictedSessionIds = active.slice(0, Math.max(excess, 0)).map((session) => session.id);

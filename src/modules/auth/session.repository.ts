@@ -96,6 +96,15 @@ export const findSessionByTokenHash = async (db: Database, tokenHash: string) =>
   return row;
 };
 
+export const findUserIsDemo = async (db: Database, userId: string): Promise<boolean> => {
+  const [row] = await db
+    .select({ isDemo: users.isDemo })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.isDemo ?? false;
+};
+
 export const touchSession = async (
   db: Database,
   id: string,

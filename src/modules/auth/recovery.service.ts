@@ -66,7 +66,8 @@ export const createRecoveryService = ({
     const source = { email: input.email, ip: context.ip };
     await loginAttempts.assertAllowed(source);
 
-    const user = await findActiveUserByEmail(db, input.email);
+    const found = await findActiveUserByEmail(db, input.email);
+    const user = found?.isDemo ? undefined : found;
     const [passwordHash, unused] = await Promise.all([
       passwordHasher.hash(input.newPassword),
       user ? listUnusedRecoveryCodes(db, user.id) : [],

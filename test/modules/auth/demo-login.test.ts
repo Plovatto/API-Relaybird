@@ -1,13 +1,20 @@
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEMO_ACCOUNT_EMAIL, DEMO_LOGIN_RATE_LIMIT } from '../../../src/config/demo.js';
-import { sessions, users } from '../../../src/database/schema/index.js';
+import { v7 as uuidv7 } from 'uuid';
+import {
+  DEMO_ACCOUNT_EMAIL,
+  DEMO_LOGIN_RATE_LIMIT,
+  DEMO_MAX_ACTIVE_SESSIONS,
+} from '../../../src/config/demo.js';
+import { memberships, organizations, sessions, users } from '../../../src/database/schema/index.js';
 import { hashToken } from '../../../src/lib/tokens.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { cookieToken, sessionCookie, signUp, TEST_PASSWORD } from '../../helpers/auth.js';
 import { createFastPasswordHasher } from '../../helpers/fast-password-hasher.js';
 import { seedDemoAccount } from '../../helpers/demo-rows.js';
+import { buildMembership, buildOrganization } from '../../helpers/identity-rows.js';
+import { createRealtimeSpy } from '../../helpers/realtime-spy.js';
 import { only } from '../../helpers/rows.js';
 
 const HOUR_MS = 3_600_000;
@@ -103,6 +110,62 @@ describe('POST /api/auth/demo', () => {
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({ code: 'NOT_FOUND' });
     await seedDemoAccount(sharedDb());
+  });
+
+  it('RF-UI-06 a demo membership only in a regular organization answers NOT_FOUND', async () => {
+    const { userId } = await seedDemoAccount(sharedDb(), { withMembership: false });
+    const regular = only(
+      await sharedDb().insert(organizations).values(buildOrganization()).returning(),
+    );
+    await sharedDb().insert(memberships).values(buildMembership(regular.id, userId, 'agent'));
+
+    const response = await postDemo(demoApp());
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('RF-UI-06 a deleted demo organization answers NOT_FOUND', async () => {
+    const { organizationId } = await seedDemoAccount(sharedDb());
+    await sharedDb()
+      .update(organizations)
+      .set({ deletedAt: now })
+      .where(eq(organizations.id, organizationId));
+
+    const response = await postDemo(demoApp());
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('RF-UI-06 a demo email owned by a non-demo user answers NOT_FOUND', async () => {
+    const { userId } = await seedDemoAccount(sharedDb());
+    await sharedDb().update(users).set({ isDemo: false }).where(eq(users.id, userId));
+
+    const response = await postDemo(demoApp());
+    await sharedDb().update(users).set({ isDemo: true }).where(eq(users.id, userId));
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('SEG-20 the 201st demo session drops the sockets of the evicted session', async () => {
+    const { userId } = await seedDemoAccount(sharedDb());
+    const spy = createRealtimeSpy();
+    const rows = Array.from({ length: DEMO_MAX_ACTIVE_SESSIONS }, (_, index) => ({
+      id: uuidv7(),
+      userId,
+      tokenHash: `demo-eviction-${uuidv7()}`,
+      createdAt: new Date(now.getTime() - (DEMO_MAX_ACTIVE_SESSIONS - index) * 1000),
+      lastUsedAt: new Date(now.getTime() - (DEMO_MAX_ACTIVE_SESSIONS - index) * 1000),
+      expiresAt: new Date(now.getTime() + 8 * HOUR_MS),
+    }));
+    await sharedDb().insert(sessions).values(rows);
+
+    const response = await postDemo(demoApp({ realtime: spy.realtime }));
+
+    expect(response.status).toBe(200);
+    expect(spy.sessionDisconnections).toEqual([rows[0]?.id]);
   });
 
   it('SEG-05 a demo login from another Origin answers ORIGIN_NOT_ALLOWED', async () => {
