@@ -63,6 +63,7 @@ interface HarnessOptions {
   answers?: string[];
   base?: LlmProvider;
   limit?: number;
+  embedLimit?: number;
   settings?: Partial<NewAssistantSettings>;
   timers?: Timers;
   monotonic?: () => number;
@@ -126,7 +127,10 @@ const openHarness = async (options: HarnessOptions = {}) => {
     llm: spies.llm,
     clock,
     logger: createLogger({ level: 'debug', destination: capture.destination }),
-    limits: { platformDailyLlmLimit: options.limit ?? 1000 },
+    limits: {
+      platformDailyLlmLimit: options.limit ?? 1000,
+      platformDailyEmbedLimit: options.embedLimit ?? 1000,
+    },
     ...(options.timers === undefined ? {} : { timers: options.timers }),
     ...(options.monotonic === undefined ? {} : { monotonic: options.monotonic }),
   });
@@ -149,6 +153,10 @@ const openHarness = async (options: HarnessOptions = {}) => {
     const [row] = await db.select().from(platformUsage).where(eq(platformUsage.day, TODAY));
     return row?.llmCalls ?? 0;
   };
+  const embedCalls = async () => {
+    const [row] = await db.select().from(platformUsage).where(eq(platformUsage.day, TODAY));
+    return row?.embedCalls ?? 0;
+  };
   const counters = async () =>
     only(
       await db
@@ -167,6 +175,7 @@ const openHarness = async (options: HarnessOptions = {}) => {
     capture,
     usedMessages,
     platformCalls,
+    embedCalls,
     counters,
   };
 };
@@ -598,6 +607,54 @@ describe('answer engine', { timeout: PGLITE_TIMEOUT_MS }, () => {
     expect(spies.embed).not.toHaveBeenCalled();
     expect(spies.stream).not.toHaveBeenCalled();
     expect(await usedMessages()).toBe(0);
+  });
+
+  it('SEG-11 a question embedding increments the platform embed counter', async () => {
+    const { ask, embedCalls } = await openHarness();
+
+    await ask();
+
+    expect(await embedCalls()).toBe(1);
+  });
+
+  it('SEG-11 a cached answer does not count toward the platform embed counter', async () => {
+    const { ask, embedCalls } = await openHarness();
+
+    await ask();
+    const second = await ask();
+
+    expect(second.outcome).toBe('cached');
+    expect(await embedCalls()).toBe(1);
+  });
+
+  it('SEG-11 at the embed guard the engine makes no embedding call and answers like the chat guard', async () => {
+    const { ask, spies, db, embedCalls } = await openHarness({ embedLimit: 5 });
+    await db.insert(platformUsage).values({ day: TODAY, embedCalls: 5 });
+
+    const result = await ask();
+
+    expect(result).toMatchObject({ outcome: 'ai_unavailable', answer: FALLBACK_EN, handoff: true });
+    expect(spies.embed).not.toHaveBeenCalled();
+    expect(spies.stream).not.toHaveBeenCalled();
+    expect(await embedCalls()).toBe(5);
+  });
+
+  it('RN-13 handoff still follows at the embed guard when it is enabled and not when it is off', async () => {
+    const off = await openHarness({ embedLimit: 1, settings: { handoffEnabled: false } });
+    await off.db.insert(platformUsage).values({ day: TODAY, embedCalls: 1 });
+
+    expect(await off.ask()).toMatchObject({ outcome: 'ai_unavailable', handoff: false });
+  });
+
+  it('SEG-11 concurrent questions near the embed limit never overshoot it', async () => {
+    const { ask, spies, db, embedCalls } = await openHarness({ embedLimit: 5 });
+    await db.insert(platformUsage).values({ day: TODAY, embedCalls: 4 });
+
+    const results = await Promise.all([ask(), ask()]);
+
+    expect(results.filter(({ outcome }) => outcome === 'ai_unavailable')).toHaveLength(1);
+    expect(spies.embed).toHaveBeenCalledTimes(1);
+    expect(await embedCalls()).toBe(5);
   });
 
   it('SEG-11 the platform limit resets at 00:00 UTC', async () => {

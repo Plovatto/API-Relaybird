@@ -88,7 +88,7 @@ const engineOn = (db: KnowledgeBase['db'], llm: LlmProvider, organizationId: str
     llm,
     clock: () => NOW,
     logger: createLogger({ level: 'silent' }),
-    limits: { platformDailyLlmLimit: 1000 },
+    limits: { platformDailyLlmLimit: 1000, platformDailyEmbedLimit: 1000 },
   });
   return (question: string, useCache = false) =>
     engine.answer({ organizationId, question, history: [], locale: 'en', useCache });

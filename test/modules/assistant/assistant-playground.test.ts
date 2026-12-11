@@ -2,7 +2,7 @@ import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ASSISTANT_DEFAULTS, PLAYGROUND_RATE_LIMIT } from '../../../src/config/assistant.js';
 import { limitsFor } from '../../../src/config/plans.js';
-import type { Role } from '../../../src/database/schema/index.js';
+import { platformUsage, type Role } from '../../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { insertKnowledge } from '../../helpers/assistant-knowledge.js';
 import { createAccount, signUp, type TestAccount } from '../../helpers/auth.js';
@@ -43,6 +43,9 @@ const messages = (count: number) =>
     role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
     content: `message ${String(index)}`,
   }));
+
+const embedCallsTotal = async (): Promise<number> =>
+  (await sharedDb().select().from(platformUsage)).reduce((sum, row) => sum + row.embedCalls, 0);
 
 beforeAll(() => {
   app = buildTestApp();
@@ -125,6 +128,15 @@ describe('assistant playground', () => {
     const limit = limitsFor('free').aiRepliesPerMonth;
     expect(first.body).toMatchObject({ outcome: 'answered', quota: { used: 1, limit } });
     expect(second.body).toMatchObject({ outcome: 'answered', quota: { used: 2, limit } });
+  });
+
+  it('SEG-11 playground questions count toward the platform embed counter', async () => {
+    const { owner } = await accountWithKnowledge();
+    const before = await embedCallsTotal();
+
+    await ask(owner, delivery());
+
+    expect(await embedCallsTotal()).toBe(before + 1);
   });
 
   it('RF-AI-12 a question without a matching chunk does not count toward the quota', async () => {
