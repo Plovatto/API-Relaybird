@@ -151,6 +151,51 @@ describe('GET /api/me/export', () => {
     });
   });
 
+  it('PRIV-04 a colleague in my organization leaves no counts or ids in my export', async () => {
+    const app = buildTestApp();
+    const db = sharedDb();
+    const mine = await signUp(app);
+    const colleague = await signUp(app);
+    const colleagueMembership = buildMembership(
+      mine.body.organization.id,
+      colleague.body.user.id,
+      'agent',
+    );
+    await db.insert(memberships).values(colleagueMembership);
+    await db
+      .insert(auditEvents)
+      .values([
+        buildAuditEvent(mine.body.organization.id, { actorUserId: colleague.body.user.id }),
+        buildAuditEvent(mine.body.organization.id, { actorUserId: colleague.body.user.id }),
+      ]);
+    await seedMessages(mine.body.organization.id, colleagueMembership.id, 4);
+
+    const response = await exportAccount(app, mine.cookie);
+
+    expect(response.body).toMatchObject({ auditEvents: [], agentMessages: [] });
+    const text = JSON.stringify(response.body);
+    expect(text).not.toContain(colleague.body.user.id);
+    expect(text).not.toContain(colleague.body.user.email);
+    expect(text).not.toContain(colleagueMembership.id);
+  });
+
+  it('PRIV-04 audit events and message counts of soft-deleted organizations are left out', async () => {
+    const app = buildTestApp();
+    const db = sharedDb();
+    const { body, cookie } = await signUp(app);
+    const deleted = buildOrganization({ deletedAt: new Date() });
+    const deletedMembership = buildMembership(deleted.id, body.user.id, 'agent');
+    await db.insert(organizations).values(deleted);
+    await db.insert(memberships).values(deletedMembership);
+    await db.insert(auditEvents).values(buildAuditEvent(deleted.id, { actorUserId: body.user.id }));
+    await seedMessages(deleted.id, deletedMembership.id, 2);
+
+    const response = await exportAccount(app, cookie);
+
+    expect(response.body).toMatchObject({ auditEvents: [], agentMessages: [] });
+    expect(JSON.stringify(response.body)).not.toContain(deleted.id);
+  });
+
   it('PRIV-04 revoked sessions and used recovery codes are reported', async () => {
     const app = buildTestApp();
     const db = sharedDb();
