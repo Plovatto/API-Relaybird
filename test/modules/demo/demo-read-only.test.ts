@@ -40,6 +40,7 @@ const ids = (): ResourceIds => ({
   conversationId: uuidv7(),
   exportId: uuidv7(),
   webhookEndpointId: uuidv7(),
+  webhookDeliveryId: uuidv7(),
 });
 
 const markDemo = (organizationId: string) =>

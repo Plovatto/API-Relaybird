@@ -10,6 +10,7 @@ export interface ResourceIds {
   conversationId: string;
   exportId: string;
   webhookEndpointId: string;
+  webhookDeliveryId: string;
 }
 
 export interface OrgIsolationCase {
@@ -224,6 +225,23 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     true,
   ),
   'POST /api/orgs/{orgId}/webhooks/{id}/rotate-secret': guarded(
+    'webhooks:write',
+    ({ webhookEndpointId }) => ({ params: { id: webhookEndpointId } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/webhooks/{id}/deliveries': guarded(
+    'webhooks:write',
+    ({ webhookEndpointId }) => ({ params: { id: webhookEndpointId } }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/webhooks/{id}/deliveries/{deliveryId}/redeliver': guarded(
+    'webhooks:write',
+    ({ webhookEndpointId, webhookDeliveryId }) => ({
+      params: { id: webhookEndpointId, deliveryId: webhookDeliveryId },
+    }),
+    true,
+  ),
+  'POST /api/orgs/{orgId}/webhooks/{id}/test': guarded(
     'webhooks:write',
     ({ webhookEndpointId }) => ({ params: { id: webhookEndpointId } }),
     true,
