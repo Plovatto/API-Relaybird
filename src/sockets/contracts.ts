@@ -1,5 +1,6 @@
 import { DOCUMENT_ERROR_CODES, DOCUMENT_STATUSES } from '../database/schema/documents.js';
 import { z } from '../lib/zod.js';
+import { staffConversationEventContracts } from './staff-contracts.js';
 
 export const STAFF_NAMESPACE = '/staff';
 
@@ -58,6 +59,7 @@ export interface SocketEventContract {
 export type SocketEventContracts = Readonly<Record<string, SocketEventContract>>;
 
 export const staffEventContracts: SocketEventContracts = {
+  ...staffConversationEventContracts,
   [ORG_JOIN_EVENT]: {
     direction: 'client-to-server',
     description:
