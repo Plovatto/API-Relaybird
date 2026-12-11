@@ -53,5 +53,3 @@ export const createVisitorChangeEvents = ({ db, logger, realtime }: VisitorChang
 
   return { conversationChanged, messageStored, messageDelta };
 };
-
-export type VisitorChangeEvents = ReturnType<typeof createVisitorChangeEvents>;
