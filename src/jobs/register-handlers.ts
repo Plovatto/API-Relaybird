@@ -16,7 +16,11 @@ import {
   createOrganizationPurgeHandler,
   ORGANIZATION_PURGE_JOB,
 } from '../modules/organizations/index.js';
-import { createWebhookDeliveryHandler, createWebhookSecretBox } from '../modules/webhooks/index.js';
+import {
+  createWebhookDeliveryHandler,
+  createWebhookSecretBox,
+  type WebhookEventsPort,
+} from '../modules/webhooks/index.js';
 import type { RealtimeHub } from '../sockets/realtime-hub.js';
 import {
   createStorageDeleteHandler,
@@ -35,6 +39,7 @@ export interface JobHandlerDeps {
   clock: Clock;
   logger: Logger;
   embedDailyLimit: number;
+  webhooks?: WebhookEventsPort;
   webhookDelivery?: { encryptionKey: string; allowLoopback: boolean };
   stripe?: StripeGateway;
 }

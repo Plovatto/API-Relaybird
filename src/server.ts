@@ -14,6 +14,7 @@ import { createLlmProvider, LlmConfigError } from './llm/factory.js';
 import type { LlmProvider } from './llm/types.js';
 import { createStripeGateway } from './modules/billing/index.js';
 import {
+  createConversationWebhooks,
   createInactivityPort,
   createInactivitySweeper,
   createStaffConversationAccess,
@@ -23,6 +24,7 @@ import { createSessionService } from './modules/auth/session.service.js';
 import { createWorkerExtractor } from './modules/documents/extraction/worker-extractor.js';
 import { createOrganizationsService } from './modules/organizations/organizations.service.js';
 import { createPresenceService } from './modules/presence/index.js';
+import { createWebhookEventsPort } from './modules/webhooks/index.js';
 import { createVisitorSocketAccess } from './modules/widget/index.js';
 import {
   createLateBoundRealtimeHub,
@@ -77,6 +79,7 @@ const realtimeHub = createLateBoundRealtimeHub();
 const visitorMessaging = createVisitorMessagingPort(systemClock);
 const staffSockets = createStaffSocketPort(systemClock);
 const inactivity = createInactivityPort();
+const webhookEvents = createWebhookEventsPort({ db, clock: systemClock, logger });
 const presence = createPresenceService({
   db,
   clock: systemClock,
@@ -99,6 +102,7 @@ const app = createApp({
   inactivity,
   staffSockets,
   ...(stripe === undefined ? {} : { stripe }),
+  webhookEvents,
 });
 
 const httpServer = createServer(app);
@@ -124,6 +128,7 @@ const sweeper = createInactivitySweeper({
   timers: systemTimers,
   realtime: realtimeHub,
   logger,
+  webhooks: createConversationWebhooks({ db, webhooks: webhookEvents, webOrigin: env.WEB_ORIGIN }),
 });
 inactivity.bind(sweeper.poke);
 
@@ -137,6 +142,7 @@ const registry = registerJobHandlers({
   clock: systemClock,
   logger,
   embedDailyLimit: env.PLATFORM_DAILY_EMBED_LIMIT,
+  webhooks: webhookEvents,
   webhookDelivery: {
     encryptionKey: env.ENCRYPTION_KEY,
     allowLoopback: env.WEBHOOK_ALLOW_LOOPBACK,
