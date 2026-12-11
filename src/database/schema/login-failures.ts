@@ -17,6 +17,7 @@ export const loginFailures = pgTable(
   (table) => [
     index('login_failures_email_created_at_idx').on(table.email, table.createdAt),
     index('login_failures_ip_created_at_idx').on(table.ip, table.createdAt),
+    index('login_failures_created_at_idx').on(table.createdAt),
     check('login_failures_kind_check', sql`${table.kind} in ('login', 'confirmation', 'recovery')`),
   ],
 );

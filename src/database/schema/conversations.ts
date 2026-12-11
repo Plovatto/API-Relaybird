@@ -64,6 +64,10 @@ export const conversations = pgTable(
     index('conversations_status_last_message_at_open_idx')
       .on(table.status, table.lastMessageAt)
       .where(sql`${table.status} <> 'closed'`),
+    index('conversations_organization_id_last_message_at_idx').on(
+      table.organizationId,
+      table.lastMessageAt,
+    ),
     uniqueIndex('conversations_visitor_id_open_idx')
       .on(table.visitorId)
       .where(sql`${table.status} <> 'closed'`),

@@ -95,6 +95,7 @@ const app = createApp({
   presence,
   visitorMessaging,
   inactivity,
+  staffSockets,
 });
 
 const httpServer = createServer(app);

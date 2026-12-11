@@ -1,5 +1,5 @@
 {
-  "id": "572ec526-13d4-4f57-90a5-36c2e4b862bc",
+  "id": "176dd48b-8c3e-4a03-a18a-13634601bbd6",
   "prevId": "5a2d6e00-e78f-46c5-b601-967e4c4909be",
   "version": "7",
   "dialect": "postgresql",
@@ -109,8 +109,8 @@
           "method": "btree",
           "with": {}
         },
-        "jobs_updated_at_idx": {
-          "name": "jobs_updated_at_idx",
+        "jobs_updated_at_finished_idx": {
+          "name": "jobs_updated_at_finished_idx",
           "columns": [
             {
               "expression": "updated_at",
@@ -120,6 +120,7 @@
             }
           ],
           "isUnique": false,
+          "where": "\"jobs\".\"status\" in ('done', 'failed')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -383,6 +384,37 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_expires_at_idx": {
+          "name": "sessions_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_revoked_at_idx": {
+          "name": "sessions_revoked_at_idx",
+          "columns": [
+            {
+              "expression": "revoked_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"sessions\".\"revoked_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -805,6 +837,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "login_failures_created_at_idx": {
+          "name": "login_failures_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -900,6 +947,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "audit_events_created_at_idx": {
+          "name": "audit_events_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -936,7 +998,7 @@
       "checkConstraints": {
         "audit_events_type_check": {
           "name": "audit_events_type_check",
-          "value": "\"audit_events\".\"type\" in ('auth.login', 'auth.login_failed', 'invite.created', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed', 'member.left', 'org.ownership_transferred', 'document.created', 'document.replaced', 'document.deleted', 'assistant.updated', 'widget.updated', 'widget.key_rotated', 'conversations.exported', 'billing.checkout_started', 'billing.portal_opened', 'billing.plan_changed', 'webhook.created', 'webhook.updated', 'webhook.deleted', 'webhook.secret_rotated', 'webhook.disabled')"
+          "value": "\"audit_events\".\"type\" in ('auth.login', 'auth.login_failed', 'invite.created', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed', 'member.left', 'org.ownership_transferred', 'document.created', 'document.replaced', 'document.deleted', 'assistant.updated', 'widget.updated', 'widget.key_rotated', 'conversations.exported', 'billing.checkout_started', 'billing.portal_opened', 'billing.plan_changed', 'webhook.created', 'webhook.updated', 'webhook.deleted', 'webhook.secret_rotated', 'webhook.disabled', 'conversation.deleted', 'org.deleted')"
         }
       },
       "isRLSEnabled": false
@@ -2421,6 +2483,27 @@
           "method": "btree",
           "with": {}
         },
+        "conversations_organization_id_last_message_at_idx": {
+          "name": "conversations_organization_id_last_message_at_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_message_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "conversations_visitor_id_open_idx": {
           "name": "conversations_visitor_id_open_idx",
           "columns": [
@@ -3154,7 +3237,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "stripe_events_processed_at_idx": {
+          "name": "stripe_events_processed_at_idx",
+          "columns": [
+            {
+              "expression": "processed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -3483,6 +3582,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "webhook_deliveries_created_at_settled_idx": {
+          "name": "webhook_deliveries_created_at_settled_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"webhook_deliveries\".\"status\" <> 'pending'",
           "concurrently": false,
           "method": "btree",
           "with": {}

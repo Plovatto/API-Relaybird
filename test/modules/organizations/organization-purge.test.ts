@@ -3,7 +3,12 @@ import request from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
 import { describe, expect, it } from 'vitest';
 import { createLogger } from '../../../src/config/logger.js';
-import { jobs, memberships, organizations } from '../../../src/database/schema/index.js';
+import {
+  auditEvents,
+  jobs,
+  memberships,
+  organizations,
+} from '../../../src/database/schema/index.js';
 import { HandlerRegistry, Worker } from '../../../src/jobs/index.js';
 import {
   createOrganizationPurgeHandler,
@@ -12,9 +17,13 @@ import {
 import { documentKey, MemoryStorage } from '../../../src/storage/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../../fixtures/app.js';
 import { signUp, TEST_PASSWORD } from '../../helpers/auth.js';
+import { buildAuditEvent } from '../../helpers/audit-rows.js';
 import { buildMembership, buildOrganization } from '../../helpers/identity-rows.js';
 import { buildJobContext } from '../../helpers/job-context.js';
+import { captureLines } from '../../helpers/log-capture.js';
 import { only } from '../../helpers/rows.js';
+
+const silentLogger = createLogger({ level: 'silent' });
 
 const purgeContext = (organizationId: string) =>
   buildJobContext(ORGANIZATION_PURGE_JOB, { organizationId });
@@ -35,7 +44,11 @@ describe('organization.purge job', () => {
     const db = sharedDb();
     const organizationId = await deletedOrganizationWithMember();
 
-    await createOrganizationPurgeHandler(db, new MemoryStorage())(purgeContext(organizationId));
+    await createOrganizationPurgeHandler(
+      db,
+      new MemoryStorage(),
+      silentLogger,
+    )(purgeContext(organizationId));
 
     expect(
       await db.select().from(organizations).where(eq(organizations.id, organizationId)),
@@ -48,7 +61,7 @@ describe('organization.purge job', () => {
   it('RF-ORG-10 is idempotent when run twice', async () => {
     const db = sharedDb();
     const organizationId = await deletedOrganizationWithMember();
-    const handler = createOrganizationPurgeHandler(db, new MemoryStorage());
+    const handler = createOrganizationPurgeHandler(db, new MemoryStorage(), silentLogger);
 
     await handler(purgeContext(organizationId));
     await handler(purgeContext(organizationId));
@@ -67,7 +80,7 @@ describe('organization.purge job', () => {
     await storage.put(documentKey(organizationId, uuidv7()), Buffer.from('b'));
     await storage.put(otherKey, Buffer.from('c'));
 
-    await createOrganizationPurgeHandler(db, storage)(purgeContext(organizationId));
+    await createOrganizationPurgeHandler(db, storage, silentLogger)(purgeContext(organizationId));
 
     expect(storage.keys()).toEqual([otherKey]);
   });
@@ -80,7 +93,7 @@ describe('organization.purge job', () => {
     const key = documentKey(organization.id, uuidv7());
     await storage.put(key, Buffer.from('a'));
 
-    await createOrganizationPurgeHandler(db, storage)(purgeContext(organization.id));
+    await createOrganizationPurgeHandler(db, storage, silentLogger)(purgeContext(organization.id));
 
     expect(storage.keys()).toEqual([key]);
   });
@@ -90,11 +103,48 @@ describe('organization.purge job', () => {
     const organization = buildOrganization();
     await db.insert(organizations).values(organization);
 
-    await createOrganizationPurgeHandler(db, new MemoryStorage())(purgeContext(organization.id));
+    await createOrganizationPurgeHandler(
+      db,
+      new MemoryStorage(),
+      silentLogger,
+    )(purgeContext(organization.id));
 
     expect(
       await db.select().from(organizations).where(eq(organizations.id, organization.id)),
     ).toHaveLength(1);
+  });
+
+  it('RF-ORG-10 the purge removes the org.deleted row with the organization', async () => {
+    const db = sharedDb();
+    const organizationId = await deletedOrganizationWithMember();
+    await db.insert(auditEvents).values(buildAuditEvent(organizationId, { type: 'org.deleted' }));
+
+    await createOrganizationPurgeHandler(
+      db,
+      new MemoryStorage(),
+      silentLogger,
+    )(purgeContext(organizationId));
+
+    expect(
+      await db.select().from(auditEvents).where(eq(auditEvents.organizationId, organizationId)),
+    ).toEqual([]);
+  });
+
+  it('RF-ORG-10 the purge logs organization.purged with the id only', async () => {
+    const db = sharedDb();
+    const organizationId = await deletedOrganizationWithMember();
+    const { destination, raw } = captureLines();
+    const logger = createLogger({ level: 'info', destination });
+
+    await createOrganizationPurgeHandler(
+      db,
+      new MemoryStorage(),
+      logger,
+    )(purgeContext(organizationId));
+
+    const line = JSON.parse(raw().trim()) as Record<string, unknown>;
+    expect(line).toMatchObject({ msg: 'organization.purged', organizationId });
+    expect(line).not.toHaveProperty('name');
   });
 
   it('RF-ORG-10 the deletion route enqueues the job and the worker purges the organization', async () => {
@@ -117,9 +167,9 @@ describe('organization.purge job', () => {
       db,
       registry: new HandlerRegistry().register(
         ORGANIZATION_PURGE_JOB,
-        createOrganizationPurgeHandler(db, new MemoryStorage()),
+        createOrganizationPurgeHandler(db, new MemoryStorage(), silentLogger),
       ),
-      logger: createLogger({ level: 'silent' }),
+      logger: silentLogger,
     });
     while (await worker.runOnce()) {
       continue;

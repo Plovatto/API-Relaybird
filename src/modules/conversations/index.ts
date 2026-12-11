@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 import type { Database } from '../../database/client.js';
 import type { Clock } from '../../lib/clock.js';
 import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
+import type { StaffSocketPort } from '../../sockets/staff-port.js';
 import type { AnswerEngine } from '../assistant/answer-engine.js';
 import { findConversationOrganization } from './conversations.repository.js';
 import { createConversationsService } from './conversations.service.js';
@@ -15,6 +16,8 @@ import { createStaffConversationsRouter } from './staff-conversations.routes.js'
 import { createStaffConversationsService } from './staff-conversations.service.js';
 import { createStaffConversationDetailRouter } from './staff-conversation-detail.routes.js';
 import { createStaffConversationDetailService } from './staff-conversation-detail.service.js';
+import { createStaffMessagesRouter } from './staff-messages.routes.js';
+import { createStaffMessagesService } from './staff-messages.service.js';
 import { createStaffTransitionsRouter } from './staff-transitions.routes.js';
 import { createStaffTransitionsService } from './staff-transitions.service.js';
 import { createWidgetMessagesRouter } from './widget-messages.routes.js';
@@ -122,3 +125,25 @@ export const createStaffTransitionsModule = ({
 export { createInactivityPort, type InactivityPort } from './inactivity-port.js';
 export { createInactivitySweeper } from './inactivity-sweeper.js';
 export { registerStaffTransitionsOpenApi } from './staff-transitions.openapi.js';
+
+export const createStaffMessagesModule = ({
+  db,
+  clock,
+  logger,
+  port,
+  realtime = noopRealtimeHub,
+}: {
+  db: Database;
+  clock: Clock;
+  logger: Logger;
+  port: StaffSocketPort;
+  realtime?: RealtimeHub;
+}): { router: Router } => {
+  const service = createStaffMessagesService({ db, clock, logger, realtime });
+  port.bind({ handleMessage: service.handleSocketMessage });
+  return {
+    router: createStaffMessagesRouter({ service, messageLimiter: port.messageLimiter }),
+  };
+};
+
+export { registerStaffMessagesOpenApi } from './staff-messages.openapi.js';

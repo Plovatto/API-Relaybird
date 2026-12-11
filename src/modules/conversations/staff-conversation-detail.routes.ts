@@ -1,15 +1,10 @@
-import { Router, type RequestHandler } from 'express';
+import { Router } from 'express';
 import { requirePermission } from '../../middleware/org-access.js';
-import { z } from '../../lib/zod.js';
 import {
   createStaffConversationDetailController,
   type StaffConversationDetailControllerDeps,
 } from './staff-conversation-detail.controller.js';
-
-const onlyConversationIds: RequestHandler = (req, _res, next) => {
-  if (z.uuid().safeParse(req.params['id']).success) next();
-  else next('route');
-};
+import { onlyConversationIds } from './only-conversation-ids.js';
 
 export const createStaffConversationDetailRouter = (
   deps: StaffConversationDetailControllerDeps,

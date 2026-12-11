@@ -44,7 +44,7 @@ export const createMetricsRepository = (db: Database) => ({
       .where(
         or(
           sql`${jobs.status} in ('queued', 'running')`,
-          sql`${jobs.updatedAt} >= ${since.toISOString()}`,
+          sql`${jobs.status} in ('done', 'failed') and ${jobs.updatedAt} >= ${since.toISOString()}`,
         ),
       )
       .groupBy(jobs.type),
