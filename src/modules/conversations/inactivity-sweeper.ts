@@ -4,6 +4,7 @@ import type { Database } from '../../database/client.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Timers } from '../../lib/timers.js';
 import { createConversationEvents, type ConversationRealtime } from './conversation-events.js';
+import { noopConversationWebhooks, type ConversationWebhooks } from './conversation-webhooks.js';
 import { createConversationsService } from './conversations.service.js';
 import {
   findDueConversations,
@@ -19,6 +20,7 @@ export interface InactivitySweeperDeps {
   timers: Timers;
   realtime: ConversationRealtime;
   logger: Logger;
+  webhooks?: ConversationWebhooks;
 }
 
 export const createInactivitySweeper = ({
@@ -27,6 +29,7 @@ export const createInactivitySweeper = ({
   timers,
   realtime,
   logger,
+  webhooks = noopConversationWebhooks,
 }: InactivitySweeperDeps) => {
   const conversations = createConversationsService({ clock });
   const events = createConversationEvents(realtime);
@@ -64,6 +67,7 @@ export const createInactivitySweeper = ({
       { message: closed.announcement, author: null, citations: [] },
     );
     events.visitorStatus({ visitorId: closed.visitorId, status: 'closed' }, null);
+    await webhooks.closed(organizationId, id);
   };
 
   const closeBatch = async (due: DueConversation[]): Promise<number> => {

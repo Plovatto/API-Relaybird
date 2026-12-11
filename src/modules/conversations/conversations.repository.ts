@@ -3,6 +3,7 @@ import { v7 as uuidv7 } from 'uuid';
 import type { Database } from '../../database/client.js';
 import {
   conversations,
+  organizations,
   type Conversation,
   type ConversationCloser,
   type ConversationStatus,
@@ -69,6 +70,30 @@ export const findOpenForVisitor = async (
     and(eq(conversations.visitorId, visitorId), ne(conversations.status, 'closed')),
   );
   return row;
+};
+
+export const findConversationById = async (
+  db: Database,
+  organizationId: string,
+  conversationId: string,
+): Promise<Conversation | undefined> => {
+  const [row] = await scoped(db, organizationId).select(
+    conversations,
+    eq(conversations.id, conversationId),
+  );
+  return row;
+};
+
+export const findOrganizationDefaultLocale = async (
+  db: Database,
+  organizationId: string,
+): Promise<Locale> => {
+  const [row] = await db
+    .select({ defaultLocale: organizations.defaultLocale })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId))
+    .limit(1);
+  return row?.defaultLocale ?? 'en';
 };
 
 export const findConversationOrganization = async (
