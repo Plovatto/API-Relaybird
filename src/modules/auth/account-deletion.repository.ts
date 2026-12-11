@@ -19,6 +19,15 @@ export const ownsActiveOrganization = async (db: Database, userId: string): Prom
   return owned.length > 0;
 };
 
+export const listUserMemberships = (
+  db: Database,
+  userId: string,
+): Promise<{ id: string; organizationId: string }[]> =>
+  db
+    .select({ id: memberships.id, organizationId: memberships.organizationId })
+    .from(memberships)
+    .where(eq(memberships.userId, userId));
+
 export const deleteUserMemberships = async (db: Database, userId: string): Promise<void> => {
   await db.delete(memberships).where(eq(memberships.userId, userId));
 };
