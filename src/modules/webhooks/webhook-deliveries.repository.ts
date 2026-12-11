@@ -45,7 +45,7 @@ export const findWebhookDelivery = async (
   return row;
 };
 
-export const updateWebhookDelivery = async (
+export const updatePendingWebhookDelivery = async (
   db: Database,
   organizationId: string,
   deliveryId: string,
@@ -54,7 +54,7 @@ export const updateWebhookDelivery = async (
   const [row] = await scoped(db, organizationId).update(
     webhookDeliveries,
     changes,
-    eq(webhookDeliveries.id, deliveryId),
+    and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.status, 'pending')),
   );
   return row;
 };

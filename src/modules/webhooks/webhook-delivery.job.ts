@@ -19,11 +19,16 @@ import type { AuditService } from '../audit/index.js';
 import {
   cancelPendingDeliveries,
   findWebhookDelivery,
-  updateWebhookDelivery,
+  updatePendingWebhookDelivery,
 } from './webhook-deliveries.repository.js';
 import { serializeEnvelope } from './webhook-envelope.js';
 import { toResponseExcerpt } from './webhook-excerpt.js';
-import { updateWebhookEndpoint, findWebhookEndpoint } from './webhook-endpoints.repository.js';
+import {
+  clearWebhookEndpointFailing,
+  disableFailingWebhookEndpoint,
+  findWebhookEndpoint,
+  markWebhookEndpointFailing,
+} from './webhook-endpoints.repository.js';
 import type { WebhookSecretBox } from './webhook-secret.js';
 import { signatureHeader } from './webhook-signature.js';
 import { checkWebhookUrlPolicy, WebhookUrlBlockedError } from './webhook-url.js';
@@ -146,35 +151,26 @@ export const createWebhookDeliveryHandler = ({
 
   const trackEndpointHealth = async (
     tx: Database,
-    endpoint: WebhookEndpoint,
+    organizationId: string,
+    endpointId: string,
     failed: boolean,
     now: Date,
   ): Promise<boolean> => {
     if (!failed) {
-      if (endpoint.failingSince !== null) {
-        await updateWebhookEndpoint(tx, endpoint.organizationId, endpoint.id, {
-          failingSince: null,
-        });
-      }
+      await clearWebhookEndpointFailing(tx, organizationId, endpointId);
       return false;
     }
-    const failingSince = endpoint.failingSince ?? now;
-    const disable = failingSince.getTime() <= now.getTime() - WEBHOOK_DELIVERY.disableAfterMs;
-    await updateWebhookEndpoint(
-      tx,
-      endpoint.organizationId,
-      endpoint.id,
-      disable
-        ? { isActive: false, disabledReason: 'failing', failingSince, updatedAt: now }
-        : { failingSince },
-    );
-    if (!disable) return false;
-    await cancelPendingDeliveries(tx, endpoint.organizationId, endpoint.id, now);
+    await markWebhookEndpointFailing(tx, organizationId, endpointId, now);
+    const failingBefore = new Date(now.getTime() - WEBHOOK_DELIVERY.disableAfterMs);
+    if (!(await disableFailingWebhookEndpoint(tx, organizationId, endpointId, now, failingBefore))) {
+      return false;
+    }
+    await cancelPendingDeliveries(tx, organizationId, endpointId, now);
     await audit.record(tx, {
-      organizationId: endpoint.organizationId,
+      organizationId,
       type: 'webhook.disabled',
       targetType: 'webhook',
-      targetId: endpoint.id,
+      targetId: endpointId,
       metadata: { reason: 'failing' },
     });
     return true;
@@ -182,7 +178,6 @@ export const createWebhookDeliveryHandler = ({
 
   const recordAttempt = async (
     delivery: WebhookDelivery,
-    endpoint: WebhookEndpoint,
     result: AttemptResult,
     now: Date,
   ): Promise<{ retryDelayMs: number | undefined; disabled: boolean }> => {
@@ -196,8 +191,8 @@ export const createWebhookDeliveryHandler = ({
         : undefined;
     const nextAttemptAt =
       retryDelayMs === undefined ? null : new Date(now.getTime() + retryDelayMs);
-    const disabled = await db.transaction(async (tx) => {
-      await updateWebhookDelivery(tx, delivery.organizationId, delivery.id, {
+    const { settled, disabled } = await db.transaction(async (tx) => {
+      const updated = await updatePendingWebhookDelivery(tx, delivery.organizationId, delivery.id, {
         attempt,
         status: statusAfterAttempt(failed, retryDelayMs !== undefined),
         responseStatus: result.responseStatus,
@@ -208,13 +203,18 @@ export const createWebhookDeliveryHandler = ({
         nextAttemptAt,
         updatedAt: now,
       });
-      return delivery.isTest ? false : trackEndpointHealth(tx, endpoint, failed, now);
+      if (!updated) return { settled: false, disabled: false };
+      const disabled = delivery.isTest
+        ? false
+        : await trackEndpointHealth(tx, delivery.organizationId, delivery.endpointId, failed, now);
+      return { settled: true, disabled };
     });
-    return { retryDelayMs: disabled ? undefined : retryDelayMs, disabled };
+    const retry = settled && !disabled ? retryDelayMs : undefined;
+    return { retryDelayMs: retry, disabled };
   };
 
   const cancel = async (delivery: WebhookDelivery, now: Date): Promise<void> => {
-    await updateWebhookDelivery(db, delivery.organizationId, delivery.id, {
+    await updatePendingWebhookDelivery(db, delivery.organizationId, delivery.id, {
       status: 'canceled',
       nextAttemptAt: null,
       updatedAt: now,
@@ -222,8 +222,7 @@ export const createWebhookDeliveryHandler = ({
     logger.info({ deliveryId: delivery.id, endpointId: delivery.endpointId }, 'webhook canceled');
   };
 
-  return async (job) => {
-    const { organizationId, deliveryId } = PayloadSchema.parse(job.payload);
+  const deliver = async (organizationId: string, deliveryId: string): Promise<void> => {
     const delivery = await findWebhookDelivery(db, organizationId, deliveryId);
     if (delivery?.status !== 'pending') return;
     const now = clock();
@@ -233,7 +232,7 @@ export const createWebhookDeliveryHandler = ({
       return;
     }
     const result = await attemptDelivery(delivery, endpoint, now);
-    const { retryDelayMs, disabled } = await recordAttempt(delivery, endpoint, result, now);
+    const { retryDelayMs, disabled } = await recordAttempt(delivery, result, now);
     logger.info(
       {
         deliveryId,
@@ -246,5 +245,33 @@ export const createWebhookDeliveryHandler = ({
     );
     if (disabled) logger.warn({ endpointId: endpoint.id, organizationId }, 'webhook disabled');
     if (retryDelayMs !== undefined) throw new RetryLaterError(retryDelayMs);
+  };
+
+  const failStuckDelivery = async (organizationId: string, deliveryId: string): Promise<void> => {
+    try {
+      await updatePendingWebhookDelivery(db, organizationId, deliveryId, {
+        status: 'failed',
+        errorCode: 'CONNECTION_FAILED',
+        nextAttemptAt: null,
+        updatedAt: clock(),
+      });
+    } catch (error) {
+      logger.error(
+        { deliveryId, errorName: error instanceof Error ? error.name : 'UnknownError' },
+        'webhook delivery could not be marked failed',
+      );
+    }
+  };
+
+  return async (job) => {
+    const { organizationId, deliveryId } = PayloadSchema.parse(job.payload);
+    try {
+      await deliver(organizationId, deliveryId);
+    } catch (error) {
+      if (!(error instanceof RetryLaterError) && job.isFinalAttempt) {
+        await failStuckDelivery(organizationId, deliveryId);
+      }
+      throw error;
+    }
   };
 };

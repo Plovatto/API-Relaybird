@@ -13,7 +13,7 @@ import {
   type NewWebhookDelivery,
   type NewWebhookEndpoint,
 } from '../../../src/database/schema/index.js';
-import { RetryLaterError } from '../../../src/jobs/index.js';
+import { RetryLaterError, type JobContext } from '../../../src/jobs/index.js';
 import type { Transport } from '../../../src/lib/safe-fetch.js';
 import type { HostResolver } from '../../../src/lib/ssrf-guard.js';
 import { createAuditService } from '../../../src/modules/audit/index.js';
@@ -93,8 +93,8 @@ const setup = (replies: Reply[], overrides: Partial<WebhookDeliveryDeps> = {}) =
     transport,
     ...overrides,
   });
-  const run = (organizationId: string, deliveryId: string) =>
-    handler(buildJobContext(WEBHOOK_DELIVER_JOB, { organizationId, deliveryId }));
+  const run = (organizationId: string, deliveryId: string, context: Partial<JobContext> = {}) =>
+    handler(buildJobContext(WEBHOOK_DELIVER_JOB, { organizationId, deliveryId }, context));
   return { time, logs, sent, run };
 };
 
@@ -508,5 +508,128 @@ describe('webhook delivery job', () => {
     ]) {
       expect(output).not.toContain(hidden);
     }
+  });
+});
+
+describe('webhook delivery job concurrency', () => {
+  const duringAttempt = (side: () => Promise<void>): Transport => {
+    const { transport } = scripted([{ status: 500 }]);
+    return async (request) => {
+      await side();
+      return transport(request);
+    };
+  };
+
+  const auditsOf = async (organizationId: string) =>
+    sharedDb()
+      .select()
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.organizationId, organizationId),
+          eq(auditEvents.type, 'webhook.disabled'),
+        ),
+      );
+
+  it('RF-HOOK-04 a success that lands during a failing attempt is not undone by a stale read', async () => {
+    const failingSince = new Date(START_MS - DAY_MS);
+    const { organizationId, endpointId, deliveryId } = await seed({ failingSince });
+    const other = await seedWebhookDelivery(sharedDb(), organizationId, endpointId);
+    const succeeding = setup([{ status: 200 }]);
+    const failing = setup([], {
+      transport: duringAttempt(() => succeeding.run(organizationId, other)),
+    });
+
+    await expect(failing.run(organizationId, deliveryId)).rejects.toBeInstanceOf(RetryLaterError);
+
+    expect(await storedDelivery(other)).toMatchObject({ status: 'succeeded' });
+    expect(await storedEndpoint(endpointId)).toMatchObject({
+      isActive: true,
+      failingSince: failing.time.clock(),
+    });
+  });
+
+  it('RF-HOOK-04 a reactivation during an attempt is not disabled again from a stale read', async () => {
+    const failingSince = new Date(START_MS - 3 * DAY_MS);
+    const { organizationId, endpointId, deliveryId } = await seed({ failingSince });
+    const failing = setup([], {
+      transport: duringAttempt(async () => {
+        await sharedDb()
+          .update(webhookEndpoints)
+          .set({ isActive: true, disabledReason: null, failingSince: null })
+          .where(eq(webhookEndpoints.id, endpointId));
+      }),
+    });
+
+    await expect(failing.run(organizationId, deliveryId)).rejects.toBeInstanceOf(RetryLaterError);
+
+    expect(await storedEndpoint(endpointId)).toMatchObject({
+      isActive: true,
+      disabledReason: null,
+      failingSince: failing.time.clock(),
+    });
+    expect(await auditsOf(organizationId)).toEqual([]);
+  });
+
+  it('RF-HOOK-04 two attempts that both cross the 3 day line disable the endpoint and audit once', async () => {
+    const failingSince = new Date(START_MS - 3 * DAY_MS);
+    const { organizationId, endpointId, deliveryId } = await seed({ failingSince });
+    const other = await seedWebhookDelivery(sharedDb(), organizationId, endpointId);
+    const second = setup([{ status: 500 }]);
+    const first = setup([], {
+      transport: duringAttempt(() => second.run(organizationId, other)),
+    });
+
+    await first.run(organizationId, deliveryId);
+
+    expect(await storedEndpoint(endpointId)).toMatchObject({
+      isActive: false,
+      disabledReason: 'failing',
+    });
+    expect(await auditsOf(organizationId)).toHaveLength(1);
+  });
+
+  it('an attempt never overwrites a delivery canceled while it was in flight', async () => {
+    const { organizationId, endpointId, deliveryId } = await seed();
+    const failing = setup([], {
+      transport: duringAttempt(async () => {
+        await sharedDb()
+          .update(webhookDeliveries)
+          .set({ status: 'canceled' })
+          .where(eq(webhookDeliveries.id, deliveryId));
+      }),
+    });
+
+    await failing.run(organizationId, deliveryId);
+
+    expect(await storedDelivery(deliveryId)).toMatchObject({ status: 'canceled', attempt: 0 });
+    expect(await storedEndpoint(endpointId)).toMatchObject({ failingSince: null });
+  });
+});
+
+describe('webhook delivery job unexpected errors', () => {
+  const seedBrokenSecret = () => seed({ secretEncrypted: 'v1.broken.broken.broken' });
+
+  it('a secret that cannot be opened leaves the delivery pending until the final attempt', async () => {
+    const { organizationId, deliveryId } = await seedBrokenSecret();
+    const { run, sent } = setup([{ status: 200 }]);
+
+    await expect(run(organizationId, deliveryId)).rejects.toThrow();
+
+    expect(sent).toEqual([]);
+    expect(await storedDelivery(deliveryId)).toMatchObject({ status: 'pending', attempt: 0 });
+  });
+
+  it('a delivery never stays pending after the job exhausts its attempts', async () => {
+    const { organizationId, deliveryId } = await seedBrokenSecret();
+    const { run } = setup([{ status: 200 }]);
+
+    await expect(run(organizationId, deliveryId, { isFinalAttempt: true })).rejects.toThrow();
+
+    expect(await storedDelivery(deliveryId)).toMatchObject({
+      status: 'failed',
+      errorCode: 'CONNECTION_FAILED',
+      nextAttemptAt: null,
+    });
   });
 });
