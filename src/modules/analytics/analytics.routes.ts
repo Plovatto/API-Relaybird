@@ -1,9 +1,6 @@
 import { Router } from 'express';
 import { requirePermission } from '../../middleware/org-access.js';
-import {
-  createAnalyticsController,
-  type AnalyticsControllerDeps,
-} from './analytics.controller.js';
+import { createAnalyticsController, type AnalyticsControllerDeps } from './analytics.controller.js';
 
 export const createAnalyticsRouter = (deps: AnalyticsControllerDeps): Router => {
   const controller = createAnalyticsController(deps);

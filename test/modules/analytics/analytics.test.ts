@@ -256,7 +256,9 @@ describe('dashboard conversation metrics', () => {
       to: '2026-06-15',
       totals: { conversations: 2 },
     });
-    const counts = Object.fromEntries(body.conversationsByDay.map(({ date, count }) => [date, count]));
+    const counts = Object.fromEntries(
+      body.conversationsByDay.map(({ date, count }) => [date, count]),
+    );
     expect(counts['2026-06-09']).toBe(1);
     expect(counts['2026-06-10']).toBe(0);
     expect(counts['2026-06-15']).toBe(1);
