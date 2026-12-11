@@ -97,6 +97,7 @@ const app = createApp({
   presence,
   visitorMessaging,
   inactivity,
+  staffSockets,
   ...(stripe === undefined ? {} : { stripe }),
 });
 
