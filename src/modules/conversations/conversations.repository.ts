@@ -129,10 +129,11 @@ export const touchLastMessage = async (
   organizationId: string,
   conversationId: string,
   now: Date,
+  pageUrl?: string,
 ): Promise<void> => {
   await scoped(db, organizationId).update(
     conversations,
-    { lastMessageAt: now, updatedAt: now },
+    { lastMessageAt: now, updatedAt: now, ...(pageUrl === undefined ? {} : { pageUrl }) },
     eq(conversations.id, conversationId),
   );
 };

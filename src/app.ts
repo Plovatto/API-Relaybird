@@ -26,7 +26,9 @@ import {
   createStaffConversationDetailModule,
   createStaffTransitionsModule,
   createVisitorMessagingModule,
+  createInactivityPoke,
   createVisitorMessagingPort,
+  type InactivityPoke,
   type VisitorMessagingPort,
 } from './modules/conversations/index.js';
 import { createDocumentsModule } from './modules/documents/index.js';
@@ -56,6 +58,7 @@ export interface AppDeps {
   clock?: Clock;
   realtime?: RealtimeHub;
   visitorMessaging?: VisitorMessagingPort;
+  inactivityPoke?: InactivityPoke;
   rateLimit?: RateLimitConfig;
   userRateLimit?: RateLimitConfig;
   invitePreviewRateLimit?: RateLimitConfig;
@@ -74,6 +77,7 @@ export const createApp = ({
   clock = systemClock,
   realtime,
   visitorMessaging = createVisitorMessagingPort(clock),
+  inactivityPoke = createInactivityPoke(),
   rateLimit = globalRateLimitFor(env.GLOBAL_RATE_LIMIT_PER_MINUTE),
   userRateLimit = USER_RATE_LIMIT,
   invitePreviewRateLimit = INVITE_PREVIEW_RATE_LIMIT,
@@ -166,6 +170,7 @@ export const createApp = ({
       engine,
       requireVisitor: createVisitorAuth({ db, clock }).requireVisitor,
       port: visitorMessaging,
+      inactivity: inactivityPoke,
       ...(realtime ? { realtime } : {}),
     }).router,
   );

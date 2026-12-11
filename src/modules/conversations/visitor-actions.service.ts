@@ -1,3 +1,4 @@
+import type { Logger } from 'pino';
 import { VISITOR_CONVERSATION_MESSAGES } from '../../config/widget.js';
 import type { Database } from '../../database/client.js';
 import type { Conversation, ConversationStatus } from '../../database/schema/index.js';
@@ -12,6 +13,7 @@ import { saveVisitorContact } from '../widget/visitor.repository.js';
 import { widgetPublicMessages } from '../widget/widget-public.messages.js';
 import { isFallback, isRateable } from './answer-outcomes.js';
 import { listCitationsForMessages } from './citations.repository.js';
+import type { ConversationRealtime } from './conversation-events.js';
 import { invalidTransition } from './conversation.state.js';
 import { lockConversationStatus } from './conversations.repository.js';
 import type { ConversationsService } from './conversations.service.js';
@@ -20,6 +22,7 @@ import {
   setVisitorFeedback,
   type VisitorConversationMessage,
 } from './messages.repository.js';
+import { createVisitorChangeEvents } from './visitor-change-events.js';
 import { presentVisitorMessage } from './visitor-message.js';
 import type {
   WidgetCloseResponse,
@@ -36,7 +39,8 @@ export interface VisitorActionsDeps {
   db: Database;
   clock: Clock;
   conversations: ConversationsService;
-  realtime: Pick<RealtimeHub, 'publishToVisitor' | 'countOrganizationSockets'>;
+  logger: Logger;
+  realtime: ConversationRealtime & Pick<RealtimeHub, 'countOrganizationSockets'>;
 }
 
 const conversationClosed = (): AppError =>
@@ -57,8 +61,10 @@ export const createVisitorActionsService = ({
   db,
   clock,
   conversations,
+  logger,
   realtime,
 }: VisitorActionsDeps) => {
+  const staff = createVisitorChangeEvents({ db, logger, realtime });
   const publishStatus = (visitorId: string, status: ConversationStatus): void => {
     realtime.publishToVisitor(visitorId, VISITOR_EVENTS.conversationStatus, { status });
   };
@@ -143,6 +149,8 @@ export const createVisitorActionsService = ({
       presentVisitorMessage(announcement),
     );
     publishStatus(visitorId, 'waiting');
+    staff.messageStored(announcement);
+    await staff.conversationChanged(organizationId, open.id, 'queued');
     return {
       status: 'waiting',
       agentsOnline: realtime.countOrganizationSockets(organizationId) > 0,
@@ -158,6 +166,7 @@ export const createVisitorActionsService = ({
     if (!open) throw conversationClosed();
     if (open.status !== 'waiting') throw invalidTransition();
     await saveVisitorContact(db, organizationId, visitorId, { name, email, consentAt: clock() });
+    await staff.conversationChanged(organizationId, open.id, 'contact');
     return { saved: true };
   };
 
@@ -186,6 +195,8 @@ export const createVisitorActionsService = ({
       presentVisitorMessage(announcement),
     );
     publishStatus(visitorId, 'closed');
+    staff.messageStored(announcement);
+    await staff.conversationChanged(organizationId, open.id, 'closed');
     return { status: 'closed' };
   };
 

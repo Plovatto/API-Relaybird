@@ -6,6 +6,7 @@ import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js
 import type { AnswerEngine } from '../assistant/answer-engine.js';
 import { findConversationOrganization } from './conversations.repository.js';
 import { createConversationsService } from './conversations.service.js';
+import type { InactivityPoke } from './inactivity-poke.js';
 import { createVisitorMessageLimits } from './visitor-message-limits.js';
 import { createVisitorActionsService } from './visitor-actions.service.js';
 import { createVisitorMessagesService } from './visitor-messages.service.js';
@@ -26,6 +27,7 @@ export interface VisitorMessagingModuleDeps {
   requireVisitor: RequestHandler;
   port: VisitorMessagingPort;
   realtime?: RealtimeHub;
+  inactivity?: Pick<InactivityPoke, 'poke'>;
 }
 
 export const createVisitorMessagingModule = ({
@@ -36,6 +38,7 @@ export const createVisitorMessagingModule = ({
   requireVisitor,
   port,
   realtime = noopRealtimeHub,
+  inactivity,
 }: VisitorMessagingModuleDeps): { router: Router } => {
   const conversations = createConversationsService({ clock });
   const service = createVisitorMessagesService({
@@ -46,8 +49,9 @@ export const createVisitorMessagingModule = ({
     realtime,
     conversations,
     limits: createVisitorMessageLimits({ db, clock }),
+    ...(inactivity ? { inactivity } : {}),
   });
-  const actions = createVisitorActionsService({ db, clock, conversations, realtime });
+  const actions = createVisitorActionsService({ db, clock, conversations, logger, realtime });
   port.bind(service.handleSocketMessage);
   return {
     router: createWidgetMessagesRouter({
@@ -75,6 +79,7 @@ export const createStaffConversationsModule = ({
   router: createStaffConversationsRouter({ service: createStaffConversationsService(db) }),
 });
 
+export { createInactivityPoke, type InactivityPoke } from './inactivity-poke.js';
 export { registerStaffConversationsOpenApi } from './staff-conversations.openapi.js';
 export { agentFirstName, toVisitorMessage, type VisitorMessageRow } from './visitor-message.js';
 export { createVisitorMessagingPort, type VisitorMessagingPort } from './visitor-messaging-port.js';
