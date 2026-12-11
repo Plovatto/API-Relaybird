@@ -162,7 +162,9 @@ export const createWebhookDeliveryHandler = ({
     }
     await markWebhookEndpointFailing(tx, organizationId, endpointId, now);
     const failingBefore = new Date(now.getTime() - WEBHOOK_DELIVERY.disableAfterMs);
-    if (!(await disableFailingWebhookEndpoint(tx, organizationId, endpointId, now, failingBefore))) {
+    if (
+      !(await disableFailingWebhookEndpoint(tx, organizationId, endpointId, now, failingBefore))
+    ) {
       return false;
     }
     await cancelPendingDeliveries(tx, organizationId, endpointId, now);
