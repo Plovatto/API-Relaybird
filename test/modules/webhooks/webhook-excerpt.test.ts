@@ -21,8 +21,7 @@ describe('toResponseExcerpt', () => {
       fc.property(fc.string({ unit: 'binary' }), fc.integer({ min: 0, max: 64 }), (text, max) => {
         const excerpt = toResponseExcerpt(text, max);
         return (
-          Buffer.byteLength(excerpt) <= max &&
-          text.replaceAll(/\p{Cc}/gu, '').startsWith(excerpt)
+          Buffer.byteLength(excerpt) <= max && text.replaceAll(/\p{Cc}/gu, '').startsWith(excerpt)
         );
       }),
     );

@@ -46,15 +46,13 @@ export const seedWebhookEndpoint = async (
 ): Promise<{ id: string; secret: string }> => {
   const id = uuidv7();
   const secret = generateWebhookSecret();
-  await db
-    .insert(webhookEndpoints)
-    .values(
-      buildWebhookEndpoint(organizationId, {
-        id,
-        secretEncrypted: webhookSecretBox().seal(secret, id),
-        ...overrides,
-      }),
-    );
+  await db.insert(webhookEndpoints).values(
+    buildWebhookEndpoint(organizationId, {
+      id,
+      secretEncrypted: webhookSecretBox().seal(secret, id),
+      ...overrides,
+    }),
+  );
   return { id, secret };
 };
 

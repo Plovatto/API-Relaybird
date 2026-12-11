@@ -1,6 +1,10 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
-import { WEBHOOK_DELIVER_JOB, WEBHOOK_DELIVERY, WEBHOOK_SIGNATURE } from '../../../src/config/webhooks.js';
+import {
+  WEBHOOK_DELIVER_JOB,
+  WEBHOOK_DELIVERY,
+  WEBHOOK_SIGNATURE,
+} from '../../../src/config/webhooks.js';
 import { createLogger } from '../../../src/config/logger.js';
 import {
   auditEvents,
@@ -142,7 +146,9 @@ describe('webhook delivery job', () => {
       [WEBHOOK_SIGNATURE.headers.eventId]: delivery.eventId,
       [WEBHOOK_SIGNATURE.headers.eventType]: 'conversation.created',
     });
-    expect(request?.headers[WEBHOOK_SIGNATURE.headers.signature]).toMatch(/^t=\d+,v1=[0-9a-f]{64}$/);
+    expect(request?.headers[WEBHOOK_SIGNATURE.headers.signature]).toMatch(
+      /^t=\d+,v1=[0-9a-f]{64}$/,
+    );
     expect(delivery).toMatchObject({
       status: 'succeeded',
       attempt: 1,
@@ -375,7 +381,10 @@ describe('webhook delivery job', () => {
       .select()
       .from(auditEvents)
       .where(
-        and(eq(auditEvents.organizationId, organizationId), eq(auditEvents.type, 'webhook.disabled')),
+        and(
+          eq(auditEvents.organizationId, organizationId),
+          eq(auditEvents.type, 'webhook.disabled'),
+        ),
       );
     expect(audit).toMatchObject({
       actorUserId: null,

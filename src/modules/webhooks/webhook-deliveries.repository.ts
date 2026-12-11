@@ -21,10 +21,7 @@ export const listSubscribedEndpointIds = async (
     .where(
       scoped(db, organizationId).within(
         webhookEndpoints,
-        and(
-          eq(webhookEndpoints.isActive, true),
-          sql`${type} = any(${webhookEndpoints.events})`,
-        ),
+        and(eq(webhookEndpoints.isActive, true), sql`${type} = any(${webhookEndpoints.events})`),
       ),
     );
   return rows.map(({ id }) => id);

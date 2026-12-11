@@ -94,7 +94,10 @@ describe('webhook event fan-out', () => {
     expect(queued.map(({ payload }) => payload)).toEqual(
       expect.arrayContaining(ids.map((deliveryId) => ({ organizationId, deliveryId }))),
     );
-    expect(queued[0]).toMatchObject({ status: 'queued', maxAttempts: WEBHOOK_DELIVERY.maxAttempts });
+    expect(queued[0]).toMatchObject({
+      status: 'queued',
+      maxAttempts: WEBHOOK_DELIVERY.maxAttempts,
+    });
   });
 
   it('buildData is not called when nothing subscribes', async () => {

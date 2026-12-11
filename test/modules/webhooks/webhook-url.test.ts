@@ -67,9 +67,12 @@ describe('assertWebhookUrl without the loopback opt-in', () => {
     'https://0.0.0.0/hook',
     'https://[fd00::1]/hook',
     'https://169.254.169.254/latest/meta-data/',
-  ])('SEG-12 refuses the address form %s even when the resolver answers a public address', async (url) => {
-    expect(await reasonOf(url, production)).toBe('private_address');
-  });
+  ])(
+    'SEG-12 refuses the address form %s even when the resolver answers a public address',
+    async (url) => {
+      expect(await reasonOf(url, production)).toBe('private_address');
+    },
+  );
 
   it('SEG-12 refuses localhost with a trailing dot when it resolves to loopback', async () => {
     expect(

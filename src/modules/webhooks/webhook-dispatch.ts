@@ -20,7 +20,11 @@ type WebhookEventData = Record<string, unknown>;
 type WebhookEventBuilder = () => WebhookEventData | Promise<WebhookEventData>;
 
 export interface WebhookEventsPort {
-  emit(organizationId: string, type: WebhookEventType, buildData: WebhookEventBuilder): Promise<void>;
+  emit(
+    organizationId: string,
+    type: WebhookEventType,
+    buildData: WebhookEventBuilder,
+  ): Promise<void>;
 }
 
 interface WebhookEventsDeps {
@@ -29,8 +33,7 @@ interface WebhookEventsDeps {
   logger: Logger;
 }
 
-const newWebhookEventId = (): string =>
-  `${WEBHOOK_EVENT_ID_PREFIX}${uuidv7().replaceAll('-', '')}`;
+const newWebhookEventId = (): string => `${WEBHOOK_EVENT_ID_PREFIX}${uuidv7().replaceAll('-', '')}`;
 
 export const createWebhookEventsPort = ({
   db,
