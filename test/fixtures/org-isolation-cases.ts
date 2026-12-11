@@ -121,6 +121,20 @@ export const ORG_ISOLATION_CASES: Readonly<Record<string, OrgIsolationCase>> = {
     ({ faqEntryId }) => ({ params: { id: faqEntryId } }),
     true,
   ),
+  'POST /api/orgs/{orgId}/exports/conversations': guarded('conversations:export', () => ({
+    params: {},
+    body: { from: '2020-01-01', to: '2020-01-31' },
+  })),
+  'GET /api/orgs/{orgId}/exports/{id}': guarded(
+    'conversations:export',
+    ({ exportId }) => ({ params: { id: exportId } }),
+    true,
+  ),
+  'GET /api/orgs/{orgId}/exports/{id}/download': guarded(
+    'conversations:export',
+    ({ exportId }) => ({ params: { id: exportId } }),
+    true,
+  ),
   'GET /api/orgs/{orgId}/conversations/{id}': guarded(
     'conversations:read',
     ({ conversationId }) => ({ params: { id: conversationId } }),

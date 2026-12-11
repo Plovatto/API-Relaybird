@@ -12,6 +12,7 @@ import {
   registerWidgetMessagesOpenApi,
 } from '../modules/conversations/index.js';
 import { registerDocumentsOpenApi } from '../modules/documents/index.js';
+import { registerExportsOpenApi } from '../modules/exports/index.js';
 import { registerFaqOpenApi } from '../modules/faq/index.js';
 import { HealthResponseSchema } from '../modules/health/index.js';
 import { registerInvitesOpenApi } from '../modules/invites/index.js';
@@ -64,6 +65,7 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerPresenceOpenApi(registry);
   registerInvitesOpenApi(registry);
   registerDocumentsOpenApi(registry);
+  registerExportsOpenApi(registry);
   registerFaqOpenApi(registry);
   registerAnalyticsOpenApi(registry);
   registerAssistantOpenApi(registry);

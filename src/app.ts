@@ -41,6 +41,7 @@ import {
   type VisitorMessagingPort,
 } from './modules/conversations/index.js';
 import { createDocumentsModule } from './modules/documents/index.js';
+import { createExportsModule } from './modules/exports/index.js';
 import { createFaqModule } from './modules/faq/index.js';
 import { createHealthRouter } from './modules/health/index.js';
 import { createInvitesModule } from './modules/invites/index.js';
@@ -183,6 +184,7 @@ export const createApp = ({
       ...(realtime ? { realtime } : {}),
     }).router,
   );
+  app.use(createExportsModule({ db, storage, clock, audit }).router);
   app.use(createStaffConversationDetailModule({ db }).router);
   app.use(
     createStaffTransitionsModule({ db, clock, inactivity, ...(realtime ? { realtime } : {}) })
