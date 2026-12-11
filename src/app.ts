@@ -21,6 +21,7 @@ import { noopRealtimeHub, type RealtimeHub } from './sockets/index.js';
 import { createAnswerEngine, createAssistantModule } from './modules/assistant/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import type { StripeGateway } from './modules/billing/index.js';
 import {
   createStaffConversationsModule,
   createStaffConversationDetailModule,
@@ -72,6 +73,7 @@ export interface AppDeps {
   widgetConfigRateLimit?: RateLimitConfig;
   visitorSessionRateLimit?: RateLimitConfig;
   urlResolver?: HostResolver;
+  stripe?: StripeGateway;
 }
 
 export const createApp = ({
