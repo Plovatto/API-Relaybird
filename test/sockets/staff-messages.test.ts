@@ -21,7 +21,7 @@ import {
 } from '../helpers/socket-harness.js';
 import { startSocketServer, type SocketTestServer } from '../helpers/socket-server.js';
 import { only } from '../helpers/rows.js';
-import { waitUntil } from '../helpers/waiting.js';
+import { pause, waitUntil } from '../helpers/waiting.js';
 import { buildConversation, buildVisitor } from '../helpers/widget-rows.js';
 
 let server: SocketTestServer;
@@ -101,6 +101,35 @@ describe('message:send', () => {
       ok: false,
       code: 'VALIDATION_FAILED',
     });
+  });
+
+  it('whitespace-only content answers VALIDATION_FAILED for replies and notes', async () => {
+    const { organizationId, membershipId, client } = await setup();
+    const id = await seedConversation(organizationId, assigned(membershipId));
+    const invalid = { ok: false, code: 'VALIDATION_FAILED' };
+
+    expect(await send(client, id, { content: ' \t  ' })).toEqual(invalid);
+    expect(await send(client, id, { content: '   ', isInternalNote: true })).toEqual(invalid);
+    const stored = await sharedDb().select().from(messages).where(eq(messages.conversationId, id));
+    expect(stored).toEqual([]);
+  });
+
+  it('a duplicate clientId over the socket returns the stored message and publishes once', async () => {
+    const { organizationId, membershipId, client } = await setup();
+    const id = await seedConversation(organizationId, assigned(membershipId));
+    expect(await openConversation(client, id)).toEqual({ ok: true });
+    const received = collect(client, 'message:new');
+    const clientId = uuidv7();
+
+    const first = await send(client, id, { content: 'Once', clientId });
+    const second = await send(client, id, { content: 'Once', clientId });
+    await pause(150);
+
+    expect(first).toMatchObject({ ok: true });
+    expect(second).toEqual(first);
+    expect(received).toHaveLength(1);
+    const stored = await sharedDb().select().from(messages).where(eq(messages.conversationId, id));
+    expect(stored).toHaveLength(1);
   });
 
   it('a reply on a conversation not assigned to the caller answers FORBIDDEN and a note is stored', async () => {
