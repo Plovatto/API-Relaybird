@@ -1,5 +1,6 @@
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from '../lib/zod.js';
+import { registerAnalyticsOpenApi } from '../modules/analytics/index.js';
 import { registerAssistantOpenApi } from '../modules/assistant/index.js';
 import { registerAuditOpenApi } from '../modules/audit/index.js';
 import { registerAuthOpenApi } from '../modules/auth/index.js';
@@ -11,11 +12,13 @@ import {
   registerWidgetMessagesOpenApi,
 } from '../modules/conversations/index.js';
 import { registerDocumentsOpenApi } from '../modules/documents/index.js';
+import { registerExportsOpenApi } from '../modules/exports/index.js';
 import { registerFaqOpenApi } from '../modules/faq/index.js';
 import { HealthResponseSchema } from '../modules/health/index.js';
 import { registerInvitesOpenApi } from '../modules/invites/index.js';
 import { registerMembersOpenApi } from '../modules/members/index.js';
 import { registerPresenceOpenApi } from '../modules/presence/index.js';
+import { registerMetricsOpenApi } from '../modules/metrics/index.js';
 import { registerOrganizationsOpenApi } from '../modules/organizations/index.js';
 import {
   registerWebhookEndpointsOpenApi,
@@ -57,6 +60,7 @@ export const createRegistry = (): OpenAPIRegistry => {
     },
   });
 
+  registerMetricsOpenApi(registry);
   registerAuthOpenApi(registry);
   registerOrganizationsOpenApi(registry);
   registerAuditOpenApi(registry);
@@ -64,7 +68,9 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerPresenceOpenApi(registry);
   registerInvitesOpenApi(registry);
   registerDocumentsOpenApi(registry);
+  registerExportsOpenApi(registry);
   registerFaqOpenApi(registry);
+  registerAnalyticsOpenApi(registry);
   registerAssistantOpenApi(registry);
   registerWidgetSettingsOpenApi(registry);
   registerWebhookEndpointsOpenApi(registry);

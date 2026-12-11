@@ -45,6 +45,15 @@ describe('late-bound realtime hub', () => {
 });
 
 describe('late-bound realtime hub visitor and presence operations', () => {
+  it('RNF-12 counts no sockets until a target is bound', () => {
+    const hub = createLateBoundRealtimeHub();
+
+    expect(hub.countSockets()).toEqual({ staff: 0, visitor: 0 });
+    hub.bind({ ...noopRealtimeHub, countSockets: () => ({ staff: 2, visitor: 5 }) });
+
+    expect(hub.countSockets()).toEqual({ staff: 2, visitor: 5 });
+  });
+
   it('RF-WID-06 counts no organization sockets until a target is bound', () => {
     const hub = createLateBoundRealtimeHub();
     const countOrganizationSockets = vi.fn(() => 3);
