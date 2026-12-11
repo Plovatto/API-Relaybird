@@ -37,7 +37,7 @@ export interface WebhookEndpointsServiceDeps {
   clock: Clock;
   audit: AuditService;
   secretBox: WebhookSecretBox;
-  production: boolean;
+  allowLoopback: boolean;
   urlResolver?: HostResolver;
 }
 
@@ -63,8 +63,12 @@ const toResponse = ({
 
 const uniqueEvents = <T>(events: T[]): T[] => [...new Set(events)];
 
-const changesOf = (body: UpdateWebhookBody, now: Date): WebhookEndpointChanges => ({
-  ...(body.url === undefined ? {} : { url: body.url }),
+const changesOf = (
+  body: UpdateWebhookBody,
+  url: string | undefined,
+  now: Date,
+): WebhookEndpointChanges => ({
+  ...(url === undefined ? {} : { url }),
   ...(body.description === undefined ? {} : { description: body.description }),
   ...(body.events === undefined ? {} : { events: uniqueEvents(body.events) }),
   ...(body.isActive === undefined ? {} : { isActive: body.isActive }),
@@ -77,15 +81,16 @@ export const createWebhookEndpointsService = ({
   clock,
   audit,
   secretBox,
-  production,
+  allowLoopback,
   urlResolver,
 }: WebhookEndpointsServiceDeps) => {
-  const checkUrl = async (url: string): Promise<void> => {
+  const checkUrl = async (url: string): Promise<string> => {
     try {
-      await assertWebhookUrl(url, {
-        production,
+      const checked = await assertWebhookUrl(url, {
+        allowLoopback,
         ...(urlResolver ? { resolver: urlResolver } : {}),
       });
+      return checked.url.href;
     } catch (error) {
       if (error instanceof WebhookUrlBlockedError) {
         throw new AppError(400, 'URL_BLOCKED', webhooksMessages.URL_BLOCKED, {
@@ -132,7 +137,7 @@ export const createWebhookEndpointsService = ({
     actor: WebhookActor,
     body: CreateWebhookBody,
   ): Promise<CreateWebhookResponse> => {
-    await checkUrl(body.url);
+    const url = await checkUrl(body.url);
     const organizationId = actor.organization.id;
     const id = uuidv7();
     const secret = generateWebhookSecret();
@@ -151,7 +156,7 @@ export const createWebhookEndpointsService = ({
       }
       const created = await insertWebhookEndpoint(tx, organizationId, {
         id,
-        url: body.url,
+        url,
         description: body.description ?? null,
         events,
         secretEncrypted: secretBox.seal(secret, id),
@@ -185,14 +190,14 @@ export const createWebhookEndpointsService = ({
     if (!existing) throw notFound();
     const fields = Object.keys(body);
     if (fields.length === 0) return get(organizationId, endpointId);
-    if (body.url !== undefined && body.url !== existing.url) await checkUrl(body.url);
+    const url = body.url === undefined ? undefined : await checkUrl(body.url);
 
     await db.transaction(async (tx) => {
       const updated = await updateWebhookEndpoint(
         tx,
         organizationId,
         endpointId,
-        changesOf(body, clock()),
+        changesOf(body, url, clock()),
       );
       if (!updated) throw notFound();
       await audit.record(tx, {

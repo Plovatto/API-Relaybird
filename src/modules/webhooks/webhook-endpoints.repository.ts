@@ -1,4 +1,4 @@
-import { count, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client.js';
 import {
   webhookDeliveries,
@@ -76,6 +76,65 @@ export const deleteWebhookEndpoint = async (
     eq(webhookEndpoints.id, endpointId),
   );
   return removed.length > 0;
+};
+
+export const markWebhookEndpointFailing = async (
+  db: Database,
+  organizationId: string,
+  endpointId: string,
+  now: Date,
+): Promise<void> => {
+  await db
+    .update(webhookEndpoints)
+    .set({
+      failingSince: sql`coalesce(${webhookEndpoints.failingSince}, ${now.toISOString()}::timestamptz)`,
+    })
+    .where(
+      scoped(db, organizationId).within(
+        webhookEndpoints,
+        and(eq(webhookEndpoints.id, endpointId), eq(webhookEndpoints.isActive, true)),
+      ),
+    );
+};
+
+export const clearWebhookEndpointFailing = async (
+  db: Database,
+  organizationId: string,
+  endpointId: string,
+): Promise<void> => {
+  await db
+    .update(webhookEndpoints)
+    .set({ failingSince: null })
+    .where(
+      scoped(db, organizationId).within(
+        webhookEndpoints,
+        and(eq(webhookEndpoints.id, endpointId), isNotNull(webhookEndpoints.failingSince)),
+      ),
+    );
+};
+
+export const disableFailingWebhookEndpoint = async (
+  db: Database,
+  organizationId: string,
+  endpointId: string,
+  now: Date,
+  failingBefore: Date,
+): Promise<boolean> => {
+  const disabled = await db
+    .update(webhookEndpoints)
+    .set({ isActive: false, disabledReason: 'failing', updatedAt: now })
+    .where(
+      scoped(db, organizationId).within(
+        webhookEndpoints,
+        and(
+          eq(webhookEndpoints.id, endpointId),
+          eq(webhookEndpoints.isActive, true),
+          lte(webhookEndpoints.failingSince, failingBefore),
+        ),
+      ),
+    )
+    .returning({ id: webhookEndpoints.id });
+  return disabled.length > 0;
 };
 
 export const latestDeliveries = async (
