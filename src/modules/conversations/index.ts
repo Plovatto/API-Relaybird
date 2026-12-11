@@ -6,7 +6,7 @@ import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js
 import type { AnswerEngine } from '../assistant/answer-engine.js';
 import { findConversationOrganization } from './conversations.repository.js';
 import { createConversationsService } from './conversations.service.js';
-import type { InactivityPoke } from './inactivity-poke.js';
+import type { InactivityPort } from './inactivity-port.js';
 import { createVisitorMessageLimits } from './visitor-message-limits.js';
 import { createVisitorActionsService } from './visitor-actions.service.js';
 import { createVisitorMessagesService } from './visitor-messages.service.js';
@@ -27,7 +27,7 @@ export interface VisitorMessagingModuleDeps {
   requireVisitor: RequestHandler;
   port: VisitorMessagingPort;
   realtime?: RealtimeHub;
-  inactivity?: Pick<InactivityPoke, 'poke'>;
+  inactivity?: InactivityPort;
 }
 
 export const createVisitorMessagingModule = ({
@@ -40,7 +40,10 @@ export const createVisitorMessagingModule = ({
   realtime = noopRealtimeHub,
   inactivity,
 }: VisitorMessagingModuleDeps): { router: Router } => {
-  const conversations = createConversationsService({ clock });
+  const conversations = createConversationsService({
+    clock,
+    ...(inactivity ? { inactivity } : {}),
+  });
   const service = createVisitorMessagesService({
     db,
     clock,
@@ -49,7 +52,6 @@ export const createVisitorMessagingModule = ({
     realtime,
     conversations,
     limits: createVisitorMessageLimits({ db, clock }),
-    ...(inactivity ? { inactivity } : {}),
   });
   const actions = createVisitorActionsService({ db, clock, conversations, logger, realtime });
   port.bind(service.handleSocketMessage);
@@ -79,7 +81,6 @@ export const createStaffConversationsModule = ({
   router: createStaffConversationsRouter({ service: createStaffConversationsService(db) }),
 });
 
-export { createInactivityPoke, type InactivityPoke } from './inactivity-poke.js';
 export { registerStaffConversationsOpenApi } from './staff-conversations.openapi.js';
 export { agentFirstName, toVisitorMessage, type VisitorMessageRow } from './visitor-message.js';
 export { createVisitorMessagingPort, type VisitorMessagingPort } from './visitor-messaging-port.js';
@@ -101,14 +102,23 @@ export const createStaffTransitionsModule = ({
   db,
   clock,
   realtime = noopRealtimeHub,
+  inactivity,
 }: {
   db: Database;
   clock: Clock;
   realtime?: RealtimeHub;
+  inactivity?: InactivityPort;
 }): { router: Router } => ({
   router: createStaffTransitionsRouter({
-    service: createStaffTransitionsService({ db, clock, realtime }),
+    service: createStaffTransitionsService({
+      db,
+      clock,
+      realtime,
+      ...(inactivity ? { inactivity } : {}),
+    }),
   }),
 });
 
+export { createInactivityPort, type InactivityPort } from './inactivity-port.js';
+export { createInactivitySweeper } from './inactivity-sweeper.js';
 export { registerStaffTransitionsOpenApi } from './staff-transitions.openapi.js';

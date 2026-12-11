@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client.js';
 import { memberships, users, type Role } from '../../database/schema/index.js';
 import { scoped } from '../../database/scoped.js';
@@ -48,6 +48,28 @@ export const updateMemberRole = async (
     eq(memberships.id, memberId),
   );
   return updated.length > 0;
+};
+
+export const updateOwnDisplayName = async (
+  db: Database,
+  organizationId: string,
+  membershipId: string,
+  displayName: string | null,
+  now: Date,
+): Promise<string | undefined> => {
+  const updated = await scoped(db, organizationId).update(
+    memberships,
+    { displayName, updatedAt: now },
+    eq(memberships.id, membershipId),
+  );
+  if (updated.length === 0) return undefined;
+  const [row] = await db
+    .select({ name: sql<string>`coalesce(${memberships.displayName}, ${users.name})` })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(scoped(db, organizationId).within(memberships, eq(memberships.id, membershipId)))
+    .limit(1);
+  return row?.name;
 };
 
 export const deleteMember = async (

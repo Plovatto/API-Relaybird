@@ -11,9 +11,16 @@ import type {
   MemberListResponse,
   MemberRecord,
   MemberResponse,
+  OwnMembershipResponse,
 } from './members.model.js';
 import { membersMessages } from './members.messages.js';
-import { deleteMember, findMember, listMembers, updateMemberRole } from './members.repository.js';
+import {
+  deleteMember,
+  findMember,
+  listMembers,
+  updateMemberRole,
+  updateOwnDisplayName,
+} from './members.repository.js';
 
 export interface MembersServiceDeps {
   db: Database;
@@ -114,7 +121,22 @@ export const createMembersService = ({
     realtime.detachMember(actor.userId, actor.organizationId);
   };
 
-  return { list, changeRole, remove, leave };
+  const renameSelf = async (
+    actor: MemberActor,
+    displayName: string | null,
+  ): Promise<OwnMembershipResponse> => {
+    const effective = await updateOwnDisplayName(
+      db,
+      actor.organizationId,
+      actor.membershipId,
+      displayName,
+      clock(),
+    );
+    if (effective === undefined) throw notFound();
+    return { membershipId: actor.membershipId, displayName: effective };
+  };
+
+  return { list, changeRole, remove, leave, renameSelf };
 };
 
 export type MembersService = ReturnType<typeof createMembersService>;

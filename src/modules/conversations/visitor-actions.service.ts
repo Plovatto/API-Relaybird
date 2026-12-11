@@ -40,7 +40,7 @@ export interface VisitorActionsDeps {
   clock: Clock;
   conversations: ConversationsService;
   logger: Logger;
-  realtime: ConversationRealtime & Pick<RealtimeHub, 'countOrganizationSockets'>;
+  realtime: ConversationRealtime & Pick<RealtimeHub, 'countOnlineMembers'>;
 }
 
 const conversationClosed = (): AppError =>
@@ -153,7 +153,7 @@ export const createVisitorActionsService = ({
     await staff.conversationChanged(organizationId, open.id, 'queued');
     return {
       status: 'waiting',
-      agentsOnline: realtime.countOrganizationSockets(organizationId) > 0,
+      agentsOnline: realtime.countOnlineMembers(organizationId) > 0,
     };
   };
 

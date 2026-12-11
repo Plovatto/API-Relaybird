@@ -10,11 +10,13 @@ import {
   type NewVisitorConversation,
   type TransitionTarget,
 } from './conversations.repository.js';
+import type { InactivityPort } from './inactivity-port.js';
 import { insertSystemMessage } from './messages.repository.js';
 import type { SystemMessageKey } from './system-messages.js';
 
 export interface ConversationsServiceDeps {
   clock: Clock;
+  inactivity?: Pick<InactivityPort, 'poke'>;
 }
 
 export type ConversationTransition = TransitionTarget & {
@@ -24,7 +26,7 @@ export type ConversationTransition = TransitionTarget & {
   handoffEnabled: boolean;
 };
 
-export const createConversationsService = ({ clock }: ConversationsServiceDeps) => {
+export const createConversationsService = ({ clock, inactivity }: ConversationsServiceDeps) => {
   const transitionConversation = async (
     db: Database,
     { organizationId, handoffEnabled, ...input }: ConversationTransition,
@@ -41,11 +43,15 @@ export const createConversationsService = ({ clock }: ConversationsServiceDeps) 
     visitorId: string,
   ): Promise<Conversation | undefined> => findOpenForVisitor(db, organizationId, visitorId);
 
-  const createForOpenVisitor = (
+  const createForOpenVisitor = async (
     db: Database,
     organizationId: string,
     input: Omit<NewVisitorConversation, 'now'>,
-  ): Promise<Conversation> => createForVisitor(db, organizationId, { ...input, now: clock() });
+  ): Promise<Conversation> => {
+    const created = await createForVisitor(db, organizationId, { ...input, now: clock() });
+    inactivity?.poke();
+    return created;
+  };
 
   const recordSystemMessage = async (
     db: Database,

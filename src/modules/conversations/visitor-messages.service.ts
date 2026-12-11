@@ -40,7 +40,6 @@ import {
   listConversationTurns,
   type ConversationTurn,
 } from './messages.repository.js';
-import { noopInactivityPoke, type InactivityPoke } from './inactivity-poke.js';
 import type { SystemMessageKey } from './system-messages.js';
 import { insertUnansweredQuestion } from './unanswered.repository.js';
 import { createVisitorChangeEvents } from './visitor-change-events.js';
@@ -55,7 +54,6 @@ export interface VisitorMessagesDeps {
   conversations: ConversationsService;
   realtime: ConversationRealtime;
   limits: VisitorMessageLimits;
-  inactivity?: Pick<InactivityPoke, 'poke'>;
 }
 
 export interface SendVisitorMessageInput {
@@ -133,7 +131,6 @@ export const createVisitorMessagesService = ({
   conversations,
   realtime,
   limits,
-  inactivity = noopInactivityPoke,
 }: VisitorMessagesDeps) => {
   const queue = createConversationQueue();
   const staff = createVisitorChangeEvents({ db, logger, realtime });
@@ -440,7 +437,6 @@ export const createVisitorMessagesService = ({
       }
       publish(visitorId, VISITOR_EVENTS.messageNew, message);
       staff.messageStored(row);
-      if (opened) inactivity.poke();
       await staff.conversationChanged(
         organizationId,
         conversation.id,

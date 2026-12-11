@@ -19,6 +19,13 @@ export class UrlTimeoutError extends UrlUnreachableError {
   }
 }
 
+export class RequestNotSentError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Request failed before any byte was sent', options);
+    this.name = 'RequestNotSentError';
+  }
+}
+
 export class ResponseTooLargeError extends Error {
   constructor(readonly maxBytes: number) {
     super(`Response larger than ${String(maxBytes)} bytes`);

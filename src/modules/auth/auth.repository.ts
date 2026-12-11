@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client.js';
 import {
   memberships,
@@ -44,9 +44,15 @@ export const findUserById = async (db: Database, id: string): Promise<User | und
 
 export const listMembershipsWithOrganizations = (db: Database, userId: string) =>
   db
-    .select({ organization: organizations, role: memberships.role })
+    .select({
+      organization: organizations,
+      role: memberships.role,
+      membershipId: memberships.id,
+      displayName: sql<string>`coalesce(${memberships.displayName}, ${users.name})`,
+    })
     .from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
+    .innerJoin(users, eq(users.id, memberships.userId))
     .where(and(eq(memberships.userId, userId), isNull(organizations.deletedAt)))
     .orderBy(asc(organizations.createdAt), asc(organizations.id));
 

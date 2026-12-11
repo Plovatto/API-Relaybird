@@ -4,7 +4,9 @@ import {
   MemberParamsSchema,
   MemberSchema,
   MembersOrganizationParamsSchema,
+  OwnMembershipSchema,
   UpdateMemberRoleBodySchema,
+  UpdateOwnDisplayNameBodySchema,
 } from './members.model.js';
 
 const errorResponse = (description: string) => ({
@@ -21,6 +23,8 @@ export const registerMembersOpenApi = (registry: OpenAPIRegistry): void => {
   const member = registry.register('Member', MemberSchema);
   const list = registry.register('MemberListResponse', MemberListResponseSchema);
   const body = registry.register('UpdateMemberRoleBody', UpdateMemberRoleBodySchema);
+  const ownBody = registry.register('UpdateOwnDisplayNameBody', UpdateOwnDisplayNameBodySchema);
+  const own = registry.register('OwnMembership', OwnMembershipSchema);
 
   registry.registerPath({
     method: 'get',
@@ -35,6 +39,32 @@ export const registerMembersOpenApi = (registry: OpenAPIRegistry): void => {
       },
       401: errorResponse('UNAUTHENTICATED: no valid session cookie.'),
       403: errorResponse('FORBIDDEN: the role of the member lacks members:read.'),
+      404: errorResponse(NOT_FOUND_ORG),
+      429: errorResponse(RATE_LIMITED),
+    },
+  });
+
+  registry.registerPath({
+    method: 'patch',
+    path: '/api/orgs/{orgId}/members/me',
+    summary: 'Set the display name of the caller in this organization',
+    description:
+      'Open to every role. displayName is 1 to 40 characters after trimming; null goes back to the account name. Refused in a demo organization.',
+    tags: ['members'],
+    request: {
+      params: MembersOrganizationParamsSchema,
+      body: { content: { 'application/json': { schema: ownBody } } },
+    },
+    responses: {
+      200: {
+        description: 'The membership with its effective display name.',
+        content: { 'application/json': { schema: own } },
+      },
+      400: errorResponse(
+        'VALIDATION_FAILED: displayName is empty, longer than 40 characters or not a string or null.',
+      ),
+      401: errorResponse('UNAUTHENTICATED: no valid session cookie.'),
+      403: errorResponse('DEMO_READ_ONLY: the organization is a demo organization.'),
       404: errorResponse(NOT_FOUND_ORG),
       429: errorResponse(RATE_LIMITED),
     },
