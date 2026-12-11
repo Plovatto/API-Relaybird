@@ -5,16 +5,20 @@ import { v7 as uuidv7 } from 'uuid';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { can } from '../../src/config/permissions.js';
 import {
+  conversations,
   documents,
+  exports,
   faqEntries,
   memberships,
   ROLES,
+  visitors,
   type Role,
 } from '../../src/database/schema/index.js';
 import { buildTestApp, sharedDb, webOrigin } from '../fixtures/app.js';
 import { ORG_ISOLATION_CASES, type ResourceIds } from '../fixtures/org-isolation-cases.js';
 import { signUp } from '../helpers/auth.js';
 import { buildMembership } from '../helpers/identity-rows.js';
+import { buildExport } from '../helpers/export-rows.js';
 import { buildDocument, buildFaqEntry } from '../helpers/knowledge-rows.js';
 import {
   callOperation,
@@ -25,6 +29,7 @@ import {
   type OrgOperation,
 } from '../helpers/org-routes.js';
 import { only } from '../helpers/rows.js';
+import { buildConversation, buildVisitor } from '../helpers/widget-rows.js';
 
 interface Account {
   cookie: string;
@@ -79,6 +84,20 @@ const createFaqEntryId = async (organizationId: string): Promise<string> => {
   return entry.id;
 };
 
+const createConversationId = async (organizationId: string): Promise<string> => {
+  const visitor = buildVisitor(organizationId);
+  await sharedDb().insert(visitors).values(visitor);
+  const conversation = buildConversation(organizationId, visitor.id);
+  await sharedDb().insert(conversations).values(conversation);
+  return conversation.id;
+};
+
+const createExportId = async (organizationId: string): Promise<string> => {
+  const row = buildExport(organizationId);
+  await sharedDb().insert(exports).values(row);
+  return row.id;
+};
+
 const createRolesOrganization = async (app: Express): Promise<Record<Role, Account>> => {
   const owner = await createAccount(app);
   const addMember = async (role: Role): Promise<Account> => {
@@ -114,6 +133,8 @@ beforeAll(async () => {
         inviteId: await createInviteId(app, other),
         documentId: await createDocumentId(other.organizationId),
         faqEntryId: await createFaqEntryId(other.organizationId),
+        conversationId: await createConversationId(other.organizationId),
+        exportId: await createExportId(other.organizationId),
       },
     },
     rolesOrganization: await createRolesOrganization(app),
@@ -230,6 +251,8 @@ describe('organization permission matrix', () => {
       inviteId: uuidv7(),
       documentId: uuidv7(),
       faqEntryId: uuidv7(),
+      conversationId: uuidv7(),
+      exportId: uuidv7(),
     };
 
     for (const role of ROLES) {
