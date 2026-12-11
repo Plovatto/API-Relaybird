@@ -15,6 +15,8 @@ import type { LlmProvider } from './llm/types.js';
 import {
   createInactivityPort,
   createInactivitySweeper,
+  createConversationRequeue,
+  createOfflineRequeue,
   createStaffConversationAccess,
   createVisitorMessagingPort,
 } from './modules/conversations/index.js';
@@ -28,6 +30,7 @@ import {
   createRealtimeServer,
   createStaffSocketPort,
 } from './sockets/index.js';
+import { systemTimers } from './lib/timers.js';
 import { createStorage } from './storage/index.js';
 
 const loadEnv = (): Env => {
@@ -83,6 +86,17 @@ const presence = createPresenceService({
   logger,
 });
 staffSockets.bind(presence.socketHandlers);
+const offlineRequeue = createOfflineRequeue({
+  db,
+  requeue: createConversationRequeue({ db, clock: systemClock, realtime: realtimeHub }),
+  isOffline: (membershipId) => presence.statusOf(membershipId) === 'offline',
+  timers: systemTimers,
+  logger,
+});
+presence.onOffline((member) => {
+  offlineRequeue.schedule(member);
+});
+await offlineRequeue.bootstrap();
 
 const app = createApp({
   env,
@@ -151,6 +165,7 @@ const shutdown = async (signal: string): Promise<void> => {
   }
   shuttingDown = true;
   logger.info({ signal }, 'shutdown started');
+  offlineRequeue.stop();
   await worker.stop();
   await sweeper.stop();
   const closing = realtime.close();

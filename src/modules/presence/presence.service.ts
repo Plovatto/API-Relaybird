@@ -76,6 +76,7 @@ export const createPresenceService = ({
     socketHandlers,
     countOnlineMembers: tracker.countOnline,
     onOffline: tracker.onOffline,
+    statusOf: tracker.statusOf,
   };
 };
 

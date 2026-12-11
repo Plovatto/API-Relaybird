@@ -1,5 +1,5 @@
 import type { Database } from '../../database/client.js';
-import type { Conversation, ConversationStatus } from '../../database/schema/index.js';
+import type { Conversation, ConversationStatus, Message } from '../../database/schema/index.js';
 import type { Clock } from '../../lib/clock.js';
 import { assertTransition, invalidTransition } from './conversation.state.js';
 import {
@@ -12,6 +12,7 @@ import {
 } from './conversations.repository.js';
 import type { InactivityPort } from './inactivity-port.js';
 import { insertSystemMessage } from './messages.repository.js';
+import { lockAssignedConversationIds } from './requeue.repository.js';
 import type { SystemMessageKey } from './system-messages.js';
 
 export interface ConversationsServiceDeps {
@@ -26,7 +27,15 @@ export type ConversationTransition = TransitionTarget & {
   handoffEnabled: boolean;
 };
 
-export const createConversationsService = ({ clock, inactivity }: ConversationsServiceDeps) => {
+export type RequeueKey = Extract<SystemMessageKey, 'requeued_offline' | 'requeued_member_removed'>;
+
+export interface RequeuedConversation {
+  organizationId: string;
+  conversationId: string;
+  announcement: Message;
+}
+
+export const createConversationsService = ({ clock }: ConversationsServiceDeps) => {
   const transitionConversation = async (
     db: Database,
     { organizationId, handoffEnabled, ...input }: ConversationTransition,
@@ -71,7 +80,32 @@ export const createConversationsService = ({ clock, inactivity }: ConversationsS
     return row;
   };
 
+  const requeueAssigned = async (
+    db: Database,
+    {
+      organizationId,
+      membershipId,
+      key,
+    }: { organizationId: string; membershipId: string; key: RequeueKey },
+  ): Promise<RequeuedConversation[]> => {
+    const ids = await lockAssignedConversationIds(db, organizationId, membershipId);
+    const requeued: RequeuedConversation[] = [];
+    for (const conversationId of ids) {
+      await transitionConversation(db, {
+        organizationId,
+        conversationId,
+        from: 'assigned',
+        to: 'waiting',
+        handoffEnabled: true,
+      });
+      const announcement = await recordSystemMessage(db, organizationId, conversationId, key);
+      requeued.push({ organizationId, conversationId, announcement });
+    }
+    return requeued;
+  };
+
   return {
+    requeueAssigned,
     transition: transitionConversation,
     findOpen,
     create: createForOpenVisitor,
