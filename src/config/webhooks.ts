@@ -25,6 +25,19 @@ export const WEBHOOK_DELIVERY = {
   logRetentionMs: 30 * DAY_MS,
 } as const;
 
+export const WEBHOOK_URL = {
+  maxLength: 2048,
+  httpsPort: '443',
+} as const;
+
+export const WEBHOOK_LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
+  'localhost',
+  '127.0.0.1',
+  '[::1]',
+]);
+
+export const WEBHOOK_DESCRIPTION_MAX_LENGTH = 200;
+
 export const WEBHOOK_TEST_RATE_LIMIT = { windowMs: HOUR_MS, limit: 30 } as const;
 
 export const WEBHOOK_SECRET = {
