@@ -57,6 +57,10 @@ export const auditEvents = pgTable(
       table.createdAt.desc(),
     ),
     index('audit_events_created_at_idx').on(table.createdAt),
+    index('audit_events_actor_user_id_created_at_idx').on(
+      table.actorUserId,
+      table.createdAt.desc(),
+    ),
     check('audit_events_type_check', sql`${table.type} in (${typeList})`),
   ],
 );
