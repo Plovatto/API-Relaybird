@@ -17,7 +17,10 @@ import { registerInvitesOpenApi } from '../modules/invites/index.js';
 import { registerMembersOpenApi } from '../modules/members/index.js';
 import { registerPresenceOpenApi } from '../modules/presence/index.js';
 import { registerOrganizationsOpenApi } from '../modules/organizations/index.js';
-import { registerWebhookEndpointsOpenApi } from '../modules/webhooks/index.js';
+import {
+  registerWebhookDeliveriesOpenApi,
+  registerWebhookEndpointsOpenApi,
+} from '../modules/webhooks/index.js';
 import {
   registerWidgetPublicOpenApi,
   registerWidgetSettingsOpenApi,
@@ -65,6 +68,7 @@ export const createRegistry = (): OpenAPIRegistry => {
   registerAssistantOpenApi(registry);
   registerWidgetSettingsOpenApi(registry);
   registerWebhookEndpointsOpenApi(registry);
+  registerWebhookDeliveriesOpenApi(registry);
   registerWidgetPublicOpenApi(registry);
   registerWidgetMessagesOpenApi(registry);
   registerStaffConversationsOpenApi(registry);

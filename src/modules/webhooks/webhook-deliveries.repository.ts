@@ -1,12 +1,14 @@
-import { and, eq, inArray, ne, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, ne, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../../database/client.js';
 import {
   webhookDeliveries,
   webhookEndpoints,
   type WebhookDelivery,
+  type WebhookDeliveryStatus,
   type WebhookEventType,
 } from '../../database/schema/index.js';
 import { scoped, type ScopedChanges, type ScopedInsert } from '../../database/scoped.js';
+import type { PageCursor } from '../../lib/pagination.js';
 
 export type WebhookDeliveryChanges = ScopedChanges<typeof webhookDeliveries>;
 
@@ -44,6 +46,57 @@ export const findWebhookDelivery = async (
   );
   return row;
 };
+
+export const findEndpointDelivery = async (
+  db: Database,
+  organizationId: string,
+  endpointId: string,
+  deliveryId: string,
+): Promise<WebhookDelivery | undefined> => {
+  const [row] = await scoped(db, organizationId).select(
+    webhookDeliveries,
+    and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.endpointId, endpointId)),
+  );
+  return row;
+};
+
+export interface EndpointDeliveryFilters {
+  endpointId: string;
+  since: Date;
+  status: WebhookDeliveryStatus | undefined;
+  cursor: PageCursor | undefined;
+  limit: number;
+}
+
+export const listEndpointDeliveries = (
+  db: Database,
+  organizationId: string,
+  { endpointId, since, status, cursor, limit }: EndpointDeliveryFilters,
+): Promise<WebhookDelivery[]> =>
+  db
+    .select()
+    .from(webhookDeliveries)
+    .where(
+      scoped(db, organizationId).within(
+        webhookDeliveries,
+        and(
+          eq(webhookDeliveries.endpointId, endpointId),
+          gte(webhookDeliveries.createdAt, since),
+          status ? eq(webhookDeliveries.status, status) : undefined,
+          cursor
+            ? or(
+                lt(webhookDeliveries.createdAt, cursor.createdAt),
+                and(
+                  eq(webhookDeliveries.createdAt, cursor.createdAt),
+                  lt(webhookDeliveries.id, cursor.id),
+                ),
+              )
+            : undefined,
+        ),
+      ),
+    )
+    .orderBy(desc(webhookDeliveries.createdAt), desc(webhookDeliveries.id))
+    .limit(limit + 1);
 
 export const updatePendingWebhookDelivery = async (
   db: Database,
