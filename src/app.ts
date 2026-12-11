@@ -205,7 +205,7 @@ export const createApp = ({
       clock,
       audit,
       encryptionKey: env.ENCRYPTION_KEY,
-      production: env.NODE_ENV === 'production',
+      allowLoopback: env.WEBHOOK_ALLOW_LOOPBACK,
       ...(urlResolver ? { urlResolver } : {}),
     }).router,
   );
