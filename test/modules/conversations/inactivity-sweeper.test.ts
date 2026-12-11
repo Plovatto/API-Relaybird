@@ -184,15 +184,19 @@ describe('inactivity sweeper', () => {
     expect(locked).toBeUndefined();
   });
 
-  it('more than 100 due conversations close over several batches', async () => {
-    const total = INACTIVITY_SWEEP.batchSize + 20;
-    const ids = await Promise.all(
-      Array.from({ length: total }, () => open('ai', ago(INACTIVITY_LIMITS_MS.ai + MINUTE_MS))),
-    );
-    await sweepOnce();
-    const rows = await Promise.all(ids.map(rowOf));
-    expect(rows.filter((row) => row.status === 'closed')).toHaveLength(total);
-  }, PGLITE_TIMEOUT_MS);
+  it(
+    'more than 100 due conversations close over several batches',
+    async () => {
+      const total = INACTIVITY_SWEEP.batchSize + 20;
+      const ids = await Promise.all(
+        Array.from({ length: total }, () => open('ai', ago(INACTIVITY_LIMITS_MS.ai + MINUTE_MS))),
+      );
+      await sweepOnce();
+      const rows = await Promise.all(ids.map(rowOf));
+      expect(rows.filter((row) => row.status === 'closed')).toHaveLength(total);
+    },
+    PGLITE_TIMEOUT_MS,
+  );
 
   it('RN-16 the next visitor message after an inactivity close opens a new conversation', async () => {
     const id = await open('ai', ago(INACTIVITY_LIMITS_MS.ai));
