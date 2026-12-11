@@ -37,3 +37,4 @@ export {
   type DocumentIngestionDeps,
   type PageFetcher,
 } from './ingestion.job.js';
+export { sumDocumentTotals } from './documents.repository.js';

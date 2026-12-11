@@ -31,3 +31,4 @@ export const createWebhooksModule = ({
 export { createWebhookDeliveryHandler } from './webhook-delivery.job.js';
 export { createWebhookSecretBox } from './webhook-secret.js';
 export { registerWebhookEndpointsOpenApi } from './webhook-endpoints.openapi.js';
+export { countWebhookEndpoints } from './webhook-endpoints.repository.js';

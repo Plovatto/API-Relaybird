@@ -34,4 +34,6 @@ export const PLAN_LIMITS: Readonly<Record<Plan, PlanLimits>> = {
   },
 };
 
+export const PLAN_PRICES_USD_MONTHLY: Readonly<Record<Plan, number>> = { free: 0, pro: 19 };
+
 export const limitsFor = (plan: Plan): PlanLimits => PLAN_LIMITS[plan];

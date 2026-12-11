@@ -35,6 +35,18 @@ export const countMembers = async (db: Database, organizationId: string): Promis
   return row?.total ?? 0;
 };
 
+export const countSeatsInUse = async (
+  db: Database,
+  organizationId: string,
+  now: Date,
+): Promise<number> => {
+  const [members, pending] = await Promise.all([
+    countMembers(db, organizationId),
+    countPendingInvites(db, organizationId, now),
+  ]);
+  return members + pending;
+};
+
 export const listPendingInvites = (
   db: Database,
   organizationId: string,
