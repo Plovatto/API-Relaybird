@@ -1,12 +1,6 @@
-import {
-  createHash,
-  createHmac,
-  hkdfSync,
-  randomBytes,
-  randomInt,
-  timingSafeEqual,
-} from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { VISITOR_TOKEN } from '../config/widget.js';
+import { deriveKey } from './derived-key.js';
 
 const SESSION_TOKEN_BYTES = 32;
 export const RECOVERY_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -61,9 +55,7 @@ export interface RecoveryCodeHasher {
 }
 
 export const createRecoveryCodeHasher = (encryptionKey: string): RecoveryCodeHasher => {
-  const key = Buffer.from(
-    hkdfSync('sha256', Buffer.from(encryptionKey, 'base64'), '', RECOVERY_CODE_HKDF_INFO, 32),
-  );
+  const key = deriveKey(encryptionKey, RECOVERY_CODE_HKDF_INFO);
 
   const hash = (code: string): string =>
     createHmac('sha256', key).update(normalizeRecoveryCode(code)).digest('hex');
