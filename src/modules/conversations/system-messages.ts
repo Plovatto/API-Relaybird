@@ -4,4 +4,5 @@ export type SystemMessageKey =
   | 'agent_joined'
   | 'released_to_queue'
   | 'returned_to_ai'
-  | 'closed_by_agent';
+  | 'closed_by_agent'
+  | 'closed_inactive';
