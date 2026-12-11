@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express';
+import { requireNotDemoUser } from '../../middleware/demo-guard.js';
 import { createLoadMembership, requirePermission } from '../../middleware/org-access.js';
 import {
   createOrganizationsController,
@@ -29,7 +30,7 @@ export const createOrganizationsRouter = ({
   const deletionController = createOrganizationDeletionController(deps);
   const transferController = createOwnershipTransferController(deps);
   const router = Router();
-  router.post('/api/orgs', ...requireSession, controller.create);
+  router.post('/api/orgs', ...requireSession, requireNotDemoUser, controller.create);
   router.use(
     '/api/orgs/:orgId',
     ...requireSession,

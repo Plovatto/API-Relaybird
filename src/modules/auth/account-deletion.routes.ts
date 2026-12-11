@@ -1,3 +1,4 @@
+import { requireNotDemoUser } from '../../middleware/demo-guard.js';
 import { Router, type RequestHandler } from 'express';
 import {
   createAccountDeletionController,
@@ -14,6 +15,6 @@ export const createAccountDeletionRouter = ({
 }: AccountDeletionRouterDeps): Router => {
   const controller = createAccountDeletionController(deps);
   const router = Router();
-  router.delete('/api/me', ...requireSession, controller.remove);
+  router.delete('/api/me', ...requireSession, requireNotDemoUser, controller.remove);
   return router;
 };

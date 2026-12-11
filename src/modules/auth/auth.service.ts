@@ -162,7 +162,7 @@ export const createAuthService = ({
     metadata?: Record<string, unknown>,
   ): Promise<string> => {
     const { token, evictedSessionIds } = await db.transaction(async (tx) => {
-      const created = await sessions.create(user.id, context, tx, user.isDemo);
+      const created = await sessions.create(user.id, context, tx);
       await audit.recordForUser(tx, user.id, {
         type: 'auth.login',
         actorUserId: user.id,
