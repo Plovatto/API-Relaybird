@@ -44,6 +44,7 @@ export const conversations = pgTable(
     closedAt: timestamp('closed_at', { withTimezone: true }),
     closedBy: text('closed_by').$type<ConversationCloser>(),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
+    visitorSeenAt: timestamp('visitor_seen_at', { withTimezone: true }),
     pageUrl: text('page_url'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -54,6 +55,13 @@ export const conversations = pgTable(
       table.status,
       table.lastMessageAt.desc(),
     ),
+    index('conversations_assigned_to_idx')
+      .on(table.assignedTo)
+      .where(sql`${table.status} = 'assigned'`),
+    index('conversations_organization_id_created_at_idx').on(table.organizationId, table.createdAt),
+    index('conversations_status_last_message_at_open_idx')
+      .on(table.status, table.lastMessageAt)
+      .where(sql`${table.status} <> 'closed'`),
     uniqueIndex('conversations_visitor_id_open_idx')
       .on(table.visitorId)
       .where(sql`${table.status} <> 'closed'`),

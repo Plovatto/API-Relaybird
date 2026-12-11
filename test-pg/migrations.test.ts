@@ -197,4 +197,24 @@ describe('database migrations on real Postgres', () => {
     expect(await db.select().from(citations)).toEqual([]);
     expect(await db.select().from(unansweredQuestions)).toEqual([]);
   });
+
+  it('RF-HUM-03 the human handoff migration creates the partial indexes and the exports table', async () => {
+    const { db } = await openDb();
+
+    const indexes = await db.execute(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'conversations' AND schemaname = current_schema()`,
+    );
+    const definitions = new Map(
+      indexes.rows.map((row) => [String(row['indexname']), String(row['indexdef'])]),
+    );
+    expect(definitions.get('conversations_assigned_to_idx')).toContain("status = 'assigned'");
+    expect(definitions.get('conversations_status_last_message_at_open_idx')).toContain(
+      "status <> 'closed'",
+    );
+    expect(definitions.has('conversations_organization_id_created_at_idx')).toBe(true);
+    const exportColumns = await db.execute(
+      sql`SELECT column_name FROM information_schema.columns WHERE table_name = 'exports' AND table_schema = current_schema()`,
+    );
+    expect(exportColumns.rows).toHaveLength(14);
+  });
 });

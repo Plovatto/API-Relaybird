@@ -64,6 +64,13 @@
       "when": 1796853032529,
       "tag": "0008_widget_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796950767327,
+      "tag": "0009_human_handoff_schema",
+      "breakpoints": true
     }
   ]
 }
