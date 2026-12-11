@@ -22,6 +22,7 @@ import { createAnswerEngine, createAssistantModule } from './modules/assistant/i
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import {
+  createStaffConversationsModule,
   createVisitorMessagingModule,
   createVisitorMessagingPort,
   type VisitorMessagingPort,
@@ -164,6 +165,7 @@ export const createApp = ({
       ...(realtime ? { realtime } : {}),
     }).router,
   );
+  app.use(createStaffConversationsModule({ db }).router);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
