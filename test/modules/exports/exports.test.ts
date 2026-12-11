@@ -20,6 +20,7 @@ import { createAccount, type TestAccount } from '../../helpers/auth.js';
 import { parseCsvRows } from '../../helpers/csv-rows.js';
 import { buildExport } from '../../helpers/export-rows.js';
 import { buildJobContext } from '../../helpers/job-context.js';
+import { PGLITE_TIMEOUT_MS } from '../../helpers/test-db.js';
 import { buildConversation, buildMessage, buildVisitor } from '../../helpers/widget-rows.js';
 
 const NOW = new Date('2026-06-15T12:00:00.000Z');
@@ -109,7 +110,7 @@ const queuedExportId = async (account: TestAccount, from: string, to: string) =>
   return (response.body as ExportBody).export.id;
 };
 
-describe('conversation export', () => {
+describe('conversation export', { timeout: PGLITE_TIMEOUT_MS }, () => {
   it('RF-HUM-10 an owner requests an export, the job builds it and the download returns the CSV', async () => {
     const owner = await newOwner();
     const conversation = await seedConversation(owner.organizationId, '2026-06-10T15:00:00.000Z', {
@@ -456,6 +457,7 @@ describe('conversation export', () => {
     await sharedDb().insert(exports).values(row);
     const broken = {
       put: () => Promise.reject(new Error('storage down')),
+      delete: () => Promise.resolve(),
     } as unknown as MemoryStorage;
     const handler = createConversationExportHandler({ db: sharedDb(), storage: broken, clock });
     const context = buildJobContext('conversations.export', {
