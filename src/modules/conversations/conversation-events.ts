@@ -28,6 +28,12 @@ export const createConversationEvents = (realtime: ConversationRealtime) => ({
     });
   },
 
+  conversationDeleted: (organizationId: string, conversationId: string): void => {
+    realtime.publishToOrganization(organizationId, STAFF_EVENTS.conversationDeleted, {
+      conversationId,
+    });
+  },
+
   messageStored: (conversation: EventTarget, row: StaffMessageRow): void => {
     realtime.publishToConversation(conversation.id, STAFF_EVENTS.messageNew, toStaffMessage(row));
     if (row.message.isInternalNote) return;
