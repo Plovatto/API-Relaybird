@@ -57,9 +57,7 @@ describe('conversation deletion', () => {
   it('PRIV-04 an owner deletes a closed conversation with its messages, citations and unanswered questions', async () => {
     const id = await closed();
     const messageId = await insertMessage(owner.organizationId, id);
-    await sharedDb()
-      .insert(citations)
-      .values(buildCitation(owner.organizationId, messageId));
+    await sharedDb().insert(citations).values(buildCitation(owner.organizationId, messageId));
     await sharedDb()
       .insert(unansweredQuestions)
       .values(buildUnansweredQuestion(owner.organizationId, messageId));
@@ -68,9 +66,9 @@ describe('conversation deletion', () => {
 
     expect(response.status).toBe(204);
     expect(await conversationRows(id)).toEqual([]);
-    expect(
-      await sharedDb().select().from(messages).where(eq(messages.conversationId, id)),
-    ).toEqual([]);
+    expect(await sharedDb().select().from(messages).where(eq(messages.conversationId, id))).toEqual(
+      [],
+    );
     expect(
       await sharedDb().select().from(citations).where(eq(citations.messageId, messageId)),
     ).toEqual([]);
@@ -161,7 +159,9 @@ describe('conversation deletion', () => {
     const events = await sharedDb()
       .select()
       .from(auditEvents)
-      .where(and(eq(auditEvents.organizationId, owner.organizationId), eq(auditEvents.targetId, id)));
+      .where(
+        and(eq(auditEvents.organizationId, owner.organizationId), eq(auditEvents.targetId, id)),
+      );
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       type: 'conversation.deleted',
@@ -197,7 +197,10 @@ describe('conversation deletion', () => {
     expect(
       spy
         .publishedTo(owner.organizationId)
-        .filter(({ event, payload }) => event === 'conversation:deleted' && JSON.stringify(payload).includes(id)),
+        .filter(
+          ({ event, payload }) =>
+            event === 'conversation:deleted' && JSON.stringify(payload).includes(id),
+        ),
     ).toEqual([]);
   });
 });

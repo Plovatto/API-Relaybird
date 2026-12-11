@@ -13,7 +13,7 @@ import { lockConversation } from './staff-transitions.repository.js';
 
 export interface ConversationDeletionActor {
   userId: string;
-  ip?: string;
+  ip: string | undefined;
 }
 
 export interface ConversationDeletionDeps {
