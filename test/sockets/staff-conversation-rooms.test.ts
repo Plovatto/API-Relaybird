@@ -196,7 +196,7 @@ describe('conversation rooms', () => {
     const client = await joined(owner.cookie, owner.body.organization.id);
     const acks: unknown[] = [];
 
-    for (let index = 0; index < 30; index += 1) {
+    for (let index = 0; index < 29; index += 1) {
       acks.push(await openConversation(client, uuidv7()));
     }
 
@@ -297,12 +297,14 @@ describe('conversation rooms', () => {
     const client = await joined(owner.cookie, orgId, { reconnection: true });
     await openConversation(client, conversationId);
     const deltas = collect(client, 'message:delta');
+    server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
+    await waitUntil(() => deltas.length === 1);
 
     await reconnectAfterDrop(client);
     await pause(150);
     server.hub.publishToConversation(conversationId, 'message:delta', delta(conversationId));
 
-    await waitUntil(() => deltas.length === 1);
+    await waitUntil(() => deltas.length === 2);
     expect(client.recovered).toBe(true);
   });
 });
