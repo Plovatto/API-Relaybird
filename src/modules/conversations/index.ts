@@ -5,6 +5,9 @@ import type { Clock } from '../../lib/clock.js';
 import { noopRealtimeHub, type RealtimeHub } from '../../sockets/realtime-hub.js';
 import type { StaffSocketPort } from '../../sockets/staff-port.js';
 import type { AnswerEngine } from '../assistant/answer-engine.js';
+import type { AuditService } from '../audit/index.js';
+import { createConversationDeletionRouter } from './conversation-deletion.routes.js';
+import { createConversationDeletionService } from './conversation-deletion.service.js';
 import { findConversationOrganization } from './conversations.repository.js';
 import { createConversationsService } from './conversations.service.js';
 import type { InactivityPort } from './inactivity-port.js';
@@ -121,6 +124,22 @@ export const createStaffTransitionsModule = ({
     }),
   }),
 });
+
+export const createConversationDeletionModule = ({
+  db,
+  audit,
+  realtime = noopRealtimeHub,
+}: {
+  db: Database;
+  audit: AuditService;
+  realtime?: RealtimeHub;
+}): { router: Router } => ({
+  router: createConversationDeletionRouter({
+    service: createConversationDeletionService({ db, audit, realtime }),
+  }),
+});
+
+export { registerConversationDeletionOpenApi } from './conversation-deletion.openapi.js';
 
 export { createInactivityPort, type InactivityPort } from './inactivity-port.js';
 export { createInactivitySweeper } from './inactivity-sweeper.js';
