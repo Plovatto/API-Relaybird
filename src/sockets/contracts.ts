@@ -36,17 +36,19 @@ const SocketAckSchema = z.discriminatedUnion('ok', [
 
 export type SocketAck = z.infer<typeof SocketAckSchema>;
 
-export type SocketAckErrorCode = (typeof SOCKET_ACK_ERROR_CODES)[number];
-
 export const organizationRoom = (orgId: string): string => `org:${orgId}`;
 
 export const userRoom = (userId: string): string => `user:${userId}`;
 
 export const sessionRoom = (sessionId: string): string => `session:${sessionId}`;
 
+export const conversationRoom = (conversationId: string): string => `conv:${conversationId}`;
+
 export const visitorRoom = (visitorId: string): string => `visitor:${visitorId}`;
 
 export const ORGANIZATION_ROOM_PREFIX = 'org:';
+
+export const CONVERSATION_ROOM_PREFIX = 'conv:';
 
 export interface SocketEventContract {
   direction: 'client-to-server' | 'server-to-client' | 'both';
@@ -79,4 +81,14 @@ export const staffEventContracts: SocketEventContracts = {
       'Sent to the organization room when a document is queued, starts processing, advances in whole 10 % steps while embedding, becomes ready or fails. errorCode is set only when the status is failed.',
     payload: DocumentStatusPayloadSchema,
   },
+};
+
+export const isStaffConversationEvent = (event: string): boolean =>
+  Object.hasOwn(staffConversationEventContracts, event);
+
+export const staffServerPayloadSchema = (event: string): z.ZodType | undefined => {
+  const contract = isStaffConversationEvent(event)
+    ? staffConversationEventContracts[event]
+    : undefined;
+  return contract && contract.direction !== 'client-to-server' ? contract.payload : undefined;
 };
